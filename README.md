@@ -39,14 +39,3 @@ All app state (accounts, progress, posts) is stored in the browser's
 
 The original single-file build remains in `LEVEL UP (Catalyst platform).html`
 for offline use and is excluded from Vercel builds via `.vercelignore`.
-
-## Security headers
-
-`vercel.json` sets a Content-Security-Policy. The two inline `<script>` blocks in
-`index.html` are allowed by their SHA-256 hashes, so if you edit either block,
-update its hash in `vercel.json` or the browser will block it:
-
-```bash
-npm run build
-python3 -c "import re,hashlib,base64;h=open('dist/index.html').read();[print(\"'sha256-\"+base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()+\"'\") for s in re.findall(r'<script>(.*?)</script>',h,re.S)]"
-```
