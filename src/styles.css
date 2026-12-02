@@ -1008,6 +1008,23 @@ body { background: var(--bg); --focus: var(--accent-t); }
 .stat svg { color: var(--chrome-muted); }
 .hud-action { border-radius: var(--rb); background: var(--chrome-2); border-color: var(--chrome-line); }
 .hud-action em, .count-dot { border-radius: 6px; }
+/* compact progress line: one row, learning first, numbers quiet */
+.top-in { gap: 6px; padding-top: 8px; padding-bottom: 10px; }
+.hud-row { flex-wrap: nowrap; gap: 12px; }
+.ladder { flex: 0 1 300px; max-width: 300px; }
+.node { width: 26px; height: 22px; font-size: .625rem; border-radius: 6px; }
+.seg { margin: 0 4px; min-width: 8px; }
+.hud-next { font-size: .75rem; color: var(--chrome-muted); white-space: nowrap; }
+.hud-meta { gap: 4px; }
+.stat { height: 24px; font-size: .75rem; gap: 4px; }
+.stat b { font-weight: 600; }
+.btn-inbox { position: relative; color: var(--chrome-muted); }
+.btn-inbox .count-dot { position: absolute; top: -3px; right: -5px; min-width: 16px; height: 16px; font-size: .625rem; padding: 0 4px; }
+@media (max-width: 640px) {
+  .hud-next { display: none; }
+  .ladder { flex: 1 1 auto; max-width: none; }
+  .node { width: 24px; height: 20px; font-size: .5625rem; }
+}
 
 /* menu */
 .nav {
@@ -1021,6 +1038,17 @@ body { background: var(--bg); --focus: var(--accent-t); }
 .nav-i.on, .nav-i.on:hover { background: var(--coral); color: var(--navy); font-weight: 600; box-shadow: none; }
 .nav-i em { border-radius: 6px; background: var(--coral); color: var(--navy); }
 .nav-i.on em { background: var(--navy); color: var(--coral); }
+/* lighter menu: smaller rows, quieter icons */
+.nav-i { min-height: 34px; padding: 0 10px; gap: 10px; font-size: .8125rem; }
+.nav-i svg { width: 16px; height: 16px; opacity: .75; }
+.nav-i.on svg { opacity: 1; }
+@media (min-width: 1024px) {
+  .shell[data-nav="left"] { grid-template-columns: 196px minmax(0, 1fr); gap: 24px; }
+  .shell[data-nav="right"] { grid-template-columns: minmax(0, 1fr) 196px; gap: 24px; }
+}
+@media (max-width: 767px) {
+  .shell[data-nav="left"] .nav-i, .shell[data-nav="right"] .nav-i, .shell[data-nav="bottom"] .nav-i { min-height: 46px; min-width: 4rem; font-size: .625rem; padding: 5px 6px; }
+}
 @media (max-width: 1023px) {
   .shell[data-nav="left"] .nav, .shell[data-nav="right"] .nav {
     background: var(--chrome-bg); border: 0; border-top: 1px solid var(--chrome-line); border-radius: 0;
@@ -1042,6 +1070,41 @@ body { background: var(--bg); --focus: var(--accent-t); }
   border-radius: var(--rc); padding: clamp(20px, 3vw, 32px);
 }
 .hero .muted { color: var(--chrome-muted); }
+/* secondary progress: one quiet line under the learning cards */
+.dash-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px;
+  padding: 2px 4px; font-size: .8125rem; color: var(--page-muted);
+}
+.dash-meta > span { display: inline-flex; align-items: center; gap: 5px; }
+.dash-meta b { color: var(--page-ink); font-weight: 600; }
+.dash-meta .link { color: var(--page-ink); font-weight: 500; }
+.dash-meta .btn { margin-left: auto; color: var(--page-muted); }
+.demo-panel { border-top: 1px solid var(--page-line); padding: 14px 4px 0; color: var(--page-muted); font-size: .8125rem; }
+.demo-panel summary { font-weight: 600; color: var(--page-muted); }
+.demo-panel[open] summary { color: var(--page-ink); }
+.week-compact .week { height: 96px; margin-top: 8px; }
+.week-compact .card-head { margin-bottom: 4px; }
+.dash-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap;
+  padding: 10px 14px; border: 1px solid var(--page-line-strong); border-radius: var(--rc); font-size: .875rem; }
+.dash-strip b { font-weight: 600; }
+.learn-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.learn-bar .link { color: var(--page-ink); }
+.lesson-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--rb);
+  background: var(--panel-bg); color: var(--panel-ink); border: 1px solid var(--panel-line); font-size: .875rem;
+  --ink: var(--panel-ink); --muted: var(--panel-muted); --l1: var(--panel-l1); --l2: var(--panel-l2); --l3: var(--panel-l3); --l4: var(--panel-l4); --l5: var(--panel-l5); --lv-ink: #fff; }
+.lesson-row .muted { color: var(--panel-muted); }
+.lesson-row.locked { background: transparent; color: var(--page-muted); border-color: var(--page-line);
+  --ink: var(--page-ink); --muted: var(--page-muted); --l1: #DCD5C8; --l2: #E2DCD0; --l3: #E9E3D8; --l4: #EFEAE0; --l5: var(--cream); --lv-ink: var(--navy); }
+.lesson-row.locked .muted { color: var(--page-muted); }
+.wk.future .wk-bar { opacity: .45; }
+.wk.future .wk-d { opacity: .6; }
+/* six destinations share the bottom bar evenly on phones */
+@media (max-width: 767px) {
+  .shell[data-nav="left"] .nav:not(:has(.nav-i:nth-child(7))) .nav-i,
+  .shell[data-nav="right"] .nav:not(:has(.nav-i:nth-child(7))) .nav-i,
+  .shell[data-nav="bottom"] .nav:not(:has(.nav-i:nth-child(7))) .nav-i { flex: 1 1 0; min-width: 0; padding-inline: 2px; }
+}
+@media (max-width: 640px) { .dash-meta .btn { margin-left: -8px; } }
 
 /* cards: Cream, hairline, no elevation */
 .card { border-radius: var(--rc); box-shadow: none; }
@@ -1154,6 +1217,22 @@ body { background: var(--bg); --focus: var(--accent-t); }
 @media (prefers-reduced-motion: reduce) { .ai-fab:hover, .swb:hover, .sw:hover { transform: none; } }
 
 /* Tailwind build: preflight + utilities come after the design system, matching the previous CDN order. */
+/* tablets (768–1023px): the menu stays on the left as a compact sidebar */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .shell[data-nav="left"], .shell[data-nav="right"] { grid-template-columns: 168px minmax(0, 1fr); gap: 18px; padding-bottom: 52px; }
+  .shell[data-nav="left"] .nav, .shell[data-nav="right"] .nav {
+    position: sticky; top: calc(var(--header-h, 120px) + 14px); left: auto; right: auto; bottom: auto; z-index: 1;
+    flex-direction: column; overflow: visible; padding: 6px;
+    background: var(--chrome-2); border: 1px solid var(--chrome-line); border-radius: var(--rc);
+  }
+  .shell[data-nav="left"] .nav-i, .shell[data-nav="right"] .nav-i {
+    width: 100%; flex-direction: row; justify-content: flex-start; gap: 10px;
+    min-width: 0; min-height: 36px; padding: 0 10px; font-size: .8125rem;
+  }
+  .shell[data-nav="left"] .nav-i span, .shell[data-nav="right"] .nav-i span { font-size: .8125rem; }
+  .shell[data-nav="left"] .nav-i em, .shell[data-nav="right"] .nav-i em { position: static; margin-left: auto; }
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
