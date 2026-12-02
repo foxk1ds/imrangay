@@ -262,6 +262,31 @@ function seedAct(seed: number, density: number) {
   }
   return a;
 }
+// Student demo activity that agrees with the streak, best streak and task totals shown elsewhere.
+// Day 1 is yesterday (lastDay), today stays empty until the student studies.
+function seedStudentAct(streak: number, best: number, total: number, seed: number) {
+  const DAYS = 34, on = new Set<number>();
+  for (let i = 1; i <= Math.min(streak, DAYS); i++) on.add(i);
+  let i = streak + 2;
+  if (best > streak) { for (let k = 0; k < best && i <= DAYS; k++, i++) on.add(i); i++; }
+  const sparse: number[] = [];
+  for (let run = 0; i <= DAYS; i++) {
+    const r = Math.abs(Math.sin(seed * 97 + i * 13.7));
+    if (r < 0.45 && run < 2) { sparse.push(i); run++; } else run = 0;
+  }
+  sparse.forEach(x => on.add(x));
+  const budget = Math.min(total, on.size * 6);
+  for (let k = sparse.length - 1; k >= 0 && on.size > budget; k--) on.delete(sparse[k]);
+  const days = [...on].sort((x, y) => x - y), a: Record<string, number> = {};
+  days.forEach(x => a[dkey(addDays(new Date(), -x))] = 1);
+  let left = Math.max(0, budget - days.length);
+  for (let n = 0; left > 0 && n < 5000; n++) {
+    const x = days[Math.floor(Math.abs(Math.sin(seed * 31 + n * 7.3)) * days.length) % days.length], k = dkey(addDays(new Date(), -x));
+    if (a[k] < 9) { a[k]++; left--; }
+  }
+  return a;
+}
+const weekSum = (act: Record<string, number>) => Array.from({ length: 7 }, (_, i) => act[dkey(addDays(new Date(), -i))] || 0).reduce((x, y) => x + y, 0);
 function mkUser(p: Partial<User> & { id: string; name: string; role: Role }): User {
   return {
     level: 'A1', progress: 0, placed: true, xp: 0, xpAll: 0, xpWeek: 0, tasksAll: 0, tasksWeek: 0, streak: 0, bestStreak: 0, lastDay: '', freezes: 0,
@@ -271,10 +296,13 @@ function mkUser(p: Partial<User> & { id: string; name: string; role: Role }): Us
 }
 function initialState(): State {
   const now = Date.now(), min = (n: number) => now - n * 60000, yday = dkey(addDays(new Date(), -1));
-  const st = (id: string, name: string, level: Level, progress: number, xpAll: number, xpWeek: number, streak: number, seed: number, extra: Partial<User> = {}) =>
-    mkUser({ id, name, role: 'Student', level, progress, xp: Math.round(xpAll * 0.4), xpAll, xpWeek, tasksAll: Math.round(xpAll / 9), tasksWeek: Math.round(xpWeek / 9), levelUps: LI(level), streak, bestStreak: streak + 3, lastDay: yday, activity: seedAct(seed, 6), online: seed % 2 === 0, ...extra });
+  const st = (id: string, name: string, level: Level, progress: number, xpAll: number, xpWeek: number, streak: number, seed: number, extra: Partial<User> = {}) => {
+    const tasksAll = extra.tasksAll ?? Math.round(xpAll / 9), bestStreak = extra.bestStreak ?? streak + 3;
+    const activity = seedStudentAct(streak, bestStreak, tasksAll, seed);
+    return mkUser({ id, name, role: 'Student', level, progress, xp: Math.round(xpAll * 0.4), xpAll, xpWeek, levelUps: LI(level), streak, lastDay: yday, online: seed % 2 === 0, ...extra, tasksAll, bestStreak, activity, tasksWeek: weekSum(activity) });
+  };
   const list: User[] = [
-    st('s1', 'Aliya Nurgali', 'A1', 12, 340, 120, 4, 3, { placed: false, xp: 340, freezes: 1, online: true, bio: 'Preparing for IELTS, goal for the year: B2.', tasksAll: 12, tasksWeek: 9,
+    st('s1', 'Aliya Nurgali', 'A1', 12, 340, 120, 4, 3, { placed: false, xp: 340, freezes: 1, online: true, bio: 'Preparing for IELTS, goal for the year: B2.', tasksAll: 12,
       mistakes: [{ id: 'A1-1-2', box: 0 }, { id: 'A1-2-3', box: 0 }, { id: 'A1-3-4', box: 0 }], bestStreak: 6 }),
     st('s2', 'Dias Omarov', 'B1', 74, 1520, 260, 12, 2, { bio: 'I love podcasts and series in English.' }),
     st('s3', 'Madina Sarsen', 'B2', 120, 2890, 410, 21, 5, { bio: 'Studying to become a translator.' }),
@@ -292,7 +320,7 @@ function initialState(): State {
   [['s1', 't1'], ['s1', 's2'], ['s1', 's3'], ['s1', 's7'], ['t1', 's2'], ['t1', 's3'], ['t1', 't2'], ['s2', 's3'], ['s4', 's5'], ['s6', 't3'], ['s7', 't2'], ['s9', 'm1']]
     .forEach(([a, b]) => { users[a].friends.push(b); users[b].friends.push(a); });
   const posts: Post[] = [
-    { id: 'p1', by: 's7', text: 'Moved up to C1! Two years of practice, and today I finished the last block. Thanks to Elena for checking my Speaking.', t: min(40), kind: 'achievement', react: { '🎉': ['s2', 's3', 't2'], '🔥': ['s1'] }, hidden: false,
+    { id: 'p1', by: 's7', text: 'Moved up to C1! Two years of practice, and today I finished the last block. Thanks to Elena for checking my essays.', t: min(40), kind: 'achievement', react: { '🎉': ['s2', 's3', 't2'], '🔥': ['s1'] }, hidden: false,
       comments: [{ id: 'c1', by: 's3', text: 'Congratulations! That is a very strong result.', t: min(30), hidden: false }] },
     { id: 'p2', by: 's2', text: 'Tip of the day: review your mistakes in Review before the main session. Three minutes save an hour.', t: min(130), kind: 'text', react: { '👍': ['s3', 's1'] }, hidden: false, comments: [] },
     { id: 'p3', by: 't1', text: 'Reminder: I check this week\'s Speaking tasks by Friday. Send voice recordings or text.', t: min(300), kind: 'text', react: { '👍': ['s2'] }, hidden: false, comments: [] },
@@ -1009,7 +1037,7 @@ function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?
   }
   let h = 0; for (const c of u.id + u.name) h = (h * 31 + c.charCodeAt(0)) % 360;
   const ini = dname(u).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  return <span className="ava" style={{ ...style, background: `hsl(${24 + (h % 28)} 30% 34%)`, color: '#FBF3E8', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
+  return <span className="ava" style={{ ...style, background: `hsl(${24 + (h % 28)} 30% 34%)`, color: '#FBF3E8', fontSize: size * 0.37 }} title={dname(u)}><span aria-hidden="true">{ini}</span>{dot}</span>;
 }
 function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
 function RoleTag({ r }: { r: Role }) { return <span className="role" data-r={r}>{ROLE_LABEL[r]}</span>; }
@@ -1247,7 +1275,7 @@ function Header() {
       <header className="top" ref={ref}>
         <div className="top-in">
           <div className="top-row">
-            <a className="brand" href="#home" onClick={e => { e.preventDefault(); go('home'); }} aria-label="LEVEL UP home">
+            <a className="brand" href="#/home" onClick={e => { e.preventDefault(); go('home'); }} aria-label="LEVEL UP home">
               <BrandMark /><span>LEVEL UP</span><span className="brand-tag">Catalyst</span>
             </a>
             <div className="top-actions">
@@ -1310,8 +1338,22 @@ function Nav() {
             : id === 'chat' ? s.msgs.filter((m: Msg) => m.to === me.id && m.status === 'sent').length
               : 0;
   const items = orderNav(navFor(me.role), prefs);
+  // On phones the menu scrolls sideways: fade the edge that has more items and keep the active one in view.
+  const [edge, setEdge] = useState({ l: false, r: false });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const upd = () => setEdge({ l: el.scrollLeft > 4, r: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    upd();
+    el.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('resize', upd);
+    return () => { el.removeEventListener('scroll', upd); window.removeEventListener('resize', upd); };
+  }, [items.length, prefs.navPos, prefs.navIcons]);
+  useEffect(() => {
+    const el = ref.current, on = el && el.querySelector('.nav-i.on') as HTMLElement | null;
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }, [tab]);
   return (
-    <nav className="nav" ref={ref} data-icons={prefs.navIcons ? 1 : 0} aria-label="Sections">
+    <nav className="nav" ref={ref} data-icons={prefs.navIcons ? 1 : 0} data-more-l={edge.l ? 1 : 0} data-more-r={edge.r ? 1 : 0} aria-label="Sections">
       {items.map(it => {
         const b = badge(it.id);
         return (
@@ -1489,10 +1531,10 @@ function SpeakingMeter({ id }: { id: string }) {
 }
 
 function streakStatus(me: User) {
-  if (me.lastDay === todayKey()) return { text: 'Streak counted for today. Keep the rhythm going tomorrow.', tone: 'good' };
-  if (me.lastDay === dkey(addDays(new Date(), -1))) return { text: 'Study today to extend your streak.', tone: 'pending' };
-  if (me.freezes > 0) return { text: 'A day was missed. A freeze will save the streak at your next session.', tone: 'pending' };
-  return { text: 'The streak will break at your next session: no freezes left.', tone: 'bad' };
+  if (me.lastDay === todayKey()) return { text: 'Streak counted for today. Keep the rhythm going tomorrow.', tone: 'good', label: 'on track' };
+  if (me.lastDay === dkey(addDays(new Date(), -1))) return { text: 'Study today to extend your streak.', tone: 'pending', label: 'study today' };
+  if (me.freezes > 0) return { text: 'A day was missed. A freeze will save the streak at your next session.', tone: 'pending', label: 'freeze ready' };
+  return { text: 'The streak will break at your next session: no freezes left.', tone: 'bad', label: 'at risk' };
 }
 
 function Dashboard() {
@@ -1574,7 +1616,7 @@ function Dashboard() {
           <p className="muted tiny">Best streak <b className="num" style={{ color: 'var(--ink)' }}>{me.bestStreak}</b> · freezes <b className="num" style={{ color: 'var(--ink)' }}>{me.freezes}</b></p>
           <div className="mt-auto pt-2 flex items-center gap-2 flex-wrap">
             <Btn icon="snow" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={me.xp < 100 ? 'A freeze costs 100 XP' : undefined}>Buy freeze · 100 XP</Btn>
-            <span className={'pill ' + (st.tone === 'good' ? 'graded' : st.tone === 'bad' ? 'bad' : 'pending')}>{st.tone === 'good' ? 'on track' : st.tone === 'bad' ? 'at risk' : 'pending'}</span>
+            <span className={'pill ' + (st.tone === 'good' ? 'graded' : st.tone === 'bad' ? 'bad' : 'pending')}>{st.label}</span>
           </div>
         </div>
       </div>
@@ -2423,7 +2465,7 @@ function Leaders() {
   const myIndex = data ? data.rows.findIndex((r: any) => r.u.id === me.id) : -1;
   const above = data && myIndex > 0 ? data.rows[myIndex - 1] : null;
   return (
-    <Page eyebrow="Community" title="Leaderboard" subtitle="Weekly momentum, all-time consistency and streaks. Rankings refresh from the server on every change.">
+    <Page eyebrow="Community" title="Leaderboard" subtitle="Weekly momentum, all-time consistency and streaks. Rankings update instantly after every task.">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="row">
           <div className="segctl" role="group" aria-label="Period">
@@ -2437,7 +2479,7 @@ function Leaders() {
             ))}
           </div>
         </div>
-        <span className="muted tiny" role="status" aria-live="polite">{busy ? 'Fetching rankings…' : data ? `Server response ${data.ms} ms (mock)` : ''}</span>
+        <span className="muted tiny" role="status" aria-live="polite">{busy ? 'Fetching rankings…' : data ? `Updated just now` : ''}</span>
       </div>
 
       {me.role === 'Student' && data && myIndex >= 0 && (
@@ -3515,7 +3557,7 @@ const WALL_COLORS = [
 const WALL_GRADS = [
   { id: 'linen', name: 'Linen', l: 'linear-gradient(135deg,#F7F0E4,#EFE3D2)', d: 'linear-gradient(135deg,#1C1713,#2A2118)' },
   { id: 'dusk', name: 'Dusk', l: 'linear-gradient(135deg,#F6E3D6,#EFE7F0)', d: 'linear-gradient(135deg,#2A1A14,#171A3D)' },
-  { id: 'clay', name: 'Clay', l: 'linear-gradient(135deg,#F5E0D2,#EDE4D6)', d: 'linear-gradient(135deg,#2A1A12,#1F1812)' },
+  { id: 'terra', name: 'Terra', l: 'linear-gradient(135deg,#F5E0D2,#EDE4D6)', d: 'linear-gradient(135deg,#2A1A12,#1F1812)' },
   { id: 'matcha', name: 'Matcha', l: 'linear-gradient(135deg,#EDF0DD,#F6EFE2)', d: 'linear-gradient(135deg,#1C2014,#221E16)' }
 ];
 const FONTS: Record<string, string> = {
@@ -3790,7 +3832,9 @@ function PwHints({ pw }: { pw: string }) {
   return <div className="flex gap-2 flex-wrap">{rules.map(([l, ok]) => <span key={l} className={'pill ' + (ok ? 'graded' : '')}>{ok ? '✓' : '○'} {l}</span>)}</div>;
 }
 function AuthScreen() {
-  const { s, d } = useApp();
+  const { s, d, dbx } = useApp();
+  // One-click demo logins are only safe while data stays in this browser.
+  const shared = !!(dbx && dbx.db);
   const [mode, setMode] = useState<'in' | 'up' | 'code' | 'forgot' | 'reset'>('in');
   const [f, setF] = useState({ first: '', last: '', email: '', password: '', confirm: '' });
   const [teacher, setTeacher] = useState(false);
@@ -3995,10 +4039,10 @@ function AuthScreen() {
           </>
         )}
 
-        {(mode === 'in' || mode === 'up') && (
+        {(mode === 'in' || mode === 'up') && !shared && (
           <details className="card demo-acc">
             <summary>Demo accounts — one click inside</summary>
-            <p className="muted tiny mt-2">Seeded accounts all use the password <b>demo1234</b>. Jump in with one click, or sign in manually.</p>
+            <p className="muted tiny mt-2">Demo accounts live only in this browser. Jump in with one click.</p>
             <div className="flex gap-2 flex-wrap mt-2">
               {demoRoles.map(r => <Btn key={r} className="btn-sm" onClick={() => d({ type: 'demoLogin', id: DEMO[r] })}>{ROLE_LABEL[r]}</Btn>)}
             </div>
@@ -4015,18 +4059,42 @@ function AuthScreen() {
 // APP ROOT
 // ============================================================
 const QUOTES = ['"May the Force be with you." — Star Wars', '"To infinity and beyond!" — Toy Story', '"I will be back." — The Terminator', '"There is no spoon." — The Matrix', '"Believe it!" — Naruto', '"Plus Ultra!" — My Hero Academia', '"Just keep swimming." — Finding Nemo', '"With great power comes great responsibility." — Spider-Man', '"I am going to be King of the Pirates!" — One Piece', '"Do. Or do not. There is no try." — Star Wars'];
+function tabFromHash(): string | null {
+  const h = location.hash;
+  if (!h.startsWith('#/')) return null;
+  try { return decodeURIComponent(h.slice(2)) || 'home'; } catch { return null; }
+}
 function App() {
   const [s, d0] = useReducer(reducer, undefined, loadState);
   const skip = useRef(false);
   const d = useCallback((a: Action) => { if (a.type === 'reset') skip.current = true; d0(a); }, []);
   const dbx = useDbSync(s, skip);
-  const [nav, setNav] = useState<{ tab: string; param: any }>({ tab: 'home', param: null });
+  // Section lives in the address bar (#/learn) so Back, reload and shared links work.
+  const [nav, setNav] = useState<{ tab: string; param: any }>(() => ({ tab: tabFromHash() || 'home', param: history.state?.lvParam ?? null }));
+  useEffect(() => {
+    const onPop = () => {
+      const t = tabFromHash();
+      if (t) setNav({ tab: t, param: history.state?.lvParam ?? null });
+      else if (!location.hash) setNav({ tab: 'home', param: null });
+      else return;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [ctx, setCtx] = useState<AiCtx>({ item: null, answered: false, inTest: false });
   const [qi, setQi] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const pf = usePrefs();
   const me: User | undefined = s.users[s.meId];
   useEffect(() => { saveState(s); }, [s]);
-  const go = useCallback((tab: string, param: any = null) => { setNav({ tab, param }); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  const go = useCallback((tab: string, param: any = null) => {
+    const url = '#/' + encodeURIComponent(tab);
+    const same = location.hash === url && param == null && history.state?.lvParam == null;
+    try { history[same ? 'replaceState' : 'pushState']({ lvParam: param ?? null }, '', url); }
+    catch { history[same ? 'replaceState' : 'pushState']({ lvParam: null }, '', url); }
+    setNav({ tab, param });
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
   if (!me) {
     return (
       <AppCtx.Provider value={{ s, d, me: null, tab: 'auth', param: null, go, ctx, setCtx, dbx, ...pf }}>

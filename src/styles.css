@@ -280,6 +280,9 @@ summary { cursor: pointer; }
 }
 .nav::-webkit-scrollbar { display: none; }
 .nav { scrollbar-width: none; }
+.nav[data-more-r="1"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.nav[data-more-l="1"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 48px), transparent); }
+.nav[data-more-l="1"][data-more-r="1"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
 .nav-i {
   position: relative; display: flex; align-items: center; gap: 9px; flex: none;
   min-height: 40px; padding: 0 11px; border-radius: var(--rb);
