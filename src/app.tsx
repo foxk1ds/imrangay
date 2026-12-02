@@ -948,6 +948,10 @@ const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  chevR: 'M9 6l6 6-6 6',
+  arrowR: 'M5 12h14M13 6l6 6-6 6',
+  ear: 'M4 15v-3a8 8 0 0116 0v3M4 15h3v5H5a1 1 0 01-1-1zM20 15h-3v5h2a1 1 0 001-1z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   test: 'M9 3h6v3H9zM6 5H5a1 1 0 00-1 1v14a1 1 0 001 1h14a1 1 0 001-1V6a1 1 0 00-1-1h-1M9 14l2 2 4-4',
   book: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19a2 2 0 012-2h13',
   repeat: 'M17 2l3 3-3 3M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 01-4 4H4',
@@ -1006,9 +1010,8 @@ function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: number; sw
 function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="7" fill="#F07868" />
-      <path d="M14 4.5c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7z" fill="#14213D" />
-      <path d="M21.5 17.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" fill="#14213D" opacity=".55" />
+      <path d="M3.5 9.5 9.5 3.5h15v15l-6 6v-11l-9.5 9.5-4.5-4.5 9.5-9.5z" fill="#EF786B" />
+      <path d="M12.2 15.8 19.6 8.4" stroke="#FCE3DE" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -1305,7 +1308,9 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
   return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
 }
 function Nav() {
-  const { me, tab, go, s, prefs } = useApp();
+  const { me, tab, go, s, d, prefs } = useApp();
+  const [inbox, setInbox] = useState(false);
+  const unread = s.mail.filter((m: Mail) => m.to === me.email && !m.read).length;
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -1332,17 +1337,28 @@ function Nav() {
   const items = me.role === 'Student' ? navFor(me.role) : orderNav(navFor(me.role), prefs);
   const active = navOwner(me.role, tab);
   return (
+    <>
+    {inbox && <InboxModal onClose={() => setInbox(false)} />}
     <nav className="nav" ref={ref} data-icons={prefs.navIcons ? 1 : 0} aria-label="Sections">
+      <a className="nav-brand brand" href="#home" onClick={e => { e.preventDefault(); go('home'); }} aria-label="LEVEL UP home"><BrandMark /><span>LEVEL UP</span></a>
       {items.map(it => {
         const b = badge(it.id);
+        const prof = it.id === 'profile';
         return (
           <button key={it.id} title={it.label} aria-label={it.label} aria-current={active === it.id ? 'page' : undefined}
-            className={'nav-i ' + (active === it.id ? 'on' : '')} onClick={() => go(it.id)}>
-            <Ic n={it.icon} s={18} /><span className={prefs.navIcons ? 'sr' : ''}>{it.label}</span>{b > 0 && <em>{b}</em>}
+            className={'nav-i ' + (prof ? 'nav-profile ' : '') + (active === it.id ? 'on' : '')} onClick={() => go(it.id)}>
+            {prof ? <><span className="nav-ico"><Ic n={it.icon} s={18} /></span><span className="nav-ava"><Avatar u={me} size={34} /></span></> : <Ic n={it.icon} s={18} />}
+            <span className={prefs.navIcons ? 'sr' : ''}>{it.label}</span>{b > 0 && <em>{b}</em>}
+            {prof && <span className="nav-chev"><Ic n="chevR" s={15} /></span>}
           </button>
         );
       })}
+      <div className="nav-foot">
+        <button className="nav-i" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`}><Ic n="mail" s={18} /><span>Inbox</span>{unread > 0 && <em>{unread}</em>}</button>
+        <button className="nav-i" onClick={() => { d({ type: 'signout' }); go('home'); }} aria-label="Sign out"><Ic n="logout" s={18} /><span>Sign out</span></button>
+      </div>
     </nav>
+    </>
   );
 }
 
@@ -1441,7 +1457,7 @@ function ActivityPanel({ u, compact = false, aside }: { u: User; compact?: boole
   const week = (
     <div className={'card' + (compact ? ' week-compact' : '')}>
       <div className="card-head">
-        <div><h3 className="h3">This week</h3><p className="muted small">{wsum} task{wsum === 1 ? '' : 's'} since Monday</p></div>
+        <div><h3 className="h3">{compact ? 'Your weekly activity' : 'This week'}</h3>{!compact && <p className="muted small">{wsum} task{wsum === 1 ? '' : 's'} since Monday</p>}</div>
         {aside}
       </div>
         <div className="week" role="img" aria-label={`This week: ${days.map(x => `${x.name} ${x.n}`).join(', ')}`}>
@@ -1536,6 +1552,8 @@ function Dashboard() {
   const today = me.activity[todayKey()] || 0;
   const weekXp = me.xpWeek;
   const lessonsDone = lessons.filter(l => l.items.every(i => me.done[i])).length;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const openItems = LESSONS.filter(l => LI(l.level) <= LI(me.level)).flatMap(l => l.items);
   const readingLeft = openItems.filter(id => ITEMS[id] && ['vocab', 'context', 'reading'].includes(ITEMS[id].skill) && !me.done[id]).length;
   const rec = me.mistakes.length >= 3
@@ -1553,63 +1571,49 @@ function Dashboard() {
         <div className="card hintbox"><Ic n="clock" s={17} /><div><b className="small">Teacher application under review</b><div className="muted small">An administrator will decide soon. You can keep studying and earning badges meanwhile.</div></div></div>
       )}
 
-      {((t && t.status === 'running') || (!me.placed && !t)) && (
-        <div className="dash-strip">
-          <div className="min-w-0"><b>{t ? 'Your placement test is in progress' : 'Find your English level'}</b>
-            <span className="muted"> · {t ? `${t.answers.length} of ${TEST_LEN} answered, answers are saved` : `about 8 minutes, sets your starting level`}</span></div>
-          <Btn className="btn-sm" onClick={() => go('test')}>{t ? 'Continue test' : 'Start placement test'}</Btn>
+      <section className="home-hero" aria-label="Continue learning">
+        <div className="home-greet">
+          <h1 className="h1">{greeting}, {me.name.split(' ')[0]}</h1>
+          <p>Keep going — you're doing great!</p>
+          {((t && t.status === 'running') || (!me.placed && !t)) && <button className="home-test" onClick={() => go('test')}>{t ? `Continue your placement test · ${t.answers.length} of ${TEST_LEN}` : 'Take the placement test to find your level'} <Ic n="arrowR" s={13} /></button>}
         </div>
-      )}
-
-      <section className="hero">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0 max-w-2xl grow">
-            <p className="muted small mb-2">Welcome back, {me.name.split(' ')[0]}</p>
-            <div className="row mb-1"><LvChip l={me.level} /><span className="muted small">{LEVEL_TITLE[me.level]}{me.placed ? '' : ' · provisional'} · continue learning</span></div>
-            <h1 className="h1">{nextLesson ? nextLesson.title : 'Choose a lesson in Learn'}</h1>
-            {nextLesson && <div className="mt-3 max-w-md"><Bar v={nextDone} max={nextLesson.items.length} h={6} /><p className="muted tiny mt-1 num">{nextDone} of {nextLesson.items.length} tasks in this lesson{today > 0 ? ` · ${today} done today` : ''}</p></div>}
+        <div className="card home-continue">
+          <div className="min-w-0 grow">
+            <span className="lv-pill">{me.level} Level</span>
+            <h2 className="h2 mt-2">Continue learning</h2>
+            <p className="muted small">{nextLesson ? `${me.level} · ${nextLesson.title}` : 'Choose your next lesson in Learn'}</p>
+            <div className="home-progress"><Bar v={lessonsDone} max={lessons.length || 1} h={8} /><span className="num">{lessonsDone} / {lessons.length} lessons</span></div>
           </div>
-          <Btn kind="p" className="btn-lg flex-none" onClick={() => go('learn')}>Continue learning</Btn>
+          <Btn kind="p" className="btn-lg btn-pill flex-none" onClick={() => go('learn')}>Continue <Ic n="arrowR" s={16} /></Btn>
+        </div>
+        <div className="home-pair">
+          <button className="card home-mini" onClick={() => go('review')}>
+            <Ic n="refresh" s={24} />
+            <span className="min-w-0"><b>Review</b><span className="muted tiny">Revise your mistakes.{me.mistakes.length ? ` ${me.mistakes.length} waiting.` : ''}</span>
+              <span className="home-link">Start review <Ic n="arrowR" s={13} /></span></span>
+          </button>
+          <div className="card home-mini home-library">
+            <Ic n="book" s={24} />
+            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">Books and materials.</span>
+              <span className="home-soon">Coming soon</span></span>
+          </div>
         </div>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <ActivityPanel u={me} compact />
-
-        <div className="card flex flex-col gap-3">
-          <div className="card-head" style={{ marginBottom: 0 }}><h3 className="h3">Learning progress</h3><span className="muted tiny num">{lessonsDone} of {lessons.length} lessons at {me.level}</span></div>
-          <div className="flex flex-col gap-2">
-            {lessons.map(l => {
-              const dn2 = l.items.filter(i => me.done[i]).length;
-              return (
-                <div key={l.id}>
-                  <div className="flex justify-between gap-2 small"><span className="truncate">{l.title}</span><span className="muted num">{dn2}/{l.items.length}</span></div>
-                  <Bar v={dn2} max={l.items.length} h={4} />
-                </div>
-              );
-            })}
+      <div className="home-row">
+        <ActivityPanel u={me} compact aside={
+          <div className="home-stats">
+            <span><Ic n="flame" s={16} /><span><span className="muted tiny">Streak</span><b className="num">{me.streak} day{me.streak === 1 ? '' : 's'}</b></span></span>
+            <span><Ic n="star" s={16} /><span><span className="muted tiny">XP</span><b className="num">{me.xp}</b></span></span>
+            <button className="home-freeze" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={st.text}>Freeze · 100 XP{me.freezes ? ` (${me.freezes})` : ''}</button>
           </div>
-          {n ? <p className="muted tiny mt-auto num">Level: {me.progress} of {n} tasks to {nxt} · {me.mastered} mistakes mastered</p>
-            : <p className="muted tiny mt-auto">Top level of the programme · {me.mastered} mistakes mastered</p>}
-        </div>
-
-        <div className="card flex flex-col gap-2 md:col-span-2 lg:col-span-1">
-          <span className="muted tiny">Recommended next step</span>
+        } />
+        <div className="home-next">
+          <Ic n="book" s={22} />
           <h3 className="h3">{rec.title}</h3>
-          <p className="muted small">{rec.text}</p>
-          <div className="mt-auto pt-2"><Btn onClick={() => go(rec.to)}>{rec.cta}</Btn></div>
+          <p className="small">{rec.text}</p>
+          <button className="home-link" onClick={() => go(rec.to)}>{rec.cta} <Ic n="arrowR" s={13} /></button>
         </div>
-      </div>
-
-      <div className="dash-meta">
-        <span title={st.text}><Ic n="flame" s={14} /> <b className="num">{me.streak}-day</b> streak</span>
-        <span>Best <b className="num">{me.bestStreak}</b></span>
-        <span><b className="num">{weekXp}</b> XP this week</span>
-        <span>Rank <b className="num">#{weekRank(s, me.id)}</b></span>
-        <button className="link" onClick={() => go('profile')}>Progress and badges</button>
-        <button className="btn btn-sm btn-ghost" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={me.xp < 100 ? 'A freeze costs 100 XP' : 'Protects your streak for one missed day'}>
-          <Ic n="snow" s={14} /> Freeze · 100 XP{me.freezes ? ` (${me.freezes})` : ''}
-        </button>
       </div>
 
       <details className="demo-panel">
@@ -2096,7 +2100,9 @@ function LockedRow({ title, level, sub }: { title: string; level: Level; sub: st
 }
 function Learn({ initialSkill }: { initialSkill?: string }) {
   const { me, s, setCtx, go } = useApp();
-  const [skill, setSkill] = useState(initialSkill || 'reading');
+  const [skill, setSkill] = useState<string | null>(initialSkill || null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (skill && panelRef.current && !initialSkill) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [skill]);
   const [levels, setLevels] = useState(false);
   const [run, setRun] = useState<{ title: string; queue: string[] } | null>(null);
   useEffect(() => { if (!run) setCtx({ item: null, answered: false, inTest: false }); }, [run]);
@@ -2115,6 +2121,15 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
     return { l, ids, done: ids.filter(id => me.done[id]).length };
   }).filter(x => x.ids.length);
   const subs = s.subs.filter((x: Sub) => x.student === me.id);
+  const readDone = readingByLevel.reduce((x, r) => x + r.done, 0), readAll = readingByLevel.reduce((x, r) => x + r.ids.length, 0);
+  const gramHere = grammar.filter(l => l.level === me.level), gramDone = gramHere.filter(l => l.items.every(i => me.done[i])).length;
+  const spokenGraded = LEVELS.filter(isOpen).filter(l => subs.some((x: Sub) => x.level === l && x.status === 'graded')).length;
+  const skillCards = [
+    { id: 'reading', title: 'Reading', text: 'Read and understand real English.', img: '/images/skill-reading.jpg', stat: `${readDone} of ${readAll} tasks done` },
+    { id: 'writing', title: 'Writing', text: 'Express your ideas in English.', img: '/images/skill-writing.jpg', stat: `${gramDone} of ${gramHere.length} lessons at ${me.level}` },
+    { id: 'listening', title: 'Listening', text: 'Understand native speakers.', img: '/images/skill-listening.jpg', stat: 'Audio lessons coming soon' },
+    { id: 'speaking', title: 'Speaking', text: 'Speak with confidence.', img: '/images/skill-speaking.jpg', stat: `${spokenGraded} of ${LEVELS.filter(isOpen).length} tasks graded` }
+  ];
   const speakStatus = (l: Level) => {
     const mine = subs.filter((x: Sub) => x.level === l);
     const g = mine.find((x: Sub) => x.status === 'graded');
@@ -2122,26 +2137,45 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   };
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      <section className="hero">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div className="min-w-0 max-w-2xl grow">
-            <div className="row mb-2"><LvChip l={me.level} /><span className="muted small">{LEVEL_TITLE[me.level]}{me.placed ? '' : ' · provisional'}</span></div>
-            <h1 className="h1">Learn</h1>
-            {n ? <div className="mt-3 max-w-md"><Bar v={me.progress} max={n} h={6} /><p className="muted tiny mt-1 num">{me.progress} of {n} tasks to {nxt}. Your level comes from the placement test and completed tasks.</p></div>
-              : <p className="muted small mt-2">Top level of the programme. Your level comes from the placement test and completed tasks.</p>}
-            {!me.placed && <button className="link small mt-3" onClick={() => go('test')}>{t && t.status === 'running' ? 'Continue the placement test' : 'Take the placement test to confirm your level'}</button>}
-          </div>
-          {next
-            ? <Btn kind="p" className="btn-lg flex-none" onClick={() => start(next)}>Continue: {next.title}</Btn>
-            : <Btn kind="p" className="btn-lg flex-none" onClick={() => setLevels(true)}>Browse all levels</Btn>}
+      <header className="learn-head">
+        <div className="min-w-0">
+          <span className="lv-pill">{me.level} Level{me.placed ? '' : ' · provisional'}</span>
+          <h1 className="h1 mt-2">Your learning journey</h1>
+          <p className="muted">Build your skills. Reach your goals.</p>
+          {!me.placed && <button className="link small mt-2" onClick={() => go('test')}>{t && t.status === 'running' ? 'Continue the placement test' : 'Take the placement test to confirm your level'}</button>}
         </div>
-      </section>
+        <div className="learn-meter">
+          <span className="muted tiny num">{atLevel.filter(l => l.items.every(i => me.done[i])).length} / {atLevel.length} lessons</span>
+          <Bar v={atLevel.filter(l => l.items.every(i => me.done[i])).length} max={atLevel.length || 1} h={6} />
+        </div>
+      </header>
 
-      <div className="learn-bar">
-        <Tabs value={skill} onChange={setSkill} items={SKILL_TABS} label="Skills" />
-        <button className="link small" onClick={() => go('review')}>Review{me.mistakes.length ? ` · ${me.mistakes.length} mistake${me.mistakes.length === 1 ? '' : 's'}` : ''}</button>
+      <div className="skill-grid">
+        {skillCards.map(c => (
+          <button key={c.id} className={'skill-card' + (skill === c.id ? ' on' : '')} onClick={() => setSkill(skill === c.id ? null : c.id)} aria-expanded={skill === c.id}>
+            <img src={c.img} alt="" loading="lazy" />
+            <span className="skill-body">
+              <b className="h2">{c.title}</b>
+              <span className="muted small">{c.text}</span>
+              <span className="skill-go" aria-hidden="true"><Ic n="arrowR" s={16} /></span>
+            </span>
+          </button>
+        ))}
       </div>
 
+      <div className="learn-actions">
+        <button className="card learn-review" onClick={() => go('review')}>
+          <Ic n="book" s={20} />
+          <span className="grow min-w-0"><b className="small">Review</b><span className="muted tiny">Go back and practice difficult topics.</span></span>
+          <Ic n="arrowR" s={16} />
+        </button>
+        {next
+          ? <Btn kind="p" className="btn-lg btn-pill" onClick={() => start(next)}>Continue learning <Ic n="arrowR" s={16} /></Btn>
+          : <Btn kind="p" className="btn-lg btn-pill" onClick={() => setLevels(true)}>Browse all levels <Ic n="arrowR" s={16} /></Btn>}
+      </div>
+
+      <div ref={panelRef} />
+      {skill && <h2 className="h2">{SKILL_TABS.find(x => x[0] === skill)![1]}</h2>}
       {skill === 'reading' && (
         <div className="flex flex-col gap-5">
           <p className="muted small">Understand words in context: choose the meaning that fits the sentence, then learn collocations and academic vocabulary.</p>
@@ -2550,49 +2584,63 @@ function Leaders() {
   const unit = metric === 'xp' ? 'XP' : metric === 'tasks' ? 'tasks' : 'days';
   const myIndex = data ? data.rows.findIndex((r: any) => r.u.id === me.id) : -1;
   const above = data && myIndex > 0 ? data.rows[myIndex - 1] : null;
+  const rows: any[] = data ? data.rows : [];
+  const podium = [rows[1], rows[0], rows[2]].map((r, k) => r ? { r, place: [2, 1, 3][k] } : null).filter(Boolean) as { r: any; place: number }[];
+  const rest = rows.slice(3);
+  const ini = (u: User) => dn(u).replace(/[^A-Za-zА-Яа-яЁё ]/g, '').trim().charAt(0).toUpperCase() || '?';
   return (
-    <Page eyebrow="Community" title="Leaderboard" subtitle="Weekly momentum, all-time consistency and streaks. Rankings refresh from the server on every change.">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div className="flex flex-col gap-5 min-w-0">
+      <header className="page-head">
+        <span className="page-ico"><Ic n="trophy" s={30} /></span>
+        <div className="min-w-0 grow">
+          <h1 className="h1">Leaderboard</h1>
+          <p className="muted">See how you rank among other learners.</p>
+        </div>
         <div className="row">
-          <div className="segctl" role="group" aria-label="Period">
+          <div className="segctl seg-pill" role="group" aria-label="Period">
             {([['week', 'This week'], ['all', 'All time']] as const).map(([k, l]) => (
               <button key={k} className={period === k ? 'on' : ''} disabled={metric === 'streak' && k === 'week'} onClick={() => setPeriod(k)}>{l}</button>
             ))}
           </div>
-          <div className="segctl" role="group" aria-label="Metric">
+          <div className="segctl seg-pill" role="group" aria-label="Metric">
             {([['xp', 'XP'], ['tasks', 'Tasks'], ['streak', 'Streak']] as const).map(([k, l]) => (
               <button key={k} className={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>{l}</button>
             ))}
           </div>
         </div>
-        <span className="muted tiny" role="status" aria-live="polite">{busy ? 'Fetching rankings…' : data ? `Server response ${data.ms} ms (mock)` : ''}</span>
-      </div>
+      </header>
 
-      {me.role === 'Student' && data && myIndex >= 0 && (
-        <div className="card flex items-center gap-3 flex-wrap">
-          <div className="min-w-0"><b>Your position: #{myIndex + 1} of {data.rows.length}</b>
-            <div className="muted small">{data.rows[myIndex].v} {unit} {period === 'week' && metric !== 'streak' ? 'this week' : 'all time'}{above ? ` · ${Math.max(0, above.v - data.rows[myIndex].v)} ${unit} behind #${myIndex}` : ' · you are leading the board'}</div>
-          </div>
-          <Btn className="ml-auto" icon="user" onClick={() => go('profile')}>Open profile</Btn>
+      {busy && <div className="podium">{[0, 1, 2].map(i => <div key={i} className="card podium-card"><div className="skeleton" style={{ width: 52, height: 52, borderRadius: '50%' }} /><div className="skeleton" style={{ width: 90, height: 14 }} /></div>)}</div>}
+      {!busy && podium.length > 0 && (
+        <div className="podium">
+          {podium.map(({ r, place }) => (
+            <button key={r.u.id} className={'card podium-card' + (place === 1 ? ' first' : '') + (r.u.id === me.id ? ' me' : '')} onClick={() => go('profile', { id: r.u.id })}>
+              <span className={'medal m' + place} aria-label={`Rank ${place}`}>{place}</span>
+              <span className="podium-ava">{ini(r.u)}</span>
+              <b className="podium-name truncate">{dn(r.u)}</b>
+              <span className="podium-v num">{r.v.toLocaleString('en-US')} {unit}</span>
+            </button>
+          ))}
         </div>
       )}
 
-      <div className={'flex flex-col gap-2 ' + (busy ? 'opacity-70' : '')} aria-busy={busy}>
-        {busy && Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="card row" style={{ gap: 12 }}><div className="skeleton" style={{ width: 28, height: 20 }} /><div className="skeleton" style={{ width: 34, height: 34, borderRadius: '50%' }} /><div className="skeleton grow" style={{ height: 14, maxWidth: 210 }} /><div className="skeleton" style={{ width: 64, height: 14 }} /></div>
-        ))}
-        {!busy && data && data.rows.map((r: any, i: number) => (
-          <div key={r.u.id} className={'card row lb ' + (r.u.id === me.id ? 'me ' : '') + (i < 3 ? 'podium' : '')}>
-            <span className={'rank num r' + (i + 1)} aria-label={`Rank ${i + 1}`}>{i + 1}</span>
-            <Avatar u={r.u} size={34} />
-            <button className="link grow text-left min-w-0 truncate" onClick={() => go('profile', { id: r.u.id })}>{dn(r.u)}</button>
-            <span className="hidden sm:inline-flex"><LvChip l={r.u.level} /></span>
-            <b className="num" style={{ minWidth: 86, textAlign: 'right' }}>{r.v} <span className="muted tiny" style={{ fontWeight: 500 }}>{unit}</span></b>
-          </div>
-        ))}
-      </div>
-      {!busy && data && !data.rows.length && <Empty icon="trophy" title="Nobody on the board yet" text="Complete a task to appear here." />}
-    </Page>
+      {!busy && rest.length > 0 && (
+        <div className="card lb-table">
+          <div className="lb-row lb-headrow"><span>#</span><span>Student</span><span className="num">{unit}</span></div>
+          {rest.map((r: any, i: number) => (
+            <button key={r.u.id} className={'lb-row' + (r.u.id === me.id ? ' me' : '')} onClick={() => go('profile', { id: r.u.id })}>
+              <span className="num">{i + 4}</span>
+              <span className="truncate">{dn(r.u)}{r.u.id === me.id ? ' (you)' : ''}</span>
+              <span className="num">{r.v.toLocaleString('en-US')} {unit}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {me.role === 'Student' && data && myIndex >= 0 && (
+        <p className="muted small">You are #{myIndex + 1} of {rows.length} · {rows[myIndex].v} {unit} {period === 'week' && metric !== 'streak' ? 'this week' : 'all time'}{above ? ` · ${Math.max(0, above.v - rows[myIndex].v)} ${unit} behind #${myIndex}` : ' · you are leading'}</p>
+      )}
+      {!busy && data && !rows.length && <Empty icon="trophy" title="Nobody on the board yet" text="Complete a task to appear here." />}
+    </div>
   );
 }
 
@@ -2602,43 +2650,98 @@ function Leaders() {
 function Friends({ initial = 'friends' }: { initial?: string }) {
   const { me, s, d, go } = useApp();
   const [t, setT] = useState(initial);
+  const [q, setQ] = useState('');
+  const [menu, setMenu] = useState('');
+  const [shared, setShared] = useState('');
   const reqs: FriendReq[] = s.freqs || [];
   const incoming = reqs.filter(r => r.to === me.id && s.users[r.from]), outgoing = reqs.filter(r => r.from === me.id && s.users[r.to]);
   const unread = s.msgs.filter((m: Msg) => m.to === me.id && m.status === 'sent').length;
-  const row = (u: User, when: number, actions: any) => (
-    <div key={u.id} className="card row">
-      <Avatar u={u} size={34} />
+  const query = q.trim().toLowerCase();
+  const people = (query
+    ? (Object.values(s.users) as User[]).filter(u => u.id !== me.id && dn(u).toLowerCase().includes(query))
+    : me.friends.map((id: string) => s.users[id]).filter(Boolean)) as User[];
+  useEffect(() => { if (!menu) return; const close = () => setMenu(''); document.addEventListener('click', close); return () => document.removeEventListener('click', close); }, [menu]);
+  async function invite() {
+    const url = location.origin + location.pathname;
+    try {
+      if ((navigator as any).share) { await (navigator as any).share({ title: 'LEVEL UP', text: 'Learn English with me on LEVEL UP', url }); setShared('Thanks for sharing!'); return; }
+      await navigator.clipboard.writeText(url); setShared('Link copied: ' + url);
+    } catch (e) { setShared('Copy this link: ' + url); }
+  }
+  const status = (u: User) => `${u.online ? 'Online' : 'Offline'}${u.role === 'Student' ? ` · ${u.level}` : ` · ${ROLE_LABEL[u.role]}`}`;
+  const row = (u: User, actions: any, sub?: string) => (
+    <div key={u.id} className="fr-row">
+      <Avatar u={u} size={42} />
       <div className="grow min-w-0">
-        <button className="link truncate" onClick={() => go('profile', { id: u.id })}>{dn(u)}</button>
-        <div className="muted tiny">{u.role === 'Student' ? `${u.level} · ` : ''}{timeAgo(when)}</div>
+        <button className="fr-name truncate" onClick={() => go('profile', { id: u.id })}>{dn(u)}</button>
+        <div className={'tiny ' + (u.online ? 'fr-on' : 'muted')}>{sub || status(u)}</div>
       </div>
-      <div className="row">{actions}</div>
+      <div className="row" style={{ flexWrap: 'nowrap' }}>{actions}</div>
     </div>
   );
+  const friendActions = (u: User) => {
+    const fr = me.friends.includes(u.id);
+    const sent = reqs.some(r => r.from === me.id && r.to === u.id), got = reqs.some(r => r.from === u.id && r.to === me.id);
+    return <>
+      {!fr && <Btn className="btn-sm btn-pill" onClick={() => sent ? d({ type: 'freqCancel', to: u.id }) : got ? d({ type: 'freqAccept', from: u.id }) : d({ type: 'friend', id: u.id, on: true })}>{sent ? 'Requested' : got ? 'Accept' : 'Add friend'}</Btn>}
+      <Btn className="btn-sm btn-pill" onClick={() => go('chat', { peer: u.id })}>Message</Btn>
+      {fr && <span className="fr-menu-wrap">
+        <button className="icon-b fr-more" aria-label={`More for ${dn(u)}`} aria-expanded={menu === u.id} onClick={e => { e.stopPropagation(); setMenu(menu === u.id ? '' : u.id); }}><Ic n="more" s={18} /></button>
+        {menu === u.id && <span className="fr-menu" role="menu">
+          <button role="menuitem" onClick={() => go('profile', { id: u.id })}>View profile</button>
+          <button role="menuitem" onClick={() => { d({ type: 'friend', id: u.id, on: false }); setMenu(''); }}>Remove friend</button>
+        </span>}
+      </span>}
+    </>;
+  };
   return (
-    <Page title="Friends" subtitle="Classmates and teachers, friend requests and private messages.">
-      <Tabs value={t} onChange={setT} label="Friends sections" items={[
-        ['friends', `Friends (${me.friends.length})`],
-        ['requests', incoming.length ? `Requests (${incoming.length})` : 'Requests'],
-        ['messages', unread ? `Messages (${unread})` : 'Messages']]} />
-      {t === 'friends' && <People embedded />}
+    <div className="flex flex-col gap-5 min-w-0">
+      <header className="page-head">
+        <span className="page-ico"><Ic n="users" s={30} /></span>
+        <div className="min-w-0 grow">
+          <h1 className="h1">Your friends</h1>
+          <p className="muted">Connect, chat and learn together.</p>
+        </div>
+        <label className="fr-search"><Ic n="search" s={16} /><input value={q} onChange={e => { setQ(e.target.value); setT('friends'); }} placeholder="Search friends or students…" aria-label="Search friends or students" /></label>
+      </header>
+
+      <div className="tabs-line" role="tablist" aria-label="Friends sections">
+        {([['friends', 'Friends'], ['requests', incoming.length ? `Requests (${incoming.length})` : 'Requests'], ['messages', unread ? `Messages (${unread})` : 'Messages']] as [string, string][]).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={t === k} className={t === k ? 'on' : ''} onClick={() => setT(k)}>{l}</button>
+        ))}
+      </div>
+
+      {t === 'friends' && (
+        <div className="card fr-list">
+          {query && <p className="muted tiny fr-hint">{people.length} result{people.length === 1 ? '' : 's'} for “{q.trim()}”</p>}
+          {people.length ? people.map(u => row(u, friendActions(u)))
+            : <Empty icon="users" title={query ? 'Nobody found' : 'No friends yet'} text={query ? 'Try another name.' : 'Search for classmates above and press Add friend.'} />}
+        </div>
+      )}
+
       {t === 'requests' && (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <Section title="Incoming" sub="Students who want to add you.">
-            {incoming.length ? <div className="flex flex-col gap-2">{incoming.map(r => row(s.users[r.from], r.t, <>
-              <Btn className="btn-sm" icon="check" onClick={() => d({ type: 'freqAccept', from: r.from })}>Accept</Btn>
-              <Btn className="btn-sm" kind="ghost" onClick={() => d({ type: 'freqDecline', from: r.from })}>Decline</Btn>
-            </>))}</div> : <Empty icon="users" title="No incoming requests" />}
+            <div className="card fr-list">{incoming.length ? incoming.map(r => row(s.users[r.from], <>
+              <Btn className="btn-sm btn-pill" kind="p" onClick={() => d({ type: 'freqAccept', from: r.from })}>Accept</Btn>
+              <Btn className="btn-sm btn-pill" onClick={() => d({ type: 'freqDecline', from: r.from })}>Decline</Btn>
+            </>, `${status(s.users[r.from])} · ${timeAgo(r.t)}`)) : <Empty icon="users" title="No incoming requests" />}</div>
           </Section>
           <Section title="Sent" sub="Waiting for the other student to accept. Teachers are added straight away.">
-            {outgoing.length ? <div className="flex flex-col gap-2">{outgoing.map(r => row(s.users[r.to], r.t,
-              <Btn className="btn-sm" kind="ghost" onClick={() => d({ type: 'freqCancel', to: r.to })}>Cancel</Btn>
-            ))}</div> : <Empty icon="users" title="No sent requests" text="Find classmates on the Friends tab and press Add friend." />}
+            <div className="card fr-list">{outgoing.length ? outgoing.map(r => row(s.users[r.to],
+              <Btn className="btn-sm btn-pill" onClick={() => d({ type: 'freqCancel', to: r.to })}>Cancel</Btn>, `Sent ${timeAgo(r.t)}`)) : <Empty icon="users" title="No sent requests" />}</div>
           </Section>
         </div>
       )}
+
       {t === 'messages' && <Chat embedded />}
-    </Page>
+
+      <div className="fr-invite">
+        <Ic n="users" s={26} />
+        <div className="grow min-w-0"><b>Invite your friends to LEVEL UP</b><div className="muted small">{shared || 'Learn together, achieve more!'}</div></div>
+        <Btn kind="p" className="btn-pill" onClick={invite}>Invite <Ic n="arrowR" s={15} /></Btn>
+      </div>
+    </div>
   );
 }
 
@@ -3674,7 +3777,7 @@ const DEF_PREFS = {
 type Prefs = typeof DEF_PREFS;
 // Appearance is decided centrally: one theme, one type size, one density, one radius, menu on the left
 // (it becomes a bottom bar on phones through the stylesheet). Only motion and staff tab order stay personal.
-const FIXED_PREFS = { theme: 'dark', text: 100, font: 'inter', density: 'normal', radius: 'normal', navPos: 'left', navIcons: false };
+const FIXED_PREFS = { theme: 'light', text: 100, font: 'inter', density: 'normal', radius: 'normal', navPos: 'left', navIcons: false };
 const FONTS: Record<string, string> = {
   inter: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
   system: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",

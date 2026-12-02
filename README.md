@@ -39,3 +39,9 @@ All app state (accounts, progress, posts) is stored in the browser's
 
 The original single-file build remains in `LEVEL UP (Catalyst platform).html`
 for offline use and is excluded from Vercel builds via `.vercelignore`.
+
+## Image credits
+
+The photos in `public/images/` (`home-canyon.jpg`, `library-books.jpg`, `skill-*.jpg`) are
+cut from the LEVEL UP design reference supplied by the project owner. The greeting text
+that was part of the canyon picture in the reference was painted over with sky.

@@ -6,12 +6,13 @@
 <title>LEVEL UP · Catalyst</title>
 <meta name="description" content="LEVEL UP — a CEFR learning studio for English: adaptive placement, smart review, speaking with live teachers, a community wall and staff moderation tools.">
 <meta name="theme-color" content="#14213D">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23F07868'/%3E%3Cpath d='M16 5c.8 5 3 7.2 8 8-5 .8-7.2 3-8 8-.8-5-3-7.2-8-8 5-.8 7.2-3 8-8z' fill='%2314213D'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M3.5 9.5 9.5 3.5h15v15l-6 6v-11l-9.5 9.5-4.5-4.5 9.5-9.5z' fill='%23EF786B'/%3E%3C/svg%3E">
 <script>
-  /* Appearance is fixed (Navy theme, standard size); only reduced motion is personal. */
+  /* Appearance is fixed (Cream workspace with Navy sidebar); only reduced motion is personal. */
   (function () {
     try {
       var p = JSON.parse(localStorage.getItem('levelup-prefs-v1') || '{}');
+      document.documentElement.setAttribute('data-theme', 'light');
       if (p.motion === false) document.documentElement.setAttribute('data-motion', 'off');
     } catch (e) { /* first visit */ }
   })();
