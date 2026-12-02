@@ -427,11 +427,11 @@ function checkCode(s: State, email: string, code: string, purpose: 'verify' | 'r
 const pendingApps = (s: State) => Object.values(s.users).filter(u => u.application && u.application.status === 'pending' && u.emailOk);
 
 // ---------- Профили: имя, никнейм, аватарки ----------
-const AVATAR_DEMO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#f0b44c"/><circle cx="40" cy="32" r="14" fill="#fff"/><path d="M12 80c4-20 20-24 28-24s24 4 28 24z" fill="#fff"/></svg>');
+const AVATAR_DEMO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#F07868"/><circle cx="40" cy="32" r="14" fill="#fff"/><path d="M12 80c4-20 20-24 28-24s24 4 28 24z" fill="#fff"/></svg>');
 const PRESET_AV: [string, string, string][] = [
-  ['#8C5A3C', '#F3E3D3', 'book'], ['#6F7F5B', '#EDF0E2', 'star'], ['#A9761F', '#F6E9CE', 'bolt'],
-  ['#9A4B32', '#F6DACF', 'flame'], ['#7C5A3A', '#F1E6D6', 'trophy'], ['#5E6B4A', '#E8ECDD', 'mic'],
-  ['#4A4440', '#EAE3DA', 'bot'], ['#8A6B4F', '#F0E5D8', 'snow']
+  ['#14213D', '#F5F0E6', 'book'], ['#24365C', '#F5F0E6', 'star'], ['#F07868', '#14213D', 'bolt'],
+  ['#3A4A72', '#F5F0E6', 'flame'], ['#E3DACA', '#14213D', 'trophy'], ['#4F5D7E', '#F5F0E6', 'mic'],
+  ['#1B2A4B', '#F6A196', 'bot'], ['#F5F0E6', '#14213D', 'snow']
 ];
 const NICK_COOLDOWN = 7 * 86400000;
 const BAD_STEMS = ['хуй', 'хуе', 'пизд', 'еба', 'ебл', 'сука', 'суки', 'бляд', 'говно', 'мразь', 'долбо', 'идиот', 'дебил', 'fuck', 'shit', 'bitch', 'cunt', 'nigg', 'faggot', 'whore', 'rape', 'nazi', 'hitler', 'killer', 'noob'];
@@ -986,16 +986,16 @@ function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: number; sw
 function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <rect x="1" y="1" width="26" height="26" rx="4" fill="#B4552E" />
-      <path d="M14 4.5c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7z" fill="#FFF7EF" />
-      <path d="M21.5 17.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" fill="#FFF7EF" opacity=".72" />
+      <rect x="1" y="1" width="26" height="26" rx="7" fill="#F07868" />
+      <path d="M14 4.5c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7z" fill="#14213D" />
+      <path d="M21.5 17.5c.3 1.9 1.1 2.7 3 3-1.9.3-2.7 1.1-3 3-.3-1.9-1.1-2.7-3-3 1.9-.3 2.7-1.1 3-3z" fill="#14213D" opacity=".55" />
     </svg>
   );
 }
 function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?: boolean }) {
   const app = useApp();
   const viewer: User | undefined = app && app.me;
-  if (!u) return <span className="ava" style={{ width: size, height: size, background: 'hsl(215 22% 42%)' }} aria-hidden="true" />;
+  if (!u) return <span className="ava" style={{ width: size, height: size, background: '#4F5D7E' }} aria-hidden="true" />;
   const av = u.avatar;
   const sees = !!av && av.kind === 'image' && (av.status === 'ok' || (!!viewer && (viewer.id === u.id || isStaff(viewer))));
   const dot = u.online ? <i className="dot" /> : null;
@@ -1009,7 +1009,7 @@ function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?
   }
   let h = 0; for (const c of u.id + u.name) h = (h * 31 + c.charCodeAt(0)) % 360;
   const ini = dname(u).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  return <span className="ava" style={{ ...style, background: `hsl(${24 + (h % 28)} 30% 34%)`, color: '#FBF3E8', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
+  return <span className="ava" style={{ ...style, background: `hsl(222 ${30 + (h % 12)}% ${24 + (h % 16)}%)`, color: '#F5F0E6', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
 }
 function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
 function RoleTag({ r }: { r: Role }) { return <span className="role" data-r={r}>{ROLE_LABEL[r]}</span>; }
@@ -1032,12 +1032,11 @@ function Section({ title, right, sub, children }: any) {
     </section>
   );
 }
-function Page({ title, subtitle, actions, eyebrow, children }: any) {
+function Page({ title, subtitle, actions, children }: any) {
   return (
     <div className="flex flex-col gap-5 min-w-0">
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          {eyebrow && <div className="kicker mb-1">{eyebrow}</div>}
           <h1 className="h1">{title}</h1>
           {subtitle && <p className="lead mt-1 max-w-2xl">{subtitle}</p>}
         </div>
@@ -1157,10 +1156,8 @@ function Hud() {
           ))}
         </div>
         <div className="hud-meta">
-          <span className="stat" title="Experience points"><Ic n="bolt" s={15} /> <b className="num">{me.xp}</b> XP</span>
-          <span className="stat" title="Current daily streak"><Ic n="flame" s={15} /> <b className="num">{me.streak}</b> d</span>
-          <span className="stat hide-xs" title="Streak freezes"><Ic n="snow" s={15} /> <b className="num">{me.freezes}</b></span>
-          {!me.placed && <span className="pill pending hide-xs"><Ic n="clock" s={12} /> provisional</span>}
+          <span className="stat" title="Experience points"><b className="num">{me.xp}</b> XP</span>
+          <span className="stat" title="Current daily streak"><Ic n="flame" s={15} /> <b className="num">{me.streak}</b> day{me.streak === 1 ? '' : 's'}</span>
         </div>
       </div>
       <div className="hud-sub">
@@ -1188,8 +1185,6 @@ function StaffHud() {
     <div className="hud">
       <div className="hud-row">
         <div className="hud-meta" style={{ marginLeft: 0 }}>
-          <span className="stat"><Avatar u={me} size={20} /> <b className="truncate">{dname(me)}</b></span>
-          <RoleTag r={me.role} />
           {me.role === 'Teacher' && <span className="stat">queue <b className="num">{queue}</b></span>}
           {(me.role === 'Moderator' || me.role === 'Admin') && <span className="stat">reports <b className="num">{openReports}</b></span>}
           {me.role === 'Admin' && <span className="stat">students <b className="num">{students}</b></span>}
@@ -1248,7 +1243,7 @@ function Header() {
         <div className="top-in">
           <div className="top-row">
             <a className="brand" href="#home" onClick={e => { e.preventDefault(); go('home'); }} aria-label="LEVEL UP home">
-              <BrandMark /><span>LEVEL UP</span><span className="brand-tag">Catalyst</span>
+              <BrandMark /><span>LEVEL UP</span>
             </a>
             <div className="top-actions">
               <button className="btn btn-sm btn-inbox" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`}>
@@ -1403,7 +1398,7 @@ function Assistant() {
 // ============================================================
 const WD = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
-function ActivityPanel({ u }: { u: User }) {
+function ActivityPanel({ u, compact = false, aside }: { u: User; compact?: boolean; aside?: any }) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const dt = addDays(new Date(), i - 6);
     return { k: dkey(dt), wd: WD[dt.getDay()], n: u.activity[dkey(dt)] || 0, today: i === 6 };
@@ -1413,13 +1408,12 @@ function ActivityPanel({ u }: { u: User }) {
   const pad = (month[0].dt.getDay() + 6) % 7, msum = month.reduce((a, b) => a + b.n, 0), act = month.filter(x => x.n > 0).length;
   const bucket = (n: number) => n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 10 ? 3 : 4;
   const labelFor = (n: number) => n === 0 ? 'no tasks' : `${n} task${n === 1 ? '' : 's'}`;
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="card">
-        <div className="card-head">
-          <div><h3 className="h3">This week</h3><p className="muted small">{wsum} task{wsum === 1 ? '' : 's'} in the last 7 days</p></div>
-          <span className="pill"><Ic n="chart" s={12} /> daily rhythm</span>
-        </div>
+  const week = (
+    <div className="card">
+      <div className="card-head">
+        <div><h3 className="h3">This week</h3><p className="muted small">{wsum} task{wsum === 1 ? '' : 's'} in the last 7 days</p></div>
+        {aside}
+      </div>
         <div className="week" role="img" aria-label={`Weekly activity: ${days.map(x => `${x.wd} ${x.n}`).join(', ')}`}>
           {days.map(x => (
             <div key={x.k} className={'wk ' + (x.today ? 'today' : '')} tabIndex={0} aria-label={`${x.k}: ${labelFor(x.n)}`} title={`${x.k} · ${labelFor(x.n)}`}>
@@ -1429,11 +1423,15 @@ function ActivityPanel({ u }: { u: User }) {
             </div>
           ))}
         </div>
-      </div>
+    </div>
+  );
+  if (compact) return week;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {week}
       <div className="card">
         <div className="card-head">
           <div><h3 className="h3">Last 35 days</h3><p className="muted small">{msum} tasks · {act} active day{act === 1 ? '' : 's'}</p></div>
-          <span className="pill"><Ic n="flame" s={12} /> consistency</span>
         </div>
         <div className="heat" role="grid" aria-label="Daily activity heat map, last 35 days">
           {Array.from({ length: pad }).map((_, i) => <span key={'p' + i} className="hm pad" aria-hidden="true" />)}
@@ -1514,102 +1512,81 @@ function Dashboard() {
       )}
 
       {(!t || t.status === 'running') ? (
-        <section className="card feature">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <section className="hero">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0 max-w-2xl">
-              <div className="kicker mb-1">{t ? 'Placement in progress' : 'Placement'}</div>
-              <h2 className="h1">{t ? `Continue your placement — ${t.answers.length} of ${TEST_LEN}` : 'Find your CEFR level in about 8 minutes'}</h2>
+              <p className="muted small mb-2">{t ? 'Placement in progress' : `Welcome, ${me.name.split(' ')[0]}`}</p>
+              <h1 className="h1">{t ? `Continue your placement: ${t.answers.length} of ${TEST_LEN} done` : 'Find your English level'}</h1>
               <p className="muted mt-2">
-                {t ? 'Your answers are saved. A few more questions refine the estimate and unlock the right lesson pool.'
-                  : '25 adaptive questions across vocabulary, grammar, reading and context. Your starting level and lesson pool unlock right after.'}
+                {t ? 'Your answers are saved. Finish the test to unlock the right lessons.'
+                  : 'An adaptive test of vocabulary, grammar, reading and context. It sets your starting level and lessons.'}
               </p>
-              <div className="row mt-4">
-                <span className="pill"><Ic n="target" s={12} /> adaptive difficulty</span>
-                <span className="pill"><Ic n="clock" s={12} /> no time limit</span>
-                <span className="pill"><Ic n="spark" s={12} /> instant breakdown</span>
-              </div>
             </div>
             <div className="flex flex-col gap-2 md:items-end flex-none">
-              <Btn kind="p" icon="test" onClick={() => go('test')}>{t ? 'Continue test' : 'Start placement'}</Btn>
-              <span className="muted tiny md:text-right">{t ? `${TEST_LEN - t.answers.length} questions left` : '25 questions · 4 skills'}</span>
+              <Btn kind="p" className="btn-lg" onClick={() => go('test')}>{t ? 'Continue test' : 'Start placement test'}</Btn>
+              <span className="muted tiny">{t ? `${TEST_LEN - t.answers.length} questions left` : `${TEST_LEN} questions · about 8 minutes`}</span>
             </div>
           </div>
         </section>
       ) : (
-        <section className="card feature">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div className="min-w-0">
-              <div className="kicker mb-1">Welcome back, {me.name.split(' ')[0]}</div>
-              <h2 className="h1">{me.level} · {LEVEL_TITLE[me.level]}</h2>
-              <p className="muted mt-2">{today > 0 ? `You already completed ${today} task${today === 1 ? '' : 's'} today. ` : ''}{n ? `${Math.max(0, n - me.progress)} tasks to ${nxt}.` : 'You are at the top level of the programme.'}</p>
+        <section className="hero">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div className="min-w-0 max-w-2xl">
+              <p className="muted small mb-2">Welcome back, {me.name.split(' ')[0]} · {me.level} {LEVEL_TITLE[me.level]}</p>
+              <h1 className="h1">{nextLesson ? nextLesson.title : 'All lessons at this level are complete'}</h1>
+              {nextLesson ? (
+                <div className="mt-3 max-w-md"><Bar v={nextDone} max={nextLesson.items.length} h={6} /><p className="muted tiny mt-1 num">{nextDone} of {nextLesson.items.length} tasks{today > 0 ? ` · ${today} done today` : ''}</p></div>
+              ) : <p className="muted mt-2">{n ? `${Math.max(0, n - me.progress)} tasks to ${nxt}. A review session keeps your answers sharp.` : 'You are at the top level of the programme.'}</p>}
             </div>
-            <div className="flex gap-2 flex-wrap flex-none">
-              <Btn kind="p" icon="book" onClick={() => go('learn')}>Continue learning</Btn>
-              <Btn icon="repeat" onClick={() => go('review')}>3-min review</Btn>
-            </div>
+            <Btn kind="p" className="btn-lg flex-none" onClick={() => go(nextLesson ? 'learn' : 'review')}>{nextLesson ? 'Continue learning' : 'Start review'}</Btn>
           </div>
         </section>
       )}
 
       <div className="grid gap-4 md:grid-cols-3">
+        {(!t || t.status === 'running') ? (
+          <div className="card flex flex-col gap-2">
+            <h3 className="h3">Next lesson</h3>
+            {nextLesson ? (
+              <>
+                <p className="muted small">{me.level} · {nextLesson.title}</p>
+                <div className="mt-1"><Bar v={nextDone} max={nextLesson.items.length} h={6} /><span className="muted tiny num">{nextDone} / {nextLesson.items.length} tasks</span></div>
+                <div className="mt-auto pt-2"><Btn onClick={() => go('learn')}>Open lessons</Btn></div>
+              </>
+            ) : <p className="muted small">All lessons at this level are complete.</p>}
+          </div>
+        ) : (
+          <div className="card flex flex-col gap-2">
+            <h3 className="h3">Speaking</h3>
+            <p className="small"><b className="num" style={{ fontSize: '1.5rem' }}>{sp.score}</b><span className="muted"> / 100</span></p>
+            <p className="muted small">{sp.status === 'graded' ? `${sp.graded} task${sp.graded === 1 ? '' : 's'} graded by a teacher.` : sp.status === 'pending' ? 'A teacher is reviewing your answer.' : 'Only a live teacher grades Speaking.'}</p>
+            <div className="mt-auto pt-2"><Btn onClick={() => go('speaking')}>Send a task</Btn></div>
+          </div>
+        )}
         <div className="card flex flex-col gap-2">
-          <div className="card-title"><Ic n="target" s={17} /><h3 className="h3">Next step</h3></div>
-          {nextLesson ? (
-            <>
-              <p className="muted small">Level {me.level} · {nextLesson.title}</p>
-              <div className="mt-1"><Bar v={nextDone} max={nextLesson.items.length} h={6} /><span className="muted tiny num">{nextDone} / {nextLesson.items.length} tasks</span></div>
-              <div className="mt-auto pt-2"><Btn kind="p" icon="book" onClick={() => go('learn')}>Open lessons</Btn></div>
-            </>
-          ) : <p className="muted small">All lessons at this level are complete. Try a review session.</p>}
+          <h3 className="h3">Review</h3>
+          <p className="muted small">{me.mistakes.length ? `${me.mistakes.length} mistake${me.mistakes.length === 1 ? '' : 's'} to practise. Three minutes is enough.` : 'No mistakes to review. New ones appear after tests and lessons.'}</p>
+          <p className="muted tiny">Mastered: <b className="num" style={{ color: 'var(--ink)' }}>{me.mastered}</b></p>
+          <div className="mt-auto pt-2"><Btn onClick={() => go('review')} disabled={!me.mistakes.length}>Start 3-minute review</Btn></div>
         </div>
         <div className="card flex flex-col gap-2">
-          <div className="card-title"><Ic n="repeat" s={17} /><h3 className="h3">Smart review</h3></div>
-          <p className="muted small">{me.mistakes.length ? `${me.mistakes.length} mistake${me.mistakes.length === 1 ? '' : 's'} waiting in the bank. Three minutes before your main session is enough.` : 'No mistakes in the bank. New ones appear automatically after tests and lessons.'}</p>
-          <p className="muted tiny">Mastered so far: <b className="num" style={{ color: 'var(--ink)' }}>{me.mastered}</b></p>
-          <div className="mt-auto pt-2"><Btn icon="clock" onClick={() => go('review')} disabled={!me.mistakes.length}>Start 3-minute session</Btn></div>
-        </div>
-        <div className="card flex flex-col gap-2">
-          <div className="card-title"><Ic n="flame" s={17} /><h3 className="h3">Streak · <span className="num">{me.streak}</span> d</h3></div>
+          <h3 className="h3">Streak · <span className="num">{me.streak}</span> day{me.streak === 1 ? '' : 's'}</h3>
           <p className="muted small">{st.text}</p>
-          <p className="muted tiny">Best streak <b className="num" style={{ color: 'var(--ink)' }}>{me.bestStreak}</b> · freezes <b className="num" style={{ color: 'var(--ink)' }}>{me.freezes}</b></p>
-          <div className="mt-auto pt-2 flex items-center gap-2 flex-wrap">
-            <Btn icon="snow" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={me.xp < 100 ? 'A freeze costs 100 XP' : undefined}>Buy freeze · 100 XP</Btn>
-            <span className={'pill ' + (st.tone === 'good' ? 'graded' : st.tone === 'bad' ? 'bad' : 'pending')}>{st.tone === 'good' ? 'on track' : st.tone === 'bad' ? 'at risk' : 'pending'}</span>
-          </div>
+          <p className="muted tiny">Best <b className="num" style={{ color: 'var(--ink)' }}>{me.bestStreak}</b> · freezes <b className="num" style={{ color: 'var(--ink)' }}>{me.freezes}</b></p>
+          <div className="mt-auto pt-2"><Btn icon="snow" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={me.xp < 100 ? 'A freeze costs 100 XP' : undefined}>Buy freeze · 100 XP</Btn></div>
         </div>
       </div>
 
-      <ActivityPanel u={me} />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="card flex flex-col gap-3">
-          <div className="card-title"><Ic n="mic" s={17} /><h3 className="h3">Speaking scale</h3></div>
-          <SpeakingMeter id={me.id} />
-          <div className="mt-auto pt-1"><Btn icon="mic" onClick={() => go('speaking')}>Send Speaking to a teacher</Btn></div>
+      <ActivityPanel u={me} compact aside={
+        <div className="flex gap-5 small">
+          <div><div className="muted tiny">XP this week</div><b className="num">{weekXp}</b></div>
+          <div><div className="muted tiny">Weekly rank</div><b className="num">#{weekRank(s, me.id)}</b></div>
+          <div><div className="muted tiny">Badges</div><button className="link num" onClick={() => go('profile')}>{me.badges.length} of {BADGES.length}</button></div>
         </div>
-        <div className="card flex flex-col gap-3">
-          <div className="card-title"><Ic n="award" s={17} /><h3 className="h3">Level profile</h3></div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="lv big" data-l={me.level}>{me.level}</span>
-            <div className="min-w-0">
-              <b style={{ font: '800 1.125rem var(--font-display)' }}>{LEVEL_TITLE[me.level]}</b>
-              <div className="muted small">{me.placed ? 'Set by the placement test' : 'Provisional — take the test to confirm'}</div>
-              <div className="row mt-1"><span className="pill">{sp.status === 'graded' ? `Speaking ${sp.score}` : 'Speaking not graded'}</span><span className="pill">rank #{weekRank(s, me.id)}</span></div>
-            </div>
-          </div>
-          {n && <div><div className="flex justify-between small mb-1"><span className="muted">To {nxt}</span><span className="num">{me.progress} / {n}</span></div><Bar v={me.progress} max={n} h={8} /></div>}
-          <div className="grid grid-cols-3 gap-2 mt-auto">
-            <div><div className="muted tiny">Total XP</div><b className="num">{me.xpAll}</b></div>
-            <div><div className="muted tiny">This week</div><b className="num">{weekXp} XP</b></div>
-            <div><div className="muted tiny">Tasks</div><b className="num">{me.tasksAll}</b></div>
-          </div>
-        </div>
-      </div>
-
-      <Section title="Goals & badges" sub={`${me.badges.length} of ${BADGES.length} earned`}><BadgeGrid u={me} /></Section>
+      } />
 
       <details className="card demo">
-        <summary className="h3">Demo panel — shortcuts for reviewing the prototype</summary>
+        <summary className="h3">Demo shortcuts</summary>
         <p className="muted small mt-2">The prototype ships with 60 tasks, so these shortcuts let you reach level thresholds (50–250 tasks) in a few clicks.</p>
         <div className="row mt-3">
           <Btn onClick={() => d({ type: 'bonus', n: 10 })}>+10 tasks</Btn>
@@ -1752,15 +1729,9 @@ function MockTest() {
 function TestIntro() {
   const { d, me } = useApp();
   return (
-    <Page eyebrow="Adaptive placement" title="Find the level that fits you" subtitle="25 questions, four skills and a difficulty that follows your answers. There is no time limit and progress saves automatically.">
+    <Page title="Placement test" subtitle="25 questions across four skills, about 8 minutes. Difficulty follows your answers, there is no time limit and progress saves automatically.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="card flex flex-col gap-4">
-          <div className="grid grid-cols-3 gap-2">
-            {[['25', 'questions'], ['~8', 'minutes'], ['4', 'skills']].map(([v, l]) => (
-              <div key={l} className="text-center"><div className="kpi-value">{v}</div><div className="muted tiny">{l}</div></div>
-            ))}
-          </div>
-          <hr className="hr" />
           <ul className="list">
             <li>Vocabulary, grammar, reading and understanding of context.</li>
             <li>Answer correctly and the next question gets harder; miss one and it eases back.</li>
@@ -1768,7 +1739,7 @@ function TestIntro() {
             <li>Finish to unlock your level, starting lesson pool and a full skill breakdown.</li>
           </ul>
           <div className="row">
-            <Btn kind="p" icon="test" onClick={() => d({ type: 'testStart' })}>Start the placement test</Btn>
+            <Btn kind="p" onClick={() => d({ type: 'testStart' })}>Start the placement test</Btn>
             <span className="muted tiny">Your current level: <b>{me.level}</b>{me.placed ? '' : ' (provisional)'}</span>
           </div>
         </div>
@@ -1776,8 +1747,7 @@ function TestIntro() {
           <h3 className="h3">What you get</h3>
           <div className="flex flex-col gap-3">
             {[['target', 'CEFR level', 'A1 to C1 with an accuracy estimate'], ['chart', 'Skill map', 'Vocabulary, grammar, reading, context'], ['book', 'Lesson pool', 'The right starting lessons, immediately']].map(([i, t, s]) => (
-              <div key={t} className="row" style={{ alignItems: 'flex-start' }}><span className="empty-ico" style={{ width: 32, height: 32 }}><Ic n={i} s={15} /></span>
-                <div className="min-w-0"><b className="small">{t}</b><div className="muted tiny">{s}</div></div></div>
+              <div key={t} className="min-w-0"><b className="small">{t}</b><div className="muted tiny">{s}</div></div>
             ))}
           </div>
           <div className="rulebox mt-1"><b>Tip:</b> answer honestly. Guessing inflates the starting level and makes the first lessons too hard.</div>
@@ -2025,20 +1995,21 @@ function Learn() {
         <div className="grid gap-3 md:grid-cols-3">
           {lessons.map(l => {
             const done = l.items.filter(i => me.done[i]).length;
+            const isNext = l === lessons.find(x => x.items.some(i => !me.done[i]));
             const complete = done >= l.items.length;
             return (
               <div key={l.id} className="card flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2"><h3 className="h3">{l.title}</h3>{complete && <span className="pill graded">done</span>}</div>
                 <p className="muted small">Topic: {RULES[l.topic] ? RULES[l.topic].title : 'Vocabulary'} · {l.items.length} tasks</p>
                 <div><Bar v={done} max={l.items.length} /><span className="muted tiny num">{done} / {l.items.length} done</span></div>
-                <div className="mt-auto pt-1"><Btn kind={done ? 'g' : 'p'} onClick={() => setRun({ title: l.title, queue: l.items })}>{complete ? 'Practise again' : done ? 'Continue lesson' : 'Start lesson'}</Btn></div>
+                <div className="mt-auto pt-1"><Btn kind={isNext ? 'p' : 'g'} onClick={() => setRun({ title: l.title, queue: l.items })}>{complete ? 'Practise again' : done ? 'Continue lesson' : 'Start lesson'}</Btn></div>
               </div>
             );
           })}
         </div>
         <div className="card flex items-center justify-between gap-3 flex-wrap">
           <div><h3 className="h3">Quick practice</h3><p className="muted small">5 random tasks of level {lvl} — a perfect warm-up.</p></div>
-          <Btn icon="bolt" onClick={() => setRun({ title: `Quick practice ${lvl}`, queue: all.slice().sort(() => Math.random() - .5).slice(0, 5) })}>Start 5-question drill</Btn>
+          <Btn onClick={() => setRun({ title: `Quick practice ${lvl}`, queue: all.slice().sort(() => Math.random() - .5).slice(0, 5) })}>Start 5-question drill</Btn>
         </div>
       </div>
     );
@@ -2186,19 +2157,14 @@ function Review() {
   if (queue) return <Runner title="Smart review · 3 minutes" queue={queue} mode="review" timer={180} onExit={() => setQueue(null)} />;
   const boxes = [0, 1, 2].map(b => me.mistakes.filter((m: Mistake) => m.box === b).length);
   return (
-    <Page eyebrow="Spaced repetition" title="Smart review" subtitle="Mistakes from the test and lessons land here automatically. Three correct reviews retire a card — the timer keeps the session short.">
-      <div className="grid gap-4 md:grid-cols-3">
-        <div className="card kpi"><span className="kpi-label"><Ic n="repeat" s={14} /> In the bank</span><span className="kpi-value">{me.mistakes.length}</span></div>
-        <div className="card kpi"><span className="kpi-label"><Ic n="award" s={14} /> Mastered</span><span className="kpi-value">{me.mastered}</span></div>
-        <div className="card kpi"><span className="kpi-label"><Ic n="clock" s={14} /> Session</span><span className="kpi-value">3<small>minutes</small></span></div>
-      </div>
+    <Page title="Smart review" subtitle="Mistakes from tests and lessons collect here. Three correct answers retire a card.">
       <div className="card flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h3 className="h3">Today's trainer</h3>
-          <p className="muted small">Up to 5 cards, 180 seconds. Cards are grouped in three boxes: new, improving, almost mastered.</p>
-          <div className="row mt-2">{boxes.map((n, b) => <span key={b} className="pill"><span className="steps">{[0, 1, 2].map(k => <i key={k} className={k < b ? 'on' : ''} />)}</span> box {b + 1} · <b className="num">{n}</b></span>)}</div>
+          <p className="muted small">Up to 5 cards in 3 minutes. Mastered so far: <b className="num" style={{ color: 'var(--ink)' }}>{me.mastered}</b>.</p>
+          <p className="muted small mt-1">{['New', 'Improving', 'Almost mastered'].map((l, b) => `${l} ${boxes[b]}`).join(' · ')}</p>
         </div>
-        <Btn kind="p" icon="clock" disabled={!me.mistakes.length} onClick={() => setQueue(me.mistakes.slice(0, 5).map((m: Mistake) => m.id))}>Start the trainer</Btn>
+        <Btn kind="p" disabled={!me.mistakes.length} onClick={() => setQueue(me.mistakes.slice(0, 5).map((m: Mistake) => m.id))}>Start the trainer</Btn>
       </div>
       <Section title={`Mistakes (${me.mistakes.length})`}>
         {me.mistakes.length === 0
@@ -2209,8 +2175,9 @@ function Review() {
               if (!item) return null;
               return (
                 <div key={m.id} className="card row">
-                  <LvChip l={item.level} /><span className="pill">{SKILL_LABEL[item.skill]}</span>
+                  <LvChip l={item.level} />
                   <span className="grow min-w-0 small">{item.q}</span>
+                  <span className="muted tiny hide-xs">{SKILL_LABEL[item.skill]}</span>
                   <span className="steps" title={`Review box ${m.box + 1} of 3`} aria-label={`Review box ${m.box + 1} of 3`}>{[0, 1, 2].map(k => <i key={k} className={m.box > k ? 'on' : ''} />)}</span>
                 </div>
               );
@@ -2442,7 +2409,6 @@ function Leaders() {
 
       {me.role === 'Student' && data && myIndex >= 0 && (
         <div className="card flex items-center gap-3 flex-wrap">
-          <span className="empty-ico"><Ic n="target" s={18} /></span>
           <div className="min-w-0"><b>Your position: #{myIndex + 1} of {data.rows.length}</b>
             <div className="muted small">{data.rows[myIndex].v} {unit} {period === 'week' && metric !== 'streak' ? 'this week' : 'all time'}{above ? ` · ${Math.max(0, above.v - data.rows[myIndex].v)} ${unit} behind #${myIndex}` : ' · you are leading the board'}</div>
           </div>
@@ -2773,10 +2739,9 @@ function Profile() {
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
-          <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <LvChip l={u.level} />}{u.verified && <span className="pill graded"><Ic n="check" s={12} /> verified</span>}</div>
+          <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <LvChip l={u.level} />}{u.verified && <span className="pill graded">verified</span>}</div>
           <div className="row mt-1"><span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· joined the {LEVEL_TITLE[u.level]} cohort</span>}</div>
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
-          {u.role === 'Student' && <div className="row mt-2"><span className="pill"><Ic n="award" s={12} /> {u.badges.length} badges</span><span className="pill"><Ic n="bolt" s={12} /> {u.xpAll} XP</span><span className="pill"><Ic n="flame" s={12} /> {u.streak} d</span></div>}
         </div>
         {me.role === 'Student' && u.role === 'Teacher' && !own && <Btn kind="p" icon="mic" onClick={() => go('speaking', { teacher: u.id })}>Send Speaking</Btn>}
       </div>
@@ -3491,33 +3456,12 @@ function StudentDb() {
 // ============================================================
 const PREF_KEY = 'levelup-prefs-v1';
 const DEF_PREFS = {
-  theme: 'light', text: 100, accent: 'terracotta', density: 'normal', radius: 'normal', font: 'inter', motion: true,
-  wall: { kind: 'none', id: '', data: '', dim: 20 }, navPos: 'left', navIcons: false,
+  theme: 'dark', text: 100, density: 'normal', radius: 'normal', font: 'inter', motion: true,
+  navPos: 'left', navIcons: false,
   navOrder: [] as string[], navHidden: [] as string[]
 };
 type Prefs = typeof DEF_PREFS;
 const TEXT_SIZES: [number, string, string][] = [[85, 'Small', '.75rem'], [100, 'Default', '.9rem'], [115, 'Large', '1.05rem'], [130, 'XL', '1.25rem'], [145, 'Huge', '1.5rem']];
-const ACCENTS: { id: string; name: string; fillDark: string; fillLight: string; textDark: string; textLight: string }[] = [
-  { id: 'terracotta', name: 'Terracotta', fillDark: '#E08A63', fillLight: '#A6482A', textDark: '#F0B49B', textLight: '#8F3B22' },
-  { id: 'ochre', name: 'Ochre', fillDark: '#E3B25B', fillLight: '#8C5A12', textDark: '#F2D08A', textLight: '#7A5110' },
-  { id: 'olive', name: 'Olive', fillDark: '#A8B87A', fillLight: '#55622F', textDark: '#C9D3A8', textLight: '#4F6030' },
-  { id: 'rust', name: 'Rust', fillDark: '#D98962', fillLight: '#8F3B22', textDark: '#E8A78F', textLight: '#7C3220' },
-  { id: 'clay', name: 'Clay', fillDark: '#C9A28C', fillLight: '#7A5140', textDark: '#D9C0AE', textLight: '#6B4738' },
-  { id: 'marigold', name: 'Marigold', fillDark: '#EFC04A', fillLight: '#8A5E00', textDark: '#F3CC7A', textLight: '#7A5200' },
-  { id: 'moss', name: 'Moss', fillDark: '#9DB07A', fillLight: '#4F6030', textDark: '#C7D6A6', textLight: '#46552A' }
-];
-const WALL_COLORS = [
-  { id: 'sand', name: 'Sand', l: '#F3EADB', d: '#211B16' }, { id: 'clay', name: 'Clay', l: '#F3DFD3', d: '#2A1A14' },
-  { id: 'oat', name: 'Oat', l: '#F6EFDF', d: '#221E16' }, { id: 'rose', name: 'Rose', l: '#F5E2DD', d: '#2A1714' },
-  { id: 'olive', name: 'Olive', l: '#E9EDDD', d: '#1C2014' }, { id: 'cocoa', name: 'Cocoa', l: '#EADFD2', d: '#1F1812' },
-  { id: 'stone', name: 'Stone', l: '#EFEAE2', d: '#171412' }
-];
-const WALL_GRADS = [
-  { id: 'linen', name: 'Linen', l: 'linear-gradient(135deg,#F7F0E4,#EFE3D2)', d: 'linear-gradient(135deg,#1C1713,#2A2118)' },
-  { id: 'dusk', name: 'Dusk', l: 'linear-gradient(135deg,#F6E3D6,#EFE7F0)', d: 'linear-gradient(135deg,#2A1A14,#171A3D)' },
-  { id: 'clay', name: 'Clay', l: 'linear-gradient(135deg,#F5E0D2,#EDE4D6)', d: 'linear-gradient(135deg,#2A1A12,#1F1812)' },
-  { id: 'matcha', name: 'Matcha', l: 'linear-gradient(135deg,#EDF0DD,#F6EFE2)', d: 'linear-gradient(135deg,#1C2014,#221E16)' }
-];
 const FONTS: Record<string, string> = {
   inter: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
   system: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
@@ -3531,43 +3475,17 @@ function loadPrefs(): Prefs {
   return DEF_PREFS;
 }
 function savePrefs(p: Prefs) { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); return true; } catch (e) { return false; } }
-function prefDark(p: Prefs) {
-  if (p.theme === 'dark') return true;
-  if (p.theme === 'light') return false;
-  if (HOST_THEME === 'dark') return true;
-  if (HOST_THEME === 'light') return false;
-  return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-}
 function applyPrefs(p: Prefs) {
-  const h = document.documentElement, st = h.style, dark = prefDark(p);
+  const h = document.documentElement, st = h.style;
   if (p.theme === 'system') { if (HOST_THEME) h.setAttribute('data-theme', HOST_THEME); else h.removeAttribute('data-theme'); }
   else h.setAttribute('data-theme', p.theme);
   st.setProperty('--ts', String(p.text / 100));
 
-  const acc = ACCENTS.find(a => a.id === p.accent) || ACCENTS[0];
-  const fill = dark ? acc.fillDark : acc.fillLight;
-  st.setProperty('--accent', fill);
-  st.setProperty('--accent-ink', dark ? '#241812' : '#FFF7EF');
-  st.setProperty('--accent-t', dark ? acc.textDark : acc.textLight);
-  st.setProperty('--accent-soft', `color-mix(in srgb, ${fill} 16%, transparent)`);
-  st.setProperty('--accent-tc', acc.textLight);
-  st.setProperty('--panel-accent-t', acc.textLight);
-  st.setProperty('--panel-accent-soft', `color-mix(in srgb, ${acc.textLight} 12%, var(--panel-bg))`);
-  if (document.body) document.body.style.setProperty('--focus', dark ? acc.textDark : acc.textLight);
-
-  const w = p.wall;
-  let wall = '';
-  if (w.kind === 'color') { const c = WALL_COLORS.find(x => x.id === w.id); if (c) wall = dark ? c.d : c.l; }
-  else if (w.kind === 'gradient') { const g = WALL_GRADS.find(x => x.id === w.id); if (g) wall = dark ? g.d : g.l; }
-  else if (w.kind === 'image' && w.data) {
-    const a = w.dim / 100;
-    wall = `linear-gradient(rgba(0,0,0,${a}),rgba(0,0,0,${a})), url("${w.data}") center / cover no-repeat fixed`;
-  }
-  if (wall) st.setProperty('--wall', wall); else st.removeProperty('--wall');
-  h.classList.toggle('has-wall', !!(w.kind === 'image' && w.data));
+  ['--accent', '--accent-ink', '--accent-t', '--accent-soft', '--accent-tc', '--panel-accent-t', '--panel-accent-soft', '--wall'].forEach(k => st.removeProperty(k));
+  h.classList.remove('has-wall');
   h.classList.toggle('nav-bottom', p.navPos === 'bottom');
 
-  const r = p.radius === 'sharp' ? [3, 3] : p.radius === 'round' ? [14, 10] : [8, 5];
+  const r = p.radius === 'sharp' ? [6, 4] : p.radius === 'round' ? [16, 12] : [12, 8];
   st.setProperty('--rc', r[0] + 'px');
   st.setProperty('--rb', r[1] + 'px');
   st.setProperty('--pad', (p.density === 'compact' ? 12 : p.density === 'roomy' ? 24 : 18) + 'px');
@@ -3586,7 +3504,7 @@ function usePrefs() {
     return () => m.removeEventListener('change', h);
   }, []);
   const setPrefs = useCallback((patch: Partial<Prefs>) => setP(p => ({ ...p, ...patch })), []);
-  const resetPrefs = useCallback(() => setP({ ...DEF_PREFS, wall: { ...DEF_PREFS.wall }, navOrder: [], navHidden: [] }), []);
+  const resetPrefs = useCallback(() => setP({ ...DEF_PREFS, navOrder: [], navHidden: [] }), []);
   return { prefs, setPrefs, resetPrefs, prefsSaved: saved };
 }
 function orderNav(items: { id: string; label: string; icon: string }[], p: Prefs, keepHidden = false) {
@@ -3632,9 +3550,7 @@ function Seg({ value, options, onChange, label }: { value: any; options: [any, s
 }
 function Settings() {
   const { me, prefs: p, setPrefs, resetPrefs, prefsSaved } = useApp();
-  const [msg, setMsg] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
-  const dark = prefDark(p);
   const items = orderNav(navFor(me.role), p, true);
   function move(i: number, dir: number) {
     const ids = items.map(x => x.id), j = i + dir;
@@ -3643,15 +3559,8 @@ function Settings() {
     setPrefs({ navOrder: ids });
   }
   function toggle(id: string) { setPrefs({ navHidden: p.navHidden.indexOf(id) >= 0 ? p.navHidden.filter(x => x !== id) : [...p.navHidden, id] }); }
-  async function wallFile(f?: File) {
-    if (!f) return;
-    setMsg('');
-    try { const data = await shrink(f, 1920, 1080, false, .8); setPrefs({ wall: { kind: 'image', id: '', data, dim: p.wall.dim } }); }
-    catch (e: any) { setMsg(e && e.message ? e.message : 'Could not read the image'); }
-  }
-  const accent = ACCENTS.find(a => a.id === p.accent) || ACCENTS[0];
   return (
-    <Page eyebrow="Personalise" title="Interface settings" subtitle="Everything here applies to this browser only and saves instantly — theme, type, wallpaper, density and navigation.">
+    <Page title="Settings" subtitle="Appearance and navigation for this browser. Changes save instantly.">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <span className={'pill ' + (prefsSaved ? 'graded' : 'pending')}>{prefsSaved ? 'saved in this browser' : 'saving is blocked in this browser'}</span>
         <Btn icon="refresh" onClick={() => setConfirmReset(true)}>Reset settings</Btn>
@@ -3666,13 +3575,13 @@ function Settings() {
             <div className="muted small">Body text at {p.text}% · {p.font} · {p.density} density · {p.radius} corners.</div>
             <div className="mt-2"><Bar v={72} max={100} /></div>
           </div>
-          <div className="row"><span className="chip on">chip</span><Btn kind="p" icon="check">Primary</Btn><Btn>Secondary</Btn></div>
+          <div className="row"><Btn kind="p">Primary</Btn><Btn>Secondary</Btn></div>
         </div>
       </div>
 
       <div className="card flex flex-col gap-4">
         <h3 className="h3">Theme and type</h3>
-        <div className="set-row"><span>Theme</span><Seg label="Theme" value={p.theme} onChange={v => setPrefs({ theme: v })} options={[['light', 'Paper'], ['dark', 'Espresso'], ['system', 'System']]} /></div>
+        <div className="set-row"><span>Theme</span><Seg label="Theme" value={p.theme} onChange={v => setPrefs({ theme: v })} options={[['dark', 'Navy'], ['light', 'Cream'], ['system', 'System']]} /></div>
         <div className="set-row">
           <span>Text size: <b className="num">{p.text}%</b></span>
           <div className="segctl" role="group" aria-label="Text size">
@@ -3682,50 +3591,11 @@ function Settings() {
           </div>
         </div>
         <div className="set-row"><span>Font family</span><Seg label="Font family" value={p.font} onChange={v => setPrefs({ font: v })} options={[['inter', 'Inter'], ['system', 'System'], ['serif', 'Serif'], ['mono', 'Mono']]} /></div>
-        <div className="set-row">
-          <span>Accent colour · {accent.name}</span>
-          <div className="flex gap-2 flex-wrap">
-            {ACCENTS.map(a => (
-              <button key={a.id} className={'sw ' + (p.accent === a.id ? 'on' : '')} style={{ background: dark ? a.fillDark : a.fillLight }}
-                aria-label={a.name} aria-pressed={p.accent === a.id} title={a.name} onClick={() => setPrefs({ accent: a.id })} />
-            ))}
-          </div>
-        </div>
         <div className="set-row"><span>Card density</span><Seg label="Card density" value={p.density} onChange={v => setPrefs({ density: v })} options={[['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']]} /></div>
         <div className="set-row"><span>Corner radius</span><Seg label="Corner radius" value={p.radius} onChange={v => setPrefs({ radius: v })} options={[['sharp', 'Sharp'], ['normal', 'Normal'], ['round', 'Round']]} /></div>
         <div className="set-row"><span>Animations</span>
           <button className={'switch ' + (p.motion ? 'on' : '')} role="switch" aria-checked={p.motion} aria-label="Animations" onClick={() => setPrefs({ motion: !p.motion })}><i /></button>
         </div>
-      </div>
-
-      <div className="card flex flex-col gap-4">
-        <div className="card-head"><h3 className="h3">Wallpaper</h3><span className="muted tiny">content stays readable on translucent panels</span></div>
-        <div className="flex gap-2 flex-wrap items-center">
-          <button className={'swb ' + (p.wall.kind === 'none' ? 'on' : '')} style={{ background: 'var(--bg)' }} onClick={() => setPrefs({ wall: { ...p.wall, kind: 'none' } })} aria-pressed={p.wall.kind === 'none'}><span>Default</span></button>
-          {WALL_COLORS.map(c => (
-            <button key={c.id} className={'swb ' + (p.wall.kind === 'color' && p.wall.id === c.id ? 'on' : '')} style={{ background: dark ? c.d : c.l }}
-              onClick={() => setPrefs({ wall: { ...p.wall, kind: 'color', id: c.id } })} aria-pressed={p.wall.kind === 'color' && p.wall.id === c.id}><span>{c.name}</span></button>
-          ))}
-          {WALL_GRADS.map(c => (
-            <button key={c.id} className={'swb ' + (p.wall.kind === 'gradient' && p.wall.id === c.id ? 'on' : '')} style={{ background: dark ? c.d : c.l }}
-              onClick={() => setPrefs({ wall: { ...p.wall, kind: 'gradient', id: c.id } })} aria-pressed={p.wall.kind === 'gradient' && p.wall.id === c.id}><span>{c.name}</span></button>
-          ))}
-        </div>
-        <div className="flex gap-2 flex-wrap items-center">
-          <label className="btn btn-g" style={{ cursor: 'pointer' }}><Ic n="image" s={16} />Your own image (PNG, JPG)
-            <input id="wall-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { wallFile(e.target.files ? e.target.files[0] : undefined); e.target.value = ''; }} />
-          </label>
-          {p.wall.kind === 'image' && <Btn icon="trash" onClick={() => setPrefs({ wall: { kind: 'none', id: '', data: '', dim: p.wall.dim } })}>Remove image</Btn>}
-        </div>
-        {p.wall.kind === 'image' && (
-          <div className="set-row">
-            <span>Dimming: <b className="num">{p.wall.dim}%</b></span>
-            <input id="wall-dim" type="range" min={0} max={70} step={5} value={p.wall.dim} style={{ maxWidth: 320 }}
-              aria-label="Wallpaper dimming" onChange={e => setPrefs({ wall: { ...p.wall, dim: +e.target.value } })} />
-          </div>
-        )}
-        {msg && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{msg}</p>}
-        <p className="muted tiny">The image is downscaled and stored only in your browser. Panels become translucent and blur the wallpaper behind them.</p>
       </div>
 
       <div className="card flex flex-col gap-4">
@@ -3753,7 +3623,7 @@ function Settings() {
       {confirmReset && (
         <Modal label="Reset interface settings" onClose={() => setConfirmReset(false)}>
           <div className="modal-head"><h2 className="h2">Reset appearance?</h2><button className="icon-b" aria-label="Close" onClick={() => setConfirmReset(false)}><Ic n="x" /></button></div>
-          <p className="muted">Theme, type, wallpaper and navigation return to the defaults. Your learning progress is not affected.</p>
+          <p className="muted">Theme, type and navigation return to the defaults. Your learning progress is not affected.</p>
           <div className="modal-actions"><Btn onClick={() => setConfirmReset(false)}>Cancel</Btn><Btn kind="p" icon="refresh" onClick={() => { resetPrefs(); setConfirmReset(false); }}>Reset appearance</Btn></div>
         </Modal>
       )}
@@ -3840,16 +3710,14 @@ function AuthScreen() {
   return (
     <div className="auth">
       <aside className="auth-art">
-        <div className="brand"><BrandMark size={34} /><span>LEVEL UP</span><span className="brand-tag">Catalyst</span></div>
+        <div className="brand"><BrandMark size={34} /><span>LEVEL UP</span></div>
         <h1 className="h1">Learn English by level.<br />Prove it with real teachers.</h1>
         <p>An adaptive CEFR studio: placement in eight minutes, a three-minute review that sticks, and Speaking graded by a live human.</p>
-        <div className="flex flex-col gap-3 mt-1">
-          {[['target', 'Adaptive placement across A1–C1'], ['repeat', 'Spaced review with three mastery boxes'], ['mic', 'Speaking feedback from real teachers'], ['users', 'A community wall with real moderation']].map(([i, t]) => (
-            <div key={t} className="feature-row"><Ic n={i} s={18} />{t}</div>
-          ))}
-        </div>
-        <div className="card ladder-demo">
-          <div className="row" style={{ justifyContent: 'space-between' }}><span className="kicker">your path</span><span className="pill graded">A1 → C1</span></div>
+        <ul className="feature-list">
+          {['Adaptive placement across A1–C1', 'Spaced review with three mastery boxes', 'Speaking feedback from real teachers', 'A community wall with real moderation'].map(t => <li key={t}>{t}</li>)}
+        </ul>
+        <div className="ladder-demo">
+          <span className="muted small">Your path</span>
           <div className="ladder mt-3" aria-hidden="true">
             {LEVELS.map((l, i) => (
               <React.Fragment key={l}>
@@ -3864,7 +3732,7 @@ function AuthScreen() {
 
       <div className="auth-in">
         <div className="brand auth-brand lg:hidden"><BrandMark /><span>LEVEL UP</span></div>
-        <p className="auth-sub">Learn. Improve. Communicate. English by CEFR levels with live teachers.</p>
+        <p className="auth-sub lg:hidden">Learn. Improve. Communicate. English by CEFR levels with live teachers.</p>
 
         {mode === 'in' && (
           <form className="card auth-card flex flex-col gap-3" onSubmit={e => { e.preventDefault(); setLocal(''); d({ type: 'signin', email: f.email, password: f.password }); }}>
@@ -4014,7 +3882,6 @@ function AuthScreen() {
 // ============================================================
 // APP ROOT
 // ============================================================
-const QUOTES = ['"May the Force be with you." — Star Wars', '"To infinity and beyond!" — Toy Story', '"I will be back." — The Terminator', '"There is no spoon." — The Matrix', '"Believe it!" — Naruto', '"Plus Ultra!" — My Hero Academia', '"Just keep swimming." — Finding Nemo', '"With great power comes great responsibility." — Spider-Man', '"I am going to be King of the Pirates!" — One Piece', '"Do. Or do not. There is no try." — Star Wars'];
 function App() {
   const [s, d0] = useReducer(reducer, undefined, loadState);
   const skip = useRef(false);
@@ -4022,7 +3889,6 @@ function App() {
   const dbx = useDbSync(s, skip);
   const [nav, setNav] = useState<{ tab: string; param: any }>({ tab: 'home', param: null });
   const [ctx, setCtx] = useState<AiCtx>({ item: null, answered: false, inTest: false });
-  const [qi, setQi] = useState(() => Math.floor(Math.random() * QUOTES.length));
   const pf = usePrefs();
   const me: User | undefined = s.users[s.meId];
   useEffect(() => { saveState(s); }, [s]);
@@ -4052,7 +3918,6 @@ function App() {
         <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}>{view}</main>
       </div>
       {me.role === 'Student' && <Assistant />}
-      <footer className="foot"><button onClick={() => setQi(i => (i + 1) % QUOTES.length)} title="Another quote">{QUOTES[qi]}</button></footer>
       <Toasts />
     </AppCtx.Provider>
   );
