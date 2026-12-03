@@ -1,0 +1,76 @@
+// LEVEL UP · optional Supabase sync.
+// The app keeps working fully offline from localStorage. When VITE_SUPABASE_URL and a publishable (anon) key are
+// set, each signed-in student's data is also saved to Supabase Postgres, so progress survives a new browser or
+// device. Requests carry the student's Clerk session token; Row Level Security in supabase/migrations decides
+// what each user can read or write. The service-role key is never used in the browser.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+const env = ((import.meta as any).env || {}) as Record<string, string | undefined>;
+export const SUPABASE_URL = String(env.VITE_SUPABASE_URL || '');
+export const SUPABASE_KEY = String(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY || '');
+// a service-role key must never reach the browser: refuse to start if one is configured by mistake
+const looksSecret = /^sb_secret_/.test(SUPABASE_KEY) || /"role"\s*:\s*"service_role"/.test(decodeJwtPayload(SUPABASE_KEY));
+export const CLOUD_ON = /^https:\/\/[^/]+$/.test(SUPABASE_URL.replace(/\/$/, '')) && !!SUPABASE_KEY && !looksSecret;
+if (looksSecret) console.error('LEVEL UP: a Supabase secret/service-role key was configured for the browser. Cloud sync is disabled; use the publishable (anon) key.');
+
+function decodeJwtPayload(t: string): string {
+  const p = t.split('.')[1]; if (!p) return '';
+  try { return atob(p.replace(/-/g, '+').replace(/_/g, '/')); } catch { return ''; }
+}
+
+let client: SupabaseClient | null = null;
+export async function cloudClient(getToken: () => Promise<string | null>): Promise<SupabaseClient | null> {
+  if (!CLOUD_ON) return null;
+  if (client) return client;
+  const { createClient } = await import('@supabase/supabase-js'); // loaded only when cloud sync is configured
+  client = createClient(SUPABASE_URL.replace(/\/$/, ''), SUPABASE_KEY, { accessToken: getToken, auth: { persistSession: false } });
+  return client;
+}
+
+export interface CloudUser {
+  id: string; clerkId?: string; name: string; level: string; placed: boolean;
+  reading?: Record<string, { para: number; pct: number; t: number }>;
+  bookmarks?: Record<string, number[]>;
+  mocks?: { id: string; examId: string; t: number; score: number | null; max: number | null; estimate: string | null; seconds: number; detail?: any }[];
+  testHistory?: { t: number; cefr: string; confidence: string; items: number; v: number }[];
+  writings?: { id: string; t: number; words: number; est: string | null }[];
+  [k: string]: any;
+}
+
+/** Find or create the profile row for the signed-in Clerk user. */
+export async function ensureProfile(sb: SupabaseClient, u: CloudUser): Promise<string> {
+  const found = await sb.from('profiles').select('id').eq('clerk_id', u.clerkId).maybeSingle();
+  if (found.error) throw found.error;
+  if (found.data) return found.data.id as string;
+  const made = await sb.from('profiles').insert({ clerk_id: u.clerkId, display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).select('id').single();
+  if (made.error) throw made.error;
+  return made.data.id as string;
+}
+
+export async function pullState(sb: SupabaseClient, profileId: string): Promise<{ data: CloudUser; updatedAt: number } | null> {
+  const r = await sb.from('user_state').select('data, updated_at').eq('profile_id', profileId).maybeSingle();
+  if (r.error) throw r.error;
+  return r.data ? { data: r.data.data as CloudUser, updatedAt: new Date(r.data.updated_at as string).getTime() } : null;
+}
+
+const iso = (t: number) => new Date(t || Date.now()).toISOString();
+/** Save the snapshot and the structured records (reading, bookmarks, test history). Returns the server time. */
+export async function pushState(sb: SupabaseClient, profileId: string, u: CloudUser): Promise<number> {
+  const now = new Date().toISOString();
+  const snap = await sb.from('user_state').upsert({ profile_id: profileId, data: u, client_version: 5, updated_at: now }, { onConflict: 'profile_id' });
+  if (snap.error) throw snap.error;
+  await sb.from('profiles').update({ display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).eq('id', profileId);
+  const reading = Object.entries(u.reading || {}).map(([book_id, r]) => ({ profile_id: profileId, book_id, position: r.para, percent: r.pct, updated_at: iso(r.t) }));
+  if (reading.length) await sb.from('reading_progress').upsert(reading, { onConflict: 'profile_id,book_id' });
+  // bookmarks: replace the set for each book that has any
+  for (const [book_id, list] of Object.entries(u.bookmarks || {})) {
+    await sb.from('bookmarks').delete().eq('profile_id', profileId).eq('book_id', book_id);
+    if (list.length) await sb.from('bookmarks').insert(list.map(position => ({ profile_id: profileId, book_id, position })));
+  }
+  const attempts = [
+    ...(u.testHistory || []).map(h => ({ profile_id: profileId, kind: 'placement', client_id: String(h.t), finished_at: iso(h.t), cefr_estimate: h.cefr, confidence: h.confidence, result: h })),
+    ...(u.mocks || []).map(m => ({ profile_id: profileId, kind: 'mock', exam_id: m.examId, client_id: m.id, finished_at: iso(m.t), score: m.score, max_score: m.max, cefr_estimate: m.estimate, result: { seconds: m.seconds } }))
+  ];
+  if (attempts.length) await sb.from('test_attempts').upsert(attempts, { onConflict: 'profile_id,kind,client_id' });
+  return Date.parse(now);
+}

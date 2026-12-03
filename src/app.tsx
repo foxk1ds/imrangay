@@ -1,10 +1,20 @@
-import { SignIn, useUser, useClerk } from '@clerk/react';
+import { SignIn, useUser, useClerk, useSession } from '@clerk/react';
+import { CLOUD_ON, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
-import { LESSON_DEFS, READING_DEFS, LISTENING_DEFS, WRITING_TASKS, SPEAKING_DEFS } from './learnContent';
+import { LESSON_DEFS as LESSON_DEFS_1, READING_DEFS as READING_DEFS_1, LISTENING_DEFS as LISTENING_DEFS_1, WRITING_TASKS as WRITING_TASKS_1, SPEAKING_DEFS as SPEAKING_DEFS_1 } from './learnContent';
+import { READER_BOOKS } from './readers';
+import type { ReaderBook } from './readers';
+import { LESSON_DEFS_2, READING_DEFS_2, LISTENING_DEFS_2, WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
+// batch 2 is appended so the ids of existing lessons (and saved progress) do not change
+const LESSON_DEFS = [...LESSON_DEFS_1, ...LESSON_DEFS_2];
+const READING_DEFS = [...READING_DEFS_1, ...READING_DEFS_2];
+const LISTENING_DEFS = [...LISTENING_DEFS_1, ...LISTENING_DEFS_2];
+const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
+const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
 import { BOOKS, PLAN_MONTHS, KBO_STAGES, planWeek, targetAt } from './books';
 import type { Book, BookLevel } from './books';
@@ -14,15 +24,15 @@ import type { MockExam, MQ } from './mockExams';
 // 01 · ТИПЫ, КОНСТАНТЫ И БАНК ЗАДАНИЙ
 // ============================================================
 
-type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+type Level = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 type Role = 'Student' | 'Teacher' | 'Moderator' | 'Admin';
 type Skill = 'vocab' | 'grammar' | 'reading' | 'context' | 'listening';
 
-const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
+const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LI = (l: Level) => LEVELS.indexOf(l);
 // Порог заданий для перехода на следующий уровень (диапазон 50–250)
-const THRESHOLD: Record<Level, number | null> = { A1: 60, A2: 100, B1: 160, B2: 220, C1: null };
-const LEVEL_TITLE: Record<Level, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced' };
+const THRESHOLD: Record<Level, number | null> = { A1: 60, A2: 100, B1: 160, B2: 220, C1: 260, C2: null };
+const LEVEL_TITLE: Record<Level, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced', C2: 'Proficiency' };
 const SKILL_LABEL: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', context: 'Context', listening: 'Listening' };
 const ROLE_LABEL: Record<Role, string> = { Student: 'Student', Teacher: 'Teacher', Moderator: 'Moderator', Admin: 'Admin' };
 const TEST_LEN = 25;
@@ -174,7 +184,7 @@ LS('C1', 3, 'Academic vocabulary', 'vocab', [
 // ---------- Справочник правил и словарь для ИИ-помощника ----------
 BANK.forEach(b => {
   if (b.skill === 'listening' || ITEMS[b.id]) return;
-  const lvl = (CI(b.level) > 4 ? 'C1' : b.level) as Level;
+  const lvl = b.level as Level;
   ITEMS[b.id] = { id: b.id, level: lvl, skill: b.skill as Skill, kind: b.type === 'gap' ? 'fill' : 'mcq', q: b.q, passage: b.passage, options: b.options, answer: b.answer, explain: b.explain, test: true };
 });
 const RULES: Record<string, { title: string; text: string; ex: string[] }> = {
@@ -210,7 +220,8 @@ const SPEAKING_PROMPTS: Record<Level, string> = {
   A2: 'Describe your favourite anime or film character: who they are and why you like them.',
   B1: 'Talk about a trip you remember. What happened and why was it memorable?',
   B2: 'Is remote work better than office work? Give reasons and examples.',
-  C1: 'Do film adaptations of anime, manga or novels ever beat the original? Support your view.'
+  C1: 'Do film adaptations of anime, manga or novels ever beat the original? Support your view.',
+  C2: 'Some argue that a society should be judged by how it treats its least powerful members. Evaluate this claim, considering competing priorities.'
 };
 
 // ---------- New Learn content (learnContent.ts) ----------
@@ -294,6 +305,7 @@ interface User {
   testHistory?: TestHistoryEntry[]; mocks?: MockAttempt[];
   clerkId?: string;
   writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
+  reading?: Record<string, { para: number; pct: number; t: number }>; bookmarks?: Record<string, number[]>;
 }
 interface Application { status: 'pending' | 'approved' | 'rejected'; subject: string; years: number; text: string; cert: string; t: number; reviewedBy?: string; reviewedAt?: number; note?: string }
 interface Account { email: string; salt: string; hash: string; fails: number; lockUntil: number }
@@ -621,7 +633,7 @@ function finishPlacement(s: State, id: string, writingText: string | null): Stat
   const task = writingTaskFor(est.cefr);
   const writing: WritingEval | null = writingText && writingText.trim() ? analyseWriting(writingText, task) : null;
   const pr = computePlacement(t.answers as PAns[], writing);
-  const appLevel = LEVELS[Math.min(4, CI(pr.cefr))];
+  const appLevel = LEVELS[Math.min(LEVELS.length - 1, CI(pr.cefr))];
   const bySkill: Record<string, [number, number]> = {};
   (Object.keys(pr.skills) as ASkill[]).forEach(k => { bySkill[k] = [pr.skills[k].c, pr.skills[k].n]; });
   const result: TestResult = {
@@ -693,6 +705,12 @@ function reducer(s: State, a: Action): State {
   switch (a.type) {
     case 'authClear': return { ...s, authMsg: null };
     case 'signout': return { ...s, meId: '', authMsg: null };
+    case 'cloudLoad': {
+      // newer copy from Supabase (another device): adopt it, but never let it change identity or role
+      const r = a.data; if (!r || typeof r !== 'object' || Array.isArray(r)) return s;
+      const lvl = LEVELS.includes(r.level) ? r.level : me.level;
+      return ev(setU(s, { ...me, ...r, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl }), 'Progress restored from your account', 'good');
+    }
     case 'clerkLogin': {
       // Clerk has already verified the email (or the Google/Apple account).
       const cid = String(a.clerkId || ''), email = normEmail(String(a.email || ''));
@@ -809,6 +827,17 @@ function reducer(s: State, a: Action): State {
       const b = BOOKS.find(x => x.id === a.id); if (!b) return s;
       const n = Math.max(0, Math.min(b.units, Math.round(Number(a.n) || 0)));
       return setU(s, { ...me, books: { ...(me.books || {}), [b.id]: n } });
+    }
+    case 'readProgress': {
+      if (!READER_BOOKS.some(x => x.id === a.id)) return s;
+      const para = Math.max(0, Math.floor(Number(a.para) || 0)), pct = Math.max(0, Math.min(1, Number(a.pct) || 0));
+      return setU(s, { ...me, reading: { ...(me.reading || {}), [a.id]: { para, pct, t: Date.now() } } });
+    }
+    case 'bookmark': {
+      if (!READER_BOOKS.some(x => x.id === a.id)) return s;
+      const para = Math.max(0, Math.floor(Number(a.para) || 0)), cur = (me.bookmarks || {})[a.id] || [];
+      const next = cur.includes(para) ? cur.filter(x => x !== para) : [...cur, para].slice(-50);
+      return setU(s, { ...me, bookmarks: { ...(me.bookmarks || {}), [a.id]: next } });
     }
     case 'onboardDone': return s.onboard ? { ...s, onboard: undefined } : s;
     case 'testStart': return setU(s, { ...me, test: { v: 2, status: 'running', stage: 'items', answers: [], seenAt: 0, savedAt: 0, audio: true, startedAt: Date.now() } });
@@ -1034,7 +1063,7 @@ function assistantReply(raw: string, ctx: AiCtx): AiReply {
   const t = raw.toLowerCase().trim();
   if (ctx.inTest) return { text: 'The assistant is switched off during the Mock Test so that the result reflects your real level. I will be back right after the test: we will go through your mistakes and weak spots.' };
   if (/(speaking|speech|pronunciation|oral)/.test(t) && /(grade|score|mark|rate|check|how many|how much)/.test(t))
-    return { text: 'Only a live teacher grades Speaking, I do not. I can help you prepare: suggest phrases, answer structure and common mistakes. When you are ready, send your answer to a teacher.', goto: { label: 'Open Speaking', tab: 'speaking' } };
+    return { text: 'I do not score Speaking. You can practise on your own in Learn → Speaking: prepare, record yourself, listen back, use the self-check and compare with a model answer. A teacher review is optional. I can suggest phrases, an answer structure and common mistakes.', goto: { label: 'Open Speaking', tab: 'speaking' } };
   const askAnswer = /(answer|which option|which one|solve|do it for me|tell me the correct|what to choose|what should i choose|choose for me|correct option)/.test(t);
   if (askAnswer && ctx.item && !ctx.answered) {
     const it = ctx.item, rule = ruleText(it.topic);
@@ -1113,6 +1142,22 @@ const ICONS: Record<string, string> = {
   award: 'M12 14a5 5 0 100-10 5 5 0 000 10zM9 13l-2 8 5-3 5 3-2-8',
   quote: 'M9 5H4v6h5v3c0 2-1 3-3 3M20 5h-5v6h5v3c0 2-1 3-3 3'
 };
+// Learn skill artwork: one consistent set of line drawings on a navy panel (no photos)
+const SKILL_GLYPHS: Record<string, string[]> = {
+  reading: ['M4 6.2c2.6-1.1 5.3-.9 8 .9v12.6c-2.7-1.8-5.4-2-8-.9z', 'M20 6.2c-2.6-1.1-5.3-.9-8 .9v12.6c2.7-1.8 5.4-2 8-.9z', 'M6.5 10.2c1.2-.3 2.4-.2 3.5.3M6.5 13.2c1.2-.3 2.4-.2 3.5.3'],
+  writing: ['M12 2.8l5.6 6.7-4.6 10.7h-2L6.4 9.5z', 'M12 10.9v4.4', 'M13.3 9.6a1.3 1.3 0 11-2.6 0 1.3 1.3 0 012.6 0z', 'M8.5 21.2h7'],
+  listening: ['M4.5 15.5v-3a7.5 7.5 0 0115 0v3', 'M4.5 15a2 2 0 012-2h1.2v7.2H6.5a2 2 0 01-2-2z', 'M19.5 15a2 2 0 00-2-2h-1.2v7.2h1.2a2 2 0 002-2z'],
+  speaking: ['M9 5.5a3 3 0 016 0v6a3 3 0 01-6 0z', 'M9.2 8h1.8M13 8h1.8M9.2 10.4h1.8M13 10.4h1.8', 'M5.8 11a6.2 6.2 0 0012.4 0', 'M12 17.2v3.6M9 20.8h6']
+};
+function SkillGlyph({ k }: { k: string }) {
+  return (
+    <span className="skill-art" data-k={k} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round">
+        {(SKILL_GLYPHS[k] || []).map((d, i) => <path key={i} d={d} />)}
+      </svg>
+    </span>
+  );
+}
 function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: number; sw?: number; className?: string }) {
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw}
@@ -1501,7 +1546,7 @@ function Toasts() {
 function Assistant() {
   const { ctx, go } = useApp();
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your study assistant. I can explain a rule, define a word, hint at the current task or walk through a mistake. Speaking grades always come from a live teacher.' }]);
+  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your study assistant. I can explain a rule, define a word, hint at the current task or walk through a mistake. Speaking is practised with recording and self-check; a teacher review is optional.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1673,7 +1718,7 @@ function Dashboard() {
   const rec = me.mistakes.length >= 3
     ? { title: 'Review your mistakes', text: `${me.mistakes.length} questions you answered wrongly are waiting. A three-minute session fixes most of them.`, cta: 'Start review', to: 'review' }
     : sp.status === 'none'
-      ? { title: 'Record a Speaking answer', text: `${me.level} task: ${SPEAKING_PROMPTS[me.level]} A teacher grades it.`, cta: 'Open Speaking', to: 'speaking' }
+      ? { title: 'Record a Speaking answer', text: `${me.level} task: ${SPEAKING_PROMPTS[me.level]} Record yourself and use the self-check.`, cta: 'Open Speaking', to: 'speaking' }
       : readingLeft > 0
         ? { title: 'Practise words in context', text: `${readingLeft} Reading task${readingLeft === 1 ? '' : 's'} from your open levels are not done yet.`, cta: 'Open Learn', to: 'learn' }
         : me.mistakes.length > 0
@@ -1708,7 +1753,7 @@ function Dashboard() {
           </button>
           <button className="card home-mini home-library" onClick={() => go('library')}>
             <Ic n="book" s={24} />
-            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">{BOOKS.length} books from A2 to C2 with a weekly plan.</span>
+            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">{READER_BOOKS.length} classics to read online and {BOOKS.length} KBO-prep books, A2 to C2.</span>
               <span className="home-link">Open the library <Ic n="arrowR" s={13} /></span></span>
           </button>
         </div>
@@ -1898,7 +1943,7 @@ function ListenPlayer({ script, maxPlays = 2, onUnavailable }: { script: Line[];
         {!checked ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
       </Btn>
       <span className="muted tiny">
-        {playing && line >= 0 ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English
+        {playing && line >= 0 ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · synthesised voices (your device's text-to-speech), not human recordings
       </span>
       {checked && missing.length > 0 && <span className="muted tiny">No {missing.map(a => ACCENT_NAME[a]).join(' / ')} voice is installed on this device, so another English voice is used.</span>}
     </div>
@@ -1933,9 +1978,10 @@ function PlacementIntro() {
   const { d, me } = useApp();
   const hist = me.testHistory || [];
   return (
-    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 15–30 questions, about 20–35 minutes.">
+    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 20–35 questions, about 25–40 minutes.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="card flex flex-col gap-4">
+          {!me.placed && <div className="rulebox"><b>Initial assessment.</b> This diagnostic test sets your starting level, and Learn then opens the lessons for that level. You can leave and continue later — your answers are saved. Full IELTS-style mock exams are separate and stay available in Learn.</div>}
           <h3 className="h3">How it works</h3>
           <ul className="list">
             <li>You start with A2 questions. When a level is clearly secure, the next level opens; when a level is too hard, the test checks the level below.</li>
@@ -1954,7 +2000,7 @@ function PlacementIntro() {
           <div className="small"><b>Overall CEFR estimate</b><div className="muted tiny">A1–C2, with how confident the estimate is</div></div>
           <div className="small"><b>Skill profile</b><div className="muted tiny">Grammar, vocabulary, reading, listening and a writing estimate</div></div>
           <div className="small"><b>Next steps</b><div className="muted tiny">Lessons and practice for your weaker skills</div></div>
-          <div className="rulebox"><b>Please note:</b> results are estimates, not an official certificate. Speaking is graded only by a teacher.</div>
+          <div className="rulebox"><b>Please note:</b> results are estimates, not an official certificate. Speaking is not scored automatically — practise it in Learn.</div>
           {hist.length > 0 && <div className="muted tiny">Previous attempts: {hist.slice(-3).reverse().map(h => `${h.cefr} (${fmtDate(h.t)})`).join(' · ')}</div>}
         </aside>
       </div>
@@ -2010,7 +2056,7 @@ function PlacementRunner() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
       <div className="flex flex-col gap-4 min-w-0">
         <div className="card flex items-center justify-between gap-3 flex-wrap">
-          <div><b>Question {answers.length + 1}</b><span className="muted small"> · usually 15–30 questions</span></div>
+          <div><b>Question {answers.length + 1}</b><span className="muted small"> · usually 20–35 questions</span></div>
           <div className="row"><span className="muted tiny">Saved automatically</span><Btn className="btn-sm" icon="download" onClick={() => { d({ type: 'testSave' }); go('home'); }}>Save & exit</Btn></div>
         </div>
         <div className="card flex flex-col gap-4">
@@ -2111,7 +2157,7 @@ function PlacementResultView({ onMock }: { onMock: () => void }) {
             </div>
             <p className="small"><b>Confidence: {confLabel}.</b> <span className="muted">{p.confidenceNote}</span></p>
             {p.nearNext && CI(p.cefr) < 5 && <p className="small muted">You answered some {CEFR[CI(p.cefr) + 1]} questions correctly, so you may be close to the next level.</p>}
-            <p className="muted small">Your level in LEVEL UP: <b>{me.level}</b>{p.cefr === 'C2' ? ' — C1 is the highest course level; your estimate is C2.' : LI(r.level) < LI(me.level) ? ' — the new estimate is below your current course level, so the course level was not lowered.' : '.'}</p>
+            <p className="muted small">Your level in LEVEL UP: <b>{me.level}</b>{LI(r.level) < LI(me.level) ? ' — the new estimate is below your current course level, so the course level was not lowered.' : '.'}</p>
             <span className="muted tiny">Estimate, not an official certificate · {p.items} questions answered</span>
           </div>
 
@@ -2133,7 +2179,7 @@ function PlacementResultView({ onMock }: { onMock: () => void }) {
               </div>
               <div className="crit-row">
                 <div className="flex justify-between items-center gap-2"><b className="small">Speaking</b><span className="muted tiny">{sp.status === 'graded' ? `teacher score ${sp.score}/100` : 'not assessed'}</span></div>
-                <div className="muted tiny">Speaking is graded only by a teacher, never automatically.</div>
+                <div className="muted tiny">Speaking is not scored automatically. Practise it in Learn with recording and self-check; a teacher review is optional.</div>
               </div>
             </div>
           </div>
@@ -2430,7 +2476,7 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
         <MockHeader exam={exam} left={0} onExit={onExit} />
         <div className="card flex flex-col gap-3">
           <h2 className="h2">Interview complete</h2>
-          <p className="muted small">LEVEL UP does not score speaking automatically. Use this checklist to reflect, then send a Speaking task to a teacher for a real score.</p>
+          <p className="muted small">LEVEL UP does not score speaking automatically. Use this checklist to reflect. If you have a teacher in Friends, you can also send them a Speaking task for a score — this is optional.</p>
           {SPEAKING_CRITERIA.map(c => (
             <div key={c} className="crit-row">
               <b className="small">{c}</b>
@@ -2620,7 +2666,7 @@ function LevelBrowser({ onBack }: { onBack: () => void }) {
                 <LvChip l={l} /><b>{LEVEL_TITLE[l]}</b><span className="grow" />
                 {locked ? <Ic n="lock" s={16} /> : done ? <span className="pill graded">completed</span> : <span className="pill accent">current</span>}
               </div>
-              <div className="muted small">{n ? `${n} tasks to advance` : 'Final level of the programme (also covers C2 results)'} · {LESSONS.filter(x => x.level === l).length} lessons · {LESSONS.filter(x => x.level === l).reduce((a, x) => a + x.items.length, 0)} tasks</div>
+              <div className="muted small">{n ? `${n} tasks to advance` : 'Final level of the programme'} · {LESSONS.filter(x => x.level === l).length} lessons · {LESSONS.filter(x => x.level === l).reduce((a, x) => a + x.items.length, 0)} tasks</div>
               {isCur && n && <div><Bar v={me.progress} max={n} tone={`var(--l${i + 1})`} /><span className="muted tiny num">{me.progress} / {n}</span></div>}
               {locked && <div className="muted small">{reason}</div>}
               {!locked && !isCur && <div className="muted small">Open for practice. Reviews give fewer XP.</div>}
@@ -2691,10 +2737,10 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const gramHere = grammar.filter(l => l.level === me.level), gramDone = gramHere.filter(l => l.items.every(i => me.done[i])).length;
   const spokenGraded = LEVELS.filter(isOpen).filter(l => subs.some((x: Sub) => x.level === l && x.status === 'graded')).length;
   const skillCards = [
-    { id: 'reading', title: 'Reading', text: 'Read and understand real English.', img: '/images/skill-reading.jpg', stat: `${readDone} of ${readAll} tasks done` },
-    { id: 'writing', title: 'Writing', text: 'Express your ideas in English.', img: '/images/skill-writing.jpg', stat: `${gramDone} of ${gramHere.length} lessons at ${me.level}` },
-    { id: 'listening', title: 'Listening', text: 'Understand native speakers.', img: '/images/skill-listening.jpg', stat: `${audio.filter(l => isOpen(l.level)).length} lessons open` },
-    { id: 'speaking', title: 'Speaking', text: 'Speak with confidence.', img: '/images/skill-speaking.jpg', stat: `${spokenGraded} of ${LEVELS.filter(isOpen).length} tasks graded` }
+    { id: 'reading', title: 'Reading', text: 'Read and understand real English.', glyph: 'reading', stat: `${readDone} of ${readAll} tasks done` },
+    { id: 'writing', title: 'Writing', text: 'Express your ideas in English.', glyph: 'writing', stat: `${gramDone} of ${gramHere.length} lessons at ${me.level}` },
+    { id: 'listening', title: 'Listening', text: 'Understand native speakers.', glyph: 'listening', stat: `${audio.filter(l => isOpen(l.level)).length} lessons open` },
+    { id: 'speaking', title: 'Speaking', text: 'Speak with confidence.', glyph: 'speaking', stat: `${spokenGraded} of ${LEVELS.filter(isOpen).length} tasks graded` }
   ];
   const speakStatus = (l: Level) => {
     const mine = subs.filter((x: Sub) => x.level === l);
@@ -2719,7 +2765,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
       <div className="skill-grid">
         {skillCards.map(c => (
           <button key={c.id} className={'skill-card' + (skill === c.id ? ' on' : '')} onClick={() => setSkill(skill === c.id ? null : c.id)} aria-expanded={skill === c.id}>
-            <img src={c.img} alt="" loading="lazy" />
+            <SkillGlyph k={c.glyph} />
             <span className="skill-body">
               <b className="h2">{c.title}</b>
               <span className="muted small">{c.text}</span>
@@ -2818,7 +2864,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
       )}
 
       <div className="flex justify-between items-center gap-3 flex-wrap muted small">
-        <span>All lessons by level, A1 to C1</span>
+        <span>All lessons by level, A1 to C2</span>
         <Btn className="btn-sm" kind="ghost" onClick={() => setLevels(true)}>All levels</Btn>
       </div>
     </div>
@@ -2954,10 +3000,15 @@ function SpeakingPractice() {
   );
 }
 
-function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; queue: string[]; mode: 'lesson' | 'review'; onExit: () => void; timer?: number; topic?: string }) {
+function Runner({ title, queue: initialQueue, mode, onExit, timer, topic }: { title: string; queue: string[]; mode: 'lesson' | 'review'; onExit: () => void; timer?: number; topic?: string }) {
   const { d, setCtx, me } = useApp();
   const theory = topic && RULES[topic] ? RULES[topic] : null;
   const [intro, setIntro] = useState(!!theory);
+  // adaptive order: 3 correct in a row skips one easier task, 2 wrong in a row brings both back at the end with the rule
+  const [queue, setQueue] = useState<string[]>(initialQueue);
+  const [jumped, setJumped] = useState(0);
+  const [support, setSupport] = useState<null | 'up' | 'down'>(null);
+  const retried = useRef<Set<string>>(new Set());
   const [built, setBuilt] = useState<number[]>([]);
   const [noAudio, setNoAudio] = useState(false);
   const [i, setI] = useState(0);
@@ -2966,6 +3017,7 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
   const [checked, setChecked] = useState(false);
   const [ok, setOk] = useState(false);
   const [log, setLog] = useState<boolean[]>([]);
+  const [byPos, setByPos] = useState<Record<number, boolean>>({});
   const [left, setLeft] = useState(timer || 0);
   const [over, setOver] = useState(false);
   const fin = i >= queue.length || over;
@@ -2982,10 +3034,24 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
     if (!it || checked) return;
     const said = it.kind === 'order' ? built.map(k => (it.words || [])[k]).join(' ') : typed;
     const good = it.kind === 'mcq' ? sel === it.answer : (it.answer as string[]).some(a => norm(a) === norm(said));
-    setOk(good); setChecked(true); setLog(l => [...l, good]);
+    setOk(good); setChecked(true); setLog(l => [...l, good]); setByPos(m => ({ ...m, [i]: good }));
     d({ type: 'task', itemId: it.id, correct: good, mode });
   }
-  function next() { setI(x => x + 1); setSel(null); setTyped(''); setBuilt([]); setChecked(false); }
+  function next() {
+    let step = 1, sup: null | 'up' | 'down' = null;
+    if (mode === 'lesson') {
+      const n = log.length, last3 = n >= 3 && log.slice(-3).every(Boolean) && (n === 3 || !log[n - 4]);
+      const last2wrong = n >= 2 && !log[n - 1] && !log[n - 2];
+      if (last3 && queue.length - (i + 1) > 3) { step = 2; sup = 'up'; setJumped(j => j + 1); }
+      else if (last2wrong) {
+        const back = [queue[i - 1], queue[i]].filter(id => id && !retried.current.has(id));
+        back.forEach(id => retried.current.add(id));
+        if (back.length) setQueue(q => [...q, ...back]);
+        sup = 'down';
+      }
+    }
+    setSupport(sup); setI(x => x + step); setSel(null); setTyped(''); setBuilt([]); setChecked(false);
+  }
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (fin || !it || intro) return;
@@ -3007,7 +3073,7 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
       <div className="card flex flex-col gap-3 max-w-xl">
         <div className="kicker">{over && i < queue.length ? 'Time is up' : 'Session complete'}</div>
         <h2 className="h1">{over && i < queue.length ? 'The 3 minutes are up' : c >= Math.ceil(log.length * 0.7) && log.length ? 'Nicely done' : c ? 'Good effort — keep practising' : 'Keep going — review the rules and try again'}</h2>
-        <div className="row"><span className="pill graded">{c} correct</span><span className="pill">{log.length} answered</span><span className="pill">{queue.length - log.length} skipped</span></div>
+        <div className="row"><span className="pill graded">{c} correct</span><span className="pill">{log.length} answered</span>{jumped > 0 && <span className="pill">{jumped} easier {jumped === 1 ? 'task' : 'tasks'} skipped after a streak</span>}{queue.length - log.length - jumped > 0 && <span className="pill">{queue.length - log.length - jumped} not answered</span>}</div>
         <p className="muted">{mode === 'review'
           ? 'Each correct review answer moves a mistake one step forward. After three steps it is mastered and leaves the bank.'
           : `Progress to the next level: ${me.progress}${need(me.level) ? ' / ' + need(me.level) : ''}.`}</p>
@@ -3043,8 +3109,10 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
         <span className="muted num small">{i + 1} / {total}</span>
       </div>
       <div className="run-dots" aria-hidden="true">
-        {queue.map((_, k) => <span key={k} className={'run-dot ' + (k < log.length ? (log[k] ? 'ok' : 'bad') : k === i ? 'now' : '')} />)}
+        {queue.map((_, k) => <span key={k} className={'run-dot ' + (k in byPos ? (byPos[k] ? 'ok' : 'bad') : k === i ? 'now' : k < i ? 'skip' : '')} />)}
       </div>
+      {support === 'up' && <div className="notice good small" role="status"><Ic n="flame" s={14} /> Three correct in a row — skipping an easier task.</div>}
+      {support === 'down' && (() => { const th = (it.topic && RULES[it.topic]) || theory; return <div className="rulebox small" role="status"><b>Two mistakes in a row.</b> Those tasks will come back at the end.{th ? <> Rule reminder — <b>{th.title}:</b> {th.text}</> : ' Read the explanation carefully before the next answer.'}</div>; })()}
       <div className="card flex flex-col gap-4">
         <div className="row"><span className="pill">{SKILL_LABEL[it.skill]}</span><LvChip l={it.level} />{it.tag && <span className="muted tiny">{it.tag}</span>}{mode === 'review' && <span className="pill pending">spaced review</span>}</div>
         {it.script && (noAudio || checked
@@ -4644,10 +4712,10 @@ function AuthScreen() {
     <div className="auth">
       <aside className="auth-art">
         <div className="brand"><BrandMark size={34} /><span>LEVEL UP</span></div>
-        <h1 className="h1">Learn English by level.<br />Prove it with real teachers.</h1>
-        <p>An adaptive CEFR studio: placement in eight minutes, a three-minute review that sticks, and Speaking graded by a live human.</p>
+        <h1 className="h1">Learn English by level.<br />Prove it with real practice.</h1>
+        <p>An adaptive CEFR studio: a placement test that finds your level, lessons from A1 to C2, IELTS-style mock exams and a library of free classics.</p>
         <ul className="feature-list">
-          {['Adaptive placement across A1–C1', 'Spaced review with three mastery boxes', 'Speaking feedback from real teachers', 'A community wall with real moderation'].map(t => <li key={t}>{t}</li>)}
+          {['Adaptive placement across A1–C2', 'Real reading, writing, listening and speaking tasks', 'Spaced review with three mastery boxes', 'Speaking practice with recording and self-check'].map(t => <li key={t}>{t}</li>)}
         </ul>
         <div className="ladder-demo">
           <span className="muted small">Your path</span>
@@ -4696,6 +4764,41 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
 }
 
 
+// ---------- Supabase sync (only when VITE_SUPABASE_URL and the publishable key are configured) ----------
+function cloudCopy(u: User) { const { online, ...rest } = u as any; void online; return rest; }
+function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
+  const { session } = useSession();
+  const [pid, setPid] = useState<string | null>(null);
+  const pushed = useRef('');
+  const key = 'levelup-cloud-' + me.clerkId;
+  const token = useCallback(async () => (session ? await session.getToken() : null), [session && session.id]);
+  useEffect(() => {
+    if (!session || !me.clerkId) return;
+    let live = true; setPid(null);
+    (async () => {
+      const sb = await cloudClient(token); if (!sb || !live) return;
+      const id = await ensureProfile(sb, cloudCopy(me) as any);
+      const remote = await pullState(sb, id);
+      const last = Number(localStorage.getItem(key) || 0);
+      if (!live) return;
+      if (remote && remote.updatedAt > last) { pushed.current = JSON.stringify(remote.data); d({ type: 'cloudLoad', data: remote.data }); localStorage.setItem(key, String(remote.updatedAt)); }
+      setPid(id);
+    })().catch(e => console.warn('LEVEL UP cloud sync is unavailable:', e && e.message ? e.message : e));
+    return () => { live = false; };
+  }, [me.id, me.clerkId, session && session.id]);
+  useEffect(() => {
+    if (!pid) return;
+    const copy = cloudCopy(me), json = JSON.stringify(copy);
+    if (json === pushed.current) return;
+    const h = setTimeout(async () => {
+      try { const sb = await cloudClient(token); if (!sb) return; const t = await pushState(sb, pid, copy as any); pushed.current = json; localStorage.setItem(key, String(t)); }
+      catch (e: any) { console.warn('LEVEL UP cloud save failed, will retry on the next change:', e && e.message ? e.message : e); }
+    }, 2500);
+    return () => clearTimeout(h);
+  }, [me, pid]);
+  return null;
+}
+
 // ============================================================
 // LIBRARY · KBO-prep books by level with a weekly plan
 // ============================================================
@@ -4716,32 +4819,151 @@ function weekLabel(w: number) {
   const st = KBO_STAGES.find(x => Math.floor(w / 4) >= x.from && Math.floor(w / 4) <= x.to);
   return `${PLAN_MONTHS[Math.floor(w / 4)]} · week ${(w % 4) + 1}${st ? ` · ${st.name}` : ''}`;
 }
+// ---------- Online reader (public-domain books) ----------
+type Para = { text: string; pre: boolean };
+function splitParas(raw: string): Para[] {
+  return raw.replace(/\r\n/g, '\n').split(/\n\s*\n/).map(p => p.replace(/\s+$/, '')).filter(p => p.trim()).map(p => {
+    const lines = p.split('\n');
+    const pre = lines.length > 1 && (lines.every(l => l.trim().length < 48) || lines.some(l => /^\s{3,}/.test(l)));
+    return { text: pre ? lines.map(l => l.trim()).join('\n') : lines.map(l => l.trim()).join(' '), pre };
+  });
+}
+function paginate(paras: Para[], size: number): number[] {
+  const budget = Math.round(1900 * Math.pow(17 / size, 2));
+  const starts = [0]; let acc = 0;
+  paras.forEach((p, i) => { const n = p.text.length + 40; if (acc > 0 && acc + n > budget) { starts.push(i); acc = 0; } acc += n; });
+  return starts;
+}
+function Emph({ t }: { t: string }) {
+  const parts = t.split(/(_[^_\n]+_)/g);
+  return <>{parts.map((x, i) => /^_[^_]+_$/.test(x) ? <em key={i}>{x.slice(1, -1)}</em> : <React.Fragment key={i}>{x}</React.Fragment>)}</>;
+}
+const READER_SIZES = [15, 17, 19, 22];
+function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
+  const { me, d } = useApp();
+  const [paras, setParas] = useState<Para[] | null>(null);
+  const [err, setErr] = useState('');
+  const [size, setSize] = useState<number>(() => { const v = Number(localStorage.getItem('levelup-reader-size')); return READER_SIZES.includes(v) ? v : 17; });
+  const saved = (me.reading || {})[b.id];
+  const [anchor, setAnchor] = useState<number>(saved ? saved.para : 0); // first paragraph of the current page
+  const marks = (me.bookmarks || {})[b.id] || [];
+  const touch = useRef<number | null>(null);
+  useEffect(() => {
+    let live = true; setErr('');
+    fetch(b.file).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); const ct = r.headers.get('content-type') || ''; if (/text\/html/.test(ct)) throw new Error('not a text file'); return r.text(); })
+      .then(t => { if (live) setParas(splitParas(t)); }).catch(e => { if (live) setErr(String(e.message || e)); });
+    return () => { live = false; };
+  }, [b.file]);
+  const starts = useMemo(() => paras ? paginate(paras, size) : [0], [paras, size]);
+  let page = 0; for (let k = 0; k < starts.length; k++) if (starts[k] <= anchor) page = k;
+  const total = starts.length;
+  const goPage = (n: number) => {
+    const p = Math.max(0, Math.min(total - 1, n)); const a = starts[p];
+    setAnchor(a); window.scrollTo({ top: 0 });
+    d({ type: 'readProgress', id: b.id, para: a, pct: total > 1 ? p / (total - 1) : 1 });
+  };
+  useEffect(() => { localStorage.setItem('levelup-reader-size', String(size)); }, [size]);
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tg = e.target as HTMLElement | null;
+      if (tg && (tg instanceof HTMLInputElement || tg instanceof HTMLTextAreaElement || tg.isContentEditable || tg.closest('.ai-panel, [role=dialog]'))) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); goPage(page + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goPage(page - 1); }
+    }
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  });
+  const shown = paras ? paras.slice(starts[page], page + 1 < total ? starts[page + 1] : paras.length) : [];
+  const marked = marks.includes(starts[page]);
+  const pageOf = (para: number) => { let p = 0; starts.forEach((s0, k) => { if (s0 <= para) p = k; }); return p; };
+  return (
+    <div className="reader flex flex-col gap-4 min-w-0">
+      <div className="reader-bar">
+        <Btn icon="back" onClick={onBack}>Library</Btn>
+        <div className="min-w-0 grow"><b className="truncate block">{b.title}</b><span className="muted tiny">{b.author} · {b.level}</span></div>
+        <div className="row" role="group" aria-label="Text size">
+          <Btn className="btn-sm" onClick={() => setSize(READER_SIZES[Math.max(0, READER_SIZES.indexOf(size) - 1)])} disabled={size === READER_SIZES[0]} aria-label="Smaller text">A−</Btn>
+          <Btn className="btn-sm" onClick={() => setSize(READER_SIZES[Math.min(READER_SIZES.length - 1, READER_SIZES.indexOf(size) + 1)])} disabled={size === READER_SIZES[READER_SIZES.length - 1]} aria-label="Larger text">A+</Btn>
+          <Btn className="btn-sm" kind={marked ? 'p' : undefined} onClick={() => paras && d({ type: 'bookmark', id: b.id, para: starts[page] })} disabled={!paras} aria-pressed={marked}>{marked ? 'Bookmarked' : 'Bookmark'}</Btn>
+        </div>
+      </div>
+      {err ? <div className="card"><Empty icon="warn" title="This book could not be opened" text={`The file did not load (${err}). Check your connection and try again.`} action={<Btn onClick={onBack}>Back to Library</Btn>} /></div>
+        : !paras ? <div className="card muted">Opening the book…</div>
+        : <>
+          <article className="reader-page card" style={{ fontSize: size + 'px' }} lang="en"
+            onTouchStart={e => { touch.current = e.touches[0].clientX; }}
+            onTouchEnd={e => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) goPage(page + (dx < 0 ? 1 : -1)); }}>
+            {shown.map((p, k) => <p key={starts[page] + k} className={p.pre ? 'pre' : ''}><Emph t={p.text} /></p>)}
+          </article>
+          <div className="reader-nav">
+            <Btn onClick={() => goPage(page - 1)} disabled={page === 0} icon="back">Previous</Btn>
+            <label className="reader-range"><span className="muted tiny num">Page {page + 1} of {total} · {Math.round(total > 1 ? page / (total - 1) * 100 : 100)}%</span>
+              <input type="range" min={1} max={total} value={page + 1} onChange={e => goPage(Number(e.target.value) - 1)} aria-label="Go to page" /></label>
+            <Btn kind="p" onClick={() => goPage(page + 1)} disabled={page >= total - 1}>Next <Ic n="arrowR" s={16} /></Btn>
+          </div>
+          {marks.length > 0 && <div className="card flex flex-col gap-2"><b className="small">Bookmarks</b><div className="row">{marks.slice().sort((x, y) => x - y).map(m => <button key={m} className="chip" onClick={() => goPage(pageOf(m))}>Page {pageOf(m) + 1}</button>)}</div></div>}
+          <p className="muted tiny">{b.license} Source: <a className="link" href={b.source} target="_blank" rel="noopener noreferrer">Project Gutenberg</a>. Keys ← → or swipe to turn pages.</p>
+        </>}
+    </div>
+  );
+}
+function ReaderCard({ b, onOpen }: { b: ReaderBook; onOpen: () => void }) {
+  const { me } = useApp();
+  const r = (me.reading || {})[b.id];
+  return (
+    <button className="book-card" onClick={onOpen} aria-label={`Read ${b.title}`}>
+      <span className="book-cover book-cover-img" aria-hidden="true"><img src={b.cover} alt="" loading="lazy" /><span className="book-cover-lvl">{b.level}</span>{r && <span className="book-cover-read">{Math.round(r.pct * 100)}%</span>}</span>
+      <b className="small book-card-title">{b.title}</b>
+      <span className="muted tiny">{b.category} · {Math.round(b.words / 1000) || '<1'}k words</span>
+      <Bar v={r ? Math.round(r.pct * 100) : 0} max={100} />
+      <span className="muted tiny num">{r ? `${Math.round(r.pct * 100)}% read` : 'Not started'}</span>
+    </button>
+  );
+}
 function Library() {
   const { me, go } = useApp();
   const [open, setOpen] = useState<string | null>(null);
+  const [reading, setReading] = useState<string | null>(null);
+  const [q, setQ] = useState('');
   const mine = BOOK_LEVELS.includes(me.level as BookLevel) ? (me.level as BookLevel) : 'all';
   const [lv, setLv] = useState<string>(mine);
   const w = planWeek(new Date());
-  useEffect(() => { window.scrollTo({ top: 0 }); }, [open]);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [open, reading]);
   const book = open ? BOOKS.find(b => b.id === open) : null;
+  const rbook = reading ? READER_BOOKS.find(b => b.id === reading) : null;
+  if (rbook) return <Reader b={rbook} onBack={() => setReading(null)} />;
   if (book) return <BookPage b={book} week={w} onBack={() => setOpen(null)} />;
+  const match = (t: string, a?: string) => !q.trim() || (t + ' ' + (a || '')).toLowerCase().includes(q.trim().toLowerCase());
   const shown = BOOK_LEVELS.filter(l => lv === 'all' || l === lv);
+  const online = READER_BOOKS.filter(b => (lv === 'all' || b.level === lv) && match(b.title, b.author));
+  const recent = READER_BOOKS.filter(b => (me.reading || {})[b.id]).sort((x, y) => (me.reading || {})[y.id].t - (me.reading || {})[x.id].t).slice(0, 3);
   return (
-    <Page title="Library" subtitle="KBO-prep books for 2026–27, sorted by level. Open a book to see this week's goal and track your progress." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
+    <Page title="Library" subtitle="Read public-domain books online, and follow the KBO-prep plan for 2026–27. Everything is sorted by level." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
+      {recent.length > 0 && !q && (
+        <Section title="Continue reading">
+          <div className="flex flex-col gap-2">{recent.map(b => { const r = (me.reading || {})[b.id]; return (
+            <button key={b.id} className="card row text-left" onClick={() => setReading(b.id)}><img className="book-thumb" src={b.cover} alt="" /><span className="grow min-w-0"><b className="small truncate block">{b.title}</b><span className="muted tiny">{b.author} · {Math.round(r.pct * 100)}% read · {fmtDate(r.t)}</span></span><Ic n="arrowR" s={16} /></button>); })}</div>
+        </Section>
+      )}
       <div className="flex items-center gap-2 flex-wrap">
         <span className="pill accent"><Ic n="clock" s={13} /> {weekLabel(w)}</span>
         <span className="grow" />
         <div className="row" role="group" aria-label="Filter by level">
           {[['all', 'All'], ...BOOK_LEVELS.map(l => [l, l])].map(([k, t]) => (
-            <button key={k} className={'chip' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}>{t}<span className="num">{k === 'all' ? BOOKS.length : BOOKS.filter(b => b.level === k).length}</span></button>
+            <button key={k} className={'chip' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}>{t}<span className="num">{k === 'all' ? BOOKS.length + READER_BOOKS.length : BOOKS.filter(b => b.level === k).length + READER_BOOKS.filter(b => b.level === k).length}</span></button>
           ))}
         </div>
       </div>
-      {me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books in this plan yet. Start with the A2 books once your lessons feel easy.</p>}
-      {shown.map(l => (
+      <label className="fld"><span className="sr-only">Search books</span><input className="inp" type="search" placeholder="Search by title or author" value={q} onChange={e => setQ(e.target.value)} /></label>
+      <Section title="Books" sub="Tap a cover to open the book right here. Your place and bookmarks are saved.">
+        {online.length ? <div className="book-grid">{online.map(b => <ReaderCard key={b.id} b={b} onOpen={() => setReading(b.id)} />)}</div>
+          : <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}` : ''}. {lv === 'B1' || lv === 'A2' ? '' : 'Try another level.'}</p>}
+      </Section>
+      <div className="kicker">KBO-prep study plans · paper books, not readable online</div>
+      {me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
+      {shown.map(l => BOOKS.some(b => b.level === l && match(b.title, b.author || b.publisher)) && (
         <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
           <div className="book-grid">
-            {BOOKS.filter(b => b.level === l).map(b => {
+            {BOOKS.filter(b => b.level === l && match(b.title, b.author || b.publisher)).map(b => {
               const done = (me.books || {})[b.id] || 0;
               return (
                 <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Open ${b.title}`}>
@@ -4756,7 +4978,7 @@ function Library() {
           </div>
         </Section>
       ))}
-      <p className="muted tiny">LEVEL UP shows the study plan only. Work through your own copy of each book and mark your progress here.</p>
+      <p className="muted tiny">The KBO-prep books are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here. Online books are public-domain texts from Project Gutenberg.</p>
     </Page>
   );
 }
@@ -4834,8 +5056,14 @@ function App() {
   const pf = usePrefs();
   const me: User | undefined = s.users[s.meId];
   useEffect(() => { saveState(s); }, [s]);
-  // right after registration: go straight to the placement test
-  useEffect(() => { if (me && s.onboard === me.id) { if (!me.placed) setNav({ tab: 'test', param: null }); d({ type: 'onboardDone' }); } }, [s.onboard, me && me.id]);
+  // after registration (and on each new visit until it is done): offer the placement test — now or later
+  const askedTest = useRef<string | null>(null);
+  const [askTest, setAskTest] = useState(false);
+  useEffect(() => {
+    if (!me) return;
+    if (s.onboard === me.id) d({ type: 'onboardDone' });
+    if (me.role === 'Student' && !me.placed && askedTest.current !== me.id) { askedTest.current = me.id; setAskTest(true); }
+  }, [s.onboard, me && me.id]);
   const go = useCallback((tab: string, param: any = null) => { setNav({ tab, param }); if (location.hash !== '#' + tab) history.pushState(null, '', '#' + tab); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} /> : null;
   if (!me) {
@@ -4862,6 +5090,7 @@ function App() {
   return (
     <AppCtx.Provider value={val}>
       {bridge}
+      {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} /> : null}
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
@@ -4869,6 +5098,18 @@ function App() {
         <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}>{view}</main>
       </div>
       {me.role === 'Student' && <Assistant />}
+      {askTest && me && (
+        <Modal label="Placement test" onClose={() => setAskTest(false)}>
+          <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
+          <p className="muted">{me.test && me.test.status === 'running'
+            ? 'Your answers are saved. Pick up where you stopped, or come back to it later.'
+            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–40 minutes.'}</p>
+          <div className="modal-actions">
+            <Btn onClick={() => setAskTest(false)}>Later</Btn>
+            <Btn kind="p" onClick={() => { if (!(me.test && me.test.status === 'running')) d({ type: 'testStart' }); setAskTest(false); go('test'); }}>{me.test && me.test.status === 'running' ? 'Continue now' : 'Start the test now'}</Btn>
+          </div>
+        </Modal>
+      )}
       <Toasts />
     </AppCtx.Provider>
   );

@@ -181,7 +181,7 @@ export const WRITING_GENERAL: MockExam = {
 // ------------------------------------------------------------------ Speaking
 export const SPEAKING_TEST: MockExam = {
   id: 'sp1', skill: 'speaking', module: 'Both', title: 'Speaking · Structured interview', target: ['A2', 'C2'], minutes: 14,
-  summary: 'Three parts: personal questions, a long turn with one minute to prepare, and a discussion. Practise aloud; a teacher gives the score.',
+  summary: 'Three parts: personal questions, a long turn with one minute to prepare, and a discussion. Record yourself, listen back and use the self-check; a teacher review is optional.',
   speaking: [
     { id: 'sp1-p1', title: 'Part 1 · Introduction and interview', instructions: 'Answer each question in two to four sentences. Give a reason or an example.', prepSeconds: 0, speakSeconds: 30, prompts: [
       { q: 'Where do you live, and what do you like about the area?', followUps: ['Has it changed in recent years?'] },
@@ -200,7 +200,150 @@ export const SPEAKING_TEST: MockExam = {
   ]
 };
 
-export const MOCK_EXAMS: MockExam[] = [ACADEMIC_READING, GT_READING, LISTENING_TEST, WRITING_ACADEMIC, WRITING_GENERAL, SPEAKING_TEST];
+// ------------------------------------------------------------------ Advanced Academic Reading (two passages)
+const MEMORY_HEADINGS = [
+  'An image that misrepresents how memory works',
+  'Remembering as an act of reconstruction',
+  'Why confidence is a poor guide to accuracy',
+  'Consequences for the courtroom',
+  'A defence of ordinary memory',
+  'How to train a perfect memory',
+  'The chemistry of forgetting'
+];
+const MEMORY_P = [
+  { label: 'A', text: 'Popular culture tends to picture memory as a kind of recording device: experiences are captured, stored and, when needed, played back. The metaphor is intuitive, and it shapes how people talk about their own minds — we speak of memories being "erased" or "retrieved" as though they were files. Yet decades of experimental research suggest that this picture is misleading in almost every important respect.' },
+  { label: 'B', text: 'Rather than replaying a stored copy, the brain appears to rebuild a memory each time it is recalled, drawing on fragments of the original experience together with general knowledge, expectations and later information. This reconstruction usually works well enough for daily life, but it leaves room for distortion. In a classic series of studies, participants who watched a film of a car accident estimated higher speeds when asked how fast the cars were going when they "smashed" into each other than when the verb used was "hit". Some even later reported seeing broken glass that had not appeared in the film.' },
+  { label: 'C', text: 'Perhaps the most counter-intuitive finding concerns confidence. People are frequently most certain about memories of emotionally significant events — where they were when they heard dramatic news, for example. When researchers have recorded such accounts immediately after an event and then asked the same people again years later, they have found that the stories often change substantially, while the speakers\' confidence in their accuracy remains high or even increases. Vividness, it seems, is not the same as reliability.' },
+  { label: 'D', text: 'These findings have had practical consequences, most notably in the legal system. Eyewitness identification was long regarded as among the most persuasive forms of evidence, yet reviews of wrongful convictions later overturned by DNA evidence have found that mistaken identification played a role in a large proportion of cases. In response, some police forces have revised their procedures: line-ups are now often conducted by officers who do not know which person is the suspect, and witnesses\' initial statements of confidence are recorded before any feedback can influence them.' },
+  { label: 'E', text: 'It would be wrong, however, to conclude that human memory is hopelessly unreliable. Most researchers emphasise that memory is generally accurate in its broad outlines, and that its flexibility is the price of a system designed not to archive the past but to help us anticipate the future. A memory that could not combine old fragments with new information would be of little use in an ever-changing world. The errors that experiments reveal are, from this perspective, the side effects of a feature rather than evidence of a flaw.' }
+];
+const SOIL_P = 'Soil is easy to overlook. It lacks the visual drama of a rainforest or a coral reef, and most of its inhabitants are too small to see. Yet a single teaspoon of healthy soil may contain more microorganisms than there are people on Earth, and the global soil system stores more carbon than the atmosphere and all the world\'s vegetation combined. How that carbon behaves — whether it stays locked underground or escapes as carbon dioxide — has become one of the more consequential questions in climate science.\n\nIntensive agriculture has, over the past century, depleted much of this store. Repeated ploughing exposes organic matter to the air, where microbes break it down and release carbon; leaving fields bare between crops allows wind and rain to strip away the topsoil itself. Estimates vary, but many cultivated soils are thought to have lost between a quarter and a half of their original carbon. This loss has implications beyond the climate: soils rich in organic matter hold water more effectively, resist erosion and generally require less fertiliser.\n\nAdvocates of so-called regenerative farming argue that these trends can be reversed. Their methods include reducing or eliminating ploughing, planting cover crops so that fields are never left bare, and integrating grazing animals into crop rotations. Some enthusiasts have claimed that such practices, applied widely, could absorb a substantial share of humanity\'s annual emissions. Soil scientists are generally more cautious. Gains in soil carbon tend to be slow, vary greatly with climate and soil type, and can be reversed within a single season if the land is ploughed again. Measuring them accurately is also difficult and expensive, which complicates schemes that pay farmers for the carbon their fields absorb.\n\nNone of this means the effort is misguided. Even modest increases in soil carbon bring benefits for fertility and resilience to drought that farmers can see for themselves. The danger, critics argue, lies in presenting soil as a cheap alternative to reducing emissions at their source — an offset that allows polluters to postpone harder decisions while promising more than the ground beneath our feet can deliver.';
+export const ACADEMIC_READING_2: MockExam = {
+  id: 'ar2', skill: 'reading', module: 'Academic', title: 'Academic Reading · Advanced (two passages)', target: ['C1', 'C2'], minutes: 40,
+  summary: 'Two long academic passages: matching headings, matching information, True / False / Not Given, summary completion and inference. Harder than the first reading test. 20 questions.',
+  bands: [{ min: 18, level: 'C2' }, { min: 14, level: 'C1' }, { min: 10, level: 'B2' }, { min: 6, level: 'B1' }, { min: 0, level: 'below' }],
+  sections: [
+    { id: 'ar2-s1', title: 'Passage 1 · The reconstructive mind', instructions: 'Read the passage and answer questions 1–11. Paragraphs are labelled A–E.', paragraphs: MEMORY_P,
+      questions: [
+        ...(['A', 'B', 'C', 'D', 'E'].map((p, k) => ({ id: `ar2-h${p}`, type: 'heading' as const, q: `Choose the correct heading for paragraph ${p}.`, options: MEMORY_HEADINGS.map((h, i) => `${ROMAN[i]}. ${h}`), answer: [0, 1, 2, 3, 4][k], explain: ['A presents and rejects the recording-device metaphor.', 'B explains that memories are rebuilt each time they are recalled.', 'C shows that confident memories can still be inaccurate.', 'D describes eyewitness evidence and changes to police procedures.', 'E argues that memory is broadly accurate and its flexibility is useful.'][k], sub: 'matching headings' }))),
+        { id: 'ar2-i1', type: 'match', q: 'Which paragraph mentions a change in how a procedure is carried out to reduce bias?', options: ['A', 'B', 'C', 'D', 'E'], answer: 3, explain: 'D: line-ups conducted by officers who do not know the suspect.', sub: 'matching information' },
+        { id: 'ar2-i2', type: 'match', q: 'Which paragraph describes how the wording of a question altered people\'s reports?', options: ['A', 'B', 'C', 'D', 'E'], answer: 1, explain: 'B: "smashed" versus "hit".', sub: 'matching information' },
+        { id: 'ar2-t1', type: 'tfng', q: 'People\'s confidence in their memories of dramatic events tends to decline over time.', options: TFNG, answer: 1, explain: 'C: confidence remains high or even increases.', sub: 'true / false / not given' },
+        { id: 'ar2-t2', type: 'tfng', q: 'Mistaken identification contributed to many convictions that were later overturned.', options: TFNG, answer: 0, explain: 'D: mistaken identification played a role in a large proportion of cases.', sub: 'true / false / not given' },
+        { id: 'ar2-t3', type: 'tfng', q: 'The participants who reported seeing broken glass had watched the film more than once.', options: TFNG, answer: 2, explain: 'The passage does not say how many times they watched it.', sub: 'true / false / not given' },
+        { id: 'ar2-m1', type: 'mcq', q: 'According to paragraph E, why is memory flexible?', options: ['Because its purpose is to help us prepare for the future rather than to store the past exactly', 'Because the brain has limited storage space', 'Because emotional events damage memories', 'Because people deliberately change their stories'], answer: 0, explain: '"a system designed not to archive the past but to help us anticipate the future."', sub: 'detail / purpose' }
+      ] },
+    { id: 'ar2-s2', title: 'Passage 2 · The ground beneath our feet', instructions: 'Read the passage and answer questions 12–20.', passage: SOIL_P,
+      questions: [
+        { id: 'ar2-s2-g1', type: 'gap', q: 'Summary: Repeated ploughing exposes organic matter to the ______, where microbes release its carbon. (ONE WORD)', answer: ['air'], explain: 'Paragraph 2: exposes organic matter to the air.', sub: 'summary completion', words: 1 },
+        { id: 'ar2-s2-g2', type: 'gap', q: 'Summary: Fields left ______ between crops lose topsoil to wind and rain. (ONE WORD)', answer: ['bare'], explain: 'Paragraph 2: leaving fields bare between crops.', sub: 'summary completion', words: 1 },
+        { id: 'ar2-s2-g3', type: 'gap', q: 'Summary: Soils rich in organic matter hold water better and usually need less ______. (ONE WORD)', answer: ['fertiliser', 'fertilizer'], explain: 'Paragraph 2: require less fertiliser.', sub: 'summary completion', words: 1 },
+        { id: 'ar2-s2-g4', type: 'gap', q: 'Summary: Regenerative farmers plant ______ crops so that fields are never left bare. (ONE WORD)', answer: ['cover'], explain: 'Paragraph 3: planting cover crops.', sub: 'summary completion', words: 1 },
+        { id: 'ar2-s2-t1', type: 'tfng', q: 'Soil scientists generally agree with the most optimistic claims about regenerative farming.', options: TFNG, answer: 1, explain: 'Paragraph 3: soil scientists are generally more cautious.', sub: 'true / false / not given' },
+        { id: 'ar2-s2-t2', type: 'tfng', q: 'Carbon gained by soil can be lost again quickly.', options: TFNG, answer: 0, explain: 'Paragraph 3: can be reversed within a single season if the land is ploughed again.', sub: 'true / false / not given' },
+        { id: 'ar2-s2-t3', type: 'tfng', q: 'Regenerative farming reduces crop yields in the first five years.', options: TFNG, answer: 2, explain: 'Yields are not discussed.', sub: 'true / false / not given' },
+        { id: 'ar2-s2-m1', type: 'mcq', q: 'Why is measuring soil carbon described as a problem?', options: ['It complicates schemes that pay farmers for carbon storage.', 'It proves that soil stores no carbon.', 'It is illegal in many countries.', 'It increases emissions from farms.'], answer: 0, explain: 'Paragraph 3: difficult and expensive, which complicates payment schemes.', sub: 'cause and effect' },
+        { id: 'ar2-s2-m2', type: 'mcq', q: 'What is the critics\' main concern in the final paragraph?', options: ['Soil carbon may be used as an excuse to delay cutting emissions.', 'Farmers will refuse to adopt new methods.', 'Soil fertility will decline because of cover crops.', 'Scientists are exaggerating the risks of ploughing.'], answer: 0, explain: '"an offset that allows polluters to postpone harder decisions".', sub: 'writer\'s view / inference' }
+      ] }
+  ]
+};
+
+// ------------------------------------------------------------------ Advanced Listening (four parts)
+export const LISTENING_TEST_2: MockExam = {
+  id: 'li2', skill: 'listening', module: 'Both', title: 'Listening · Advanced (four parts)', target: ['B2', 'C2'], minutes: 30,
+  summary: 'Four recordings that get harder: a form, a talk with note completion, a tutorial discussion and an academic lecture. British, American and Australian synthesised voices. 16 questions.',
+  bands: [{ min: 15, level: 'C2' }, { min: 12, level: 'C1' }, { min: 9, level: 'B2' }, { min: 6, level: 'B1' }, { min: 0, level: 'below' }],
+  sections: [
+    { id: 'li2-s1', title: 'Part 1 · Reporting a problem', instructions: 'Complete the form. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.',
+      script: [
+        { speaker: 'Agent', accent: 'en-GB', text: 'Riverside Housing, maintenance line. How can I help?' },
+        { speaker: 'Tenant', accent: 'en-US', text: 'Hi, I\'d like to report a leak. Water\'s coming through the kitchen ceiling — I think it\'s from the flat upstairs.' },
+        { speaker: 'Agent', accent: 'en-GB', text: 'I\'m sorry to hear that. What\'s the address?' },
+        { speaker: 'Tenant', accent: 'en-US', text: 'Flat twelve, Harbour Court. That\'s H-A-R-B-O-U-R.' },
+        { speaker: 'Agent', accent: 'en-GB', text: 'And is the water near any electrical sockets or lights?' },
+        { speaker: 'Tenant', accent: 'en-US', text: 'It\'s dripping right next to the light fitting, actually. I\'ve switched the electricity off at the fuse box to be safe.' },
+        { speaker: 'Agent', accent: 'en-GB', text: 'That was the right thing to do. Because it\'s near electrics, we treat that as urgent, so an engineer will be with you within four hours. Can I take a contact number?' },
+        { speaker: 'Tenant', accent: 'en-US', text: 'Sure, it\'s oh-seven-seven-oh-oh, nine-one-three, four-two-eight.' },
+        { speaker: 'Agent', accent: 'en-GB', text: 'Thank you. Your reference number is L as in London, four-five-nine-two. Please keep a bucket under the leak and take photos for your insurance.' }],
+      questions: [
+        { id: 'li2-1', type: 'gap', q: 'Problem: water leaking through the kitchen ______.', answer: ['ceiling'], explain: '"Water\'s coming through the kitchen ceiling."', sub: 'form completion', words: 2 },
+        { id: 'li2-2', type: 'gap', q: 'Address: Flat 12, ______ Court.', answer: ['harbour', 'harbor'], explain: 'Spelled H-A-R-B-O-U-R.', sub: 'form completion', words: 1 },
+        { id: 'li2-3', type: 'gap', q: 'Engineer will arrive within ______ hours.', answer: ['4', 'four'], explain: '"within four hours".', sub: 'form completion', words: 1 },
+        { id: 'li2-4', type: 'gap', q: 'Reference number: ______', answer: ['l4592', 'l 4592', 'l-4592'], explain: '"L as in London, four-five-nine-two".', sub: 'form completion', words: 1 }
+      ] },
+    { id: 'li2-s2', title: 'Part 2 · A guided walk', instructions: 'Complete the notes. Write ONE WORD for each answer.',
+      script: [
+        { speaker: 'Ranger', accent: 'en-AU', text: 'Morning, everyone. Today\'s walk follows the old railway line for about six kilometres, so it\'s flat, but the surface can be muddy after rain, so watch your footing.' },
+        { speaker: 'Ranger', accent: 'en-AU', text: 'Our first stop is the viaduct, built in the eighteen-sixties. It\'s now home to a colony of bats, which is why we ask you not to use torches if you pass it in the evening.' },
+        { speaker: 'Ranger', accent: 'en-AU', text: 'After that we\'ll reach the wetland. It was created deliberately about fifteen years ago to reduce flooding in the village downstream, and it\'s turned out to be a magnet for wading birds.' },
+        { speaker: 'Ranger', accent: 'en-AU', text: 'Lunch is at the old station building, which volunteers have restored as a café. Please don\'t feed the ducks there — bread is actually quite harmful to them.' },
+        { speaker: 'Ranger', accent: 'en-AU', text: 'The bus back leaves from the station at three fifteen. If you miss it, the next one isn\'t until six.' }],
+      questions: [
+        { id: 'li2-5', type: 'gap', q: 'The path can be ______ after rain.', answer: ['muddy'], explain: '"the surface can be muddy after rain".', sub: 'note completion', words: 1 },
+        { id: 'li2-6', type: 'gap', q: 'Visitors should not use torches near the viaduct because of the ______.', answer: ['bats'], explain: '"home to a colony of bats".', sub: 'note completion', words: 1 },
+        { id: 'li2-7', type: 'gap', q: 'The wetland was created to reduce ______ downstream.', answer: ['flooding', 'floods'], explain: '"to reduce flooding in the village downstream".', sub: 'note completion', words: 1 },
+        { id: 'li2-8', type: 'gap', q: 'Do not give the ducks ______.', answer: ['bread'], explain: '"bread is actually quite harmful to them".', sub: 'note completion', words: 1 }
+      ] },
+    { id: 'li2-s3', title: 'Part 3 · Tutorial discussion', instructions: 'Choose the correct answer.',
+      script: [
+        { speaker: 'Tutor', accent: 'en-GB', text: 'So, your project on bilingual signage. How is the survey going?' },
+        { speaker: 'Aisha', accent: 'en-US', text: 'Slower than we hoped. We planned two hundred responses, but we\'ve got about ninety. People stop for the first question and then lose interest.' },
+        { speaker: 'Tom', accent: 'en-AU', text: 'I think the survey\'s simply too long. Twenty questions on a street corner is a lot.' },
+        { speaker: 'Tutor', accent: 'en-GB', text: 'Possibly. But be careful about cutting questions just to raise the numbers. Ninety thoughtful responses may be worth more than two hundred rushed ones. What does the data show so far?' },
+        { speaker: 'Aisha', accent: 'en-US', text: 'Interestingly, older residents are more positive about bilingual signs than we expected. We assumed it would be the other way round.' },
+        { speaker: 'Tutor', accent: 'en-GB', text: 'That\'s worth highlighting — an unexpected result is often the most interesting part of a report. Just make sure the age groups are large enough to compare.' },
+        { speaker: 'Tom', accent: 'en-AU', text: 'So we should report it, but with a caveat about sample size?' },
+        { speaker: 'Tutor', accent: 'en-GB', text: 'Exactly. And I\'d like a draft of the methods section by Friday.' }],
+      questions: [
+        { id: 'li2-9', type: 'mcq', q: 'What problem do the students have with the survey?', options: ['Many people do not complete it.', 'They chose the wrong location.', 'The questions are too difficult to translate.', 'Their tutor rejected it.'], answer: 0, explain: '"People stop for the first question and then lose interest."', sub: 'detail' },
+        { id: 'li2-10', type: 'mcq', q: 'What is the tutor\'s view on shortening the survey?', options: ['They should not sacrifice quality just to get more responses.', 'They must cut it to ten questions immediately.', 'Length does not affect response rates.', 'They should start a completely new survey.'], answer: 0, explain: '"Ninety thoughtful responses may be worth more than two hundred rushed ones."', sub: 'opinion' },
+        { id: 'li2-11', type: 'mcq', q: 'What surprised the students?', options: ['Older residents were more positive than expected.', 'Younger residents refused to answer.', 'Nobody had noticed the signs.', 'Most people wanted signs removed.'], answer: 0, explain: '"older residents are more positive… than we expected".', sub: 'detail' },
+        { id: 'li2-12', type: 'mcq', q: 'What does the tutor ask them to add when reporting this result?', options: ['A note of caution about the size of the groups', 'A longer introduction', 'More photographs of signs', 'An interview with the council'], answer: 0, explain: '"make sure the age groups are large enough to compare" → caveat about sample size.', sub: 'inference' }
+      ] },
+    { id: 'li2-s4', title: 'Part 4 · Lecture: the economics of attention', instructions: 'Complete the sentences. Write ONE WORD for each answer.',
+      script: [
+        { speaker: 'Lecturer', accent: 'en-US', text: 'Economists traditionally study how societies allocate scarce resources. The argument I want to explore today is that, in a world of abundant information, the scarce resource is no longer information itself but attention.' },
+        { speaker: 'Lecturer', accent: 'en-US', text: 'This idea is older than the internet. Back in the nineteen-seventies, the economist Herbert Simon observed that a wealth of information creates a poverty of attention. What has changed is the scale at which attention is now measured, packaged and sold.' },
+        { speaker: 'Lecturer', accent: 'en-US', text: 'Consider the metric that many platforms optimise: engagement. Engagement is easy to count — clicks, minutes, shares — but it is a proxy, and a poor one, for whether users actually benefit. Content that provokes outrage, for example, tends to generate more engagement than content that informs.' },
+        { speaker: 'Lecturer', accent: 'en-US', text: 'Some researchers therefore argue for alternative metrics, such as whether users report that time spent was worthwhile. These are harder to measure and, crucially, harder to monetise, which explains much of the industry\'s reluctance to adopt them.' },
+        { speaker: 'Lecturer', accent: 'en-US', text: 'Next week, we\'ll look at regulation, and whether attention can be protected in the way we protect, say, personal data.' }],
+      questions: [
+        { id: 'li2-13', type: 'gap', q: 'The lecturer argues that the scarce resource today is ______.', answer: ['attention'], explain: '"the scarce resource is… attention".', sub: 'sentence completion', words: 1 },
+        { id: 'li2-14', type: 'gap', q: 'Engagement is described as a poor ______ for whether users benefit.', answer: ['proxy'], explain: '"it is a proxy, and a poor one".', sub: 'sentence completion', words: 1 },
+        { id: 'li2-15', type: 'gap', q: 'Content that provokes ______ tends to generate more engagement.', answer: ['outrage', 'anger'], explain: '"Content that provokes outrage".', sub: 'sentence completion', words: 1 },
+        { id: 'li2-16', type: 'gap', q: 'Next week\'s topic is ______.', answer: ['regulation'], explain: '"Next week, we\'ll look at regulation".', sub: 'sentence completion', words: 1 }
+      ] }
+  ]
+};
+
+// ------------------------------------------------------------------ Advanced writing and speaking
+export const WRITING_ADVANCED: MockExam = {
+  id: 'wc2', skill: 'writing', module: 'Academic', title: 'Writing · Advanced argument (C1–C2)', target: ['C1', 'C2'], minutes: 45,
+  summary: 'An extended argumentative essay (300+ words) that must evaluate competing arguments, not just list them. Automatic estimate only — the automatic check cannot confirm C2.',
+  writing: [{ id: 'wc2-1', band: ['C1', 'C2'], title: 'Essay', genre: 'essay', minutes: 45, minWords: 300, maxWords: 450,
+    keywords: ['artificial', 'intelligence', 'creative', 'art', 'human', 'authorship', 'value', 'however', 'evidence', 'originality', 'therefore', 'society'],
+    prompt: 'As artificial intelligence becomes capable of producing music, images and writing, some argue that creative work made by machines should be valued equally with human work. Others insist that human authorship is essential to the value of art.\n\nEvaluate both positions. Consider what we mean by "value" in art, address at least one counter-argument to your own view, and reach a clear conclusion.\n\nWrite at least 300 words.' }]
+};
+export const SPEAKING_ADVANCED: MockExam = {
+  id: 'sp2', skill: 'speaking', module: 'Both', title: 'Speaking · Advanced interview (C1–C2)', target: ['C1', 'C2'], minutes: 15,
+  summary: 'An abstract long turn and a demanding discussion with follow-up questions. Record yourself, listen back and use the self-check; a teacher review is optional.',
+  speaking: [
+    { id: 'sp2-p1', title: 'Part 1 · Warm-up', instructions: 'Answer in three to five sentences, with a reason and an example.', prepSeconds: 0, speakSeconds: 40, prompts: [
+      { q: 'What is something you have changed your mind about in the last few years?', followUps: ['What made you change your mind?'] },
+      { q: 'How do you decide which news sources to trust?', followUps: ['Has this become harder?'] }
+    ] },
+    { id: 'sp2-p2', title: 'Part 2 · Long turn', instructions: 'One minute to prepare, then speak for up to two minutes.', prepSeconds: 60, speakSeconds: 120, prompts: [
+      { q: 'Describe a time when you had to adapt to a situation that was completely new to you.', followUps: ['Would you handle it differently now?'] }
+    ], cueCard: { topic: 'Describe a time when you had to adapt to a completely new situation.', points: ['what the situation was', 'why it was unfamiliar', 'what you did to adapt', 'and explain what this taught you about yourself'] } },
+    { id: 'sp2-p3', title: 'Part 3 · Discussion', instructions: 'Develop your answers: take a position, justify it, consider the opposing view and qualify your conclusion.', prepSeconds: 0, speakSeconds: 90, prompts: [
+      { q: 'Is the ability to adapt more important today than in the past?', followUps: ['Can adaptability be taught, or is it a personality trait?'] },
+      { q: 'Some argue that constant change in the workplace benefits employers far more than employees. To what extent do you agree?', followUps: ['What responsibilities do employers have when they introduce change?'] },
+      { q: 'Should societies try to slow the pace of technological change, or is that neither possible nor desirable?', followUps: ['Who would decide what to slow down?'] }
+    ] }
+  ]
+};
+
+export const MOCK_EXAMS: MockExam[] = [ACADEMIC_READING, ACADEMIC_READING_2, GT_READING, LISTENING_TEST, LISTENING_TEST_2, WRITING_ACADEMIC, WRITING_ADVANCED, WRITING_GENERAL, SPEAKING_TEST, SPEAKING_ADVANCED];
 // shuffle multiple-choice options (headings, matching and True/False/Not Given keep their order)
 MOCK_EXAMS.forEach(e => (e.sections || []).forEach(sec => sec.questions.forEach(q => {
   if (q.type !== 'mcq' || !q.options || typeof q.answer !== 'number') return;

@@ -6,7 +6,7 @@
 //   ['x', sentence, [wrong part, correct part, correct part, ...], correction, explanation] – find the mistake
 import type { Line, WritingTask } from './assessment';
 
-export type LLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
+export type LLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type Row = any[];
 export interface Theory { title: string; text: string; ex: string[] }
 export interface LessonDef { level: LLevel; title: string; topic: string; skill: 'grammar' | 'vocab'; theory?: Theory; rows: Row[] }
