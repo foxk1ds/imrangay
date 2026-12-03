@@ -4733,9 +4733,13 @@ function AuthScreen() {
 
       <div className="auth-in">
         <div className="brand auth-brand lg:hidden"><BrandMark /><span>LEVEL UP</span></div>
-        <p className="auth-sub lg:hidden">Learn. Improve. Communicate. English by CEFR levels with live teachers.</p>
+        <p className="auth-sub lg:hidden">Learn. Improve. Communicate. English by CEFR levels, A1 to C2.</p>
         {CLERK_ON
-          ? <div className="clerk-box"><SignIn routing="hash" /></div>
+          ? <div className="clerk-box">
+              {/* one form for both: an unknown email or a new Google/Apple account is registered automatically;
+                  Google and Apple open in a small window, so this page never navigates away */}
+              <SignIn routing="hash" withSignUp oauthFlow="popup" />
+            </div>
           : <div className="card auth-card"><h1 className="h2">Sign-in is unavailable</h1><p className="muted small mt-1">The sign-in service is not configured for this copy of the site.</p></div>}
       </div>
     </div>
