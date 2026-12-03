@@ -6,6 +6,8 @@ import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkil
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
 import { LESSON_DEFS, READING_DEFS, LISTENING_DEFS, WRITING_TASKS, SPEAKING_DEFS } from './learnContent';
 import type { Row, Theory } from './learnContent';
+import { BOOKS, PLAN_MONTHS, KBO_STAGES, planWeek, targetAt } from './books';
+import type { Book, BookLevel } from './books';
 import type { MockExam, MQ } from './mockExams';
 
 // ============================================================
@@ -291,7 +293,7 @@ interface User {
   nick?: string; nickAt?: number; avatar?: Avatar | null; verified?: boolean; registered?: boolean;
   testHistory?: TestHistoryEntry[]; mocks?: MockAttempt[];
   clerkId?: string;
-  writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>;
+  writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
 }
 interface Application { status: 'pending' | 'approved' | 'rejected'; subject: string; years: number; text: string; cert: string; t: number; reviewedBy?: string; reviewedAt?: number; note?: string }
 interface Account { email: string; salt: string; hash: string; fails: number; lockUntil: number }
@@ -309,6 +311,7 @@ interface State {
   audit: { t: number; text: string }[]; events: { id: number; text: string; kind: string }[];
   accounts: Record<string, Account>; codes: Record<string, CodeRec>; mail: Mail[]; authMsg: AuthMsg | null;
   freqs: FriendReq[];
+  wk?: string; // Monday of the week the weekly counters belong to
   onboard?: string; // id of a just-registered user: open the placement test once
 }
 interface FriendReq { from: string; to: string; t: number }
@@ -336,77 +339,42 @@ function mkUser(p: Partial<User> & { id: string; name: string; role: Role }): Us
   };
 }
 function initialState(): State {
-  const now = Date.now(), min = (n: number) => now - n * 60000, yday = dkey(addDays(new Date(), -1));
-  const st = (id: string, name: string, level: Level, progress: number, xpAll: number, xpWeek: number, streak: number, seed: number, extra: Partial<User> = {}) =>
-    mkUser({ id, name, role: 'Student', level, progress, xp: Math.round(xpAll * 0.4), xpAll, xpWeek, tasksAll: Math.round(xpAll / 9), tasksWeek: Math.round(xpWeek / 9), levelUps: LI(level), streak, bestStreak: streak + 3, lastDay: yday, activity: seedAct(seed, 6), online: seed % 2 === 0, ...extra });
-  const list: User[] = [
-    st('s1', 'Aliya Nurgali', 'A1', 12, 340, 120, 4, 3, { placed: false, xp: 340, freezes: 1, online: true, bio: 'Preparing for IELTS, goal for the year: B2.', tasksAll: 12, tasksWeek: 9,
-      mistakes: [{ id: 'A1-1-2', box: 0 }, { id: 'A1-2-3', box: 0 }, { id: 'A1-3-4', box: 0 }], bestStreak: 6 }),
-    st('s2', 'Dias Omarov', 'B1', 74, 1520, 260, 12, 2, { bio: 'I love podcasts and series in English.' }),
-    st('s3', 'Madina Sarsen', 'B2', 120, 2890, 410, 21, 5, { bio: 'Studying to become a translator.' }),
-    st('s4', 'Timur Akhmetov', 'A2', 31, 760, 140, 3, 7), st('s5', 'Zarina Bek', 'A1', 40, 410, 90, 1, 8),
-    st('s6', 'Arman Kasym', 'B1', 12, 1180, 180, 8, 4), st('s7', 'Sofia Li', 'C1', 40, 4120, 520, 34, 9, { bio: 'Two years of English every single day.' }),
-    st('s8', 'Nursultan Temir', 'A2', 88, 990, 70, 0, 11), st('s9', 'Amina Yelik', 'B2', 33, 2210, 300, 9, 6), st('s10', 'Ruslan Pak', 'A1', 5, 120, 30, 2, 12),
-    mkUser({ id: 't1', name: 'Daniel Reed', role: 'Teacher', level: 'C1', online: true, bio: 'Teacher, IELTS and Speaking. 9 years of experience.', activity: seedAct(21, 5) }),
-    mkUser({ id: 't2', name: 'Elena Volkova', role: 'Teacher', level: 'C1', online: false, bio: 'Grammar and academic writing.' }),
-    mkUser({ id: 't3', name: 'Marat Sultanov', role: 'Teacher', level: 'C1', online: true, bio: 'Conversational English for beginners.' }),
-    mkUser({ id: 'm1', name: 'Kamila Ibraeva', role: 'Moderator', level: 'B2', online: true, bio: 'Keeping the wall tidy.' }),
-    mkUser({ id: 'a1', name: 'Sergey Ivanov', role: 'Admin', level: 'C1', online: true, bio: 'Platform administrator.' })
-  ];
+  // No demo people: every account is a real Clerk user who signed in on this device.
+  return { v: 5, meId: '', users: {}, posts: [], msgs: [], subs: [], reports: [], audit: [], events: [], accounts: {}, codes: {}, mail: [], authMsg: null, freqs: [], wk: weekKey() };
+}
+// Ids of the demo accounts that older versions created; removed from saved data on load.
+const SEED_IDS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10', 's11', 't1', 't2', 't3', 'm1', 'a1'];
+function stripSeed(o: State): State {
+  const gone = new Set(SEED_IDS.filter(id => o.users[id] && !o.users[id].clerkId));
+  if (!gone.size) return o;
   const users: Record<string, User> = {};
-  list.forEach(u => users[u.id] = u);
-  [['s1', 't1'], ['s1', 's2'], ['s1', 's3'], ['s1', 's7'], ['t1', 's2'], ['t1', 's3'], ['t1', 't2'], ['s2', 's3'], ['s4', 's5'], ['s6', 't3'], ['s7', 't2'], ['s9', 'm1']]
-    .forEach(([a, b]) => { users[a].friends.push(b); users[b].friends.push(a); });
-  const posts: Post[] = [
-    { id: 'p1', by: 's7', text: 'Moved up to C1! Two years of practice, and today I finished the last block. Thanks to Elena for checking my Speaking.', t: min(40), kind: 'achievement', react: { '🎉': ['s2', 's3', 't2'], '🔥': ['s1'] }, hidden: false,
-      comments: [{ id: 'c1', by: 's3', text: 'Congratulations! That is a very strong result.', t: min(30), hidden: false }] },
-    { id: 'p2', by: 's2', text: 'Tip of the day: review your mistakes in Review before the main session. Three minutes save an hour.', t: min(130), kind: 'text', react: { '👍': ['s3', 's1'] }, hidden: false, comments: [] },
-    { id: 'p3', by: 't1', text: 'Reminder: I check this week\'s Speaking tasks by Friday. Send voice recordings or text.', t: min(300), kind: 'text', react: { '👍': ['s2'] }, hidden: false, comments: [] },
-    { id: 'p4', by: 's5', text: 'This platform is nonsense and the teachers understand nothing.', t: min(520), kind: 'text', react: {}, hidden: false, comments: [] },
-    { id: 'p5', by: 's9', text: '7 days in a row without a break. Got the badge!', t: min(900), kind: 'achievement', react: { '🔥': ['s3'] }, hidden: false, comments: [] }
-  ];
-  const msgs: Msg[] = [
-    { id: 'm1', from: 't1', to: 's1', text: 'Hi, Aliya! Don\'t forget to send your Speaking on "Introduce yourself".', t: min(200), status: 'read' },
-    { id: 'm2', from: 's1', to: 't1', text: 'Hello! I\'ll send it this evening.', t: min(190), status: 'read' },
-    { id: 'm3', from: 's2', to: 's1', text: 'Saw your streak, keep it up!', t: min(80), status: 'read' }
-  ];
-  const subs: Sub[] = [
-    { id: 'sp1', student: 's2', teacher: 't1', prompt: SPEAKING_PROMPTS.B1, text: 'Last summer I went to Turkey with my family. We stayed in a small hotel near the sea. The most memorable moment was when we saw dolphins from the boat.', file: '', t: min(2600), level: 'B1', status: 'graded', score: 72, comment: 'Good fluency. Watch Past Simple: "we stayed", "we saw" were used correctly, keep going.' },
-    { id: 'sp2', student: 's3', teacher: 't1', prompt: SPEAKING_PROMPTS.B2, text: 'I think remote work is better for deep focus, but the office helps with team spirit. In my opinion a hybrid schedule is the most balanced option.', file: 'madina-speaking.m4a', t: min(240), level: 'B2', status: 'pending', score: 0, comment: '' },
-    { id: 'sp3', student: 's6', teacher: 't1', prompt: SPEAKING_PROMPTS.B1, text: 'My best trip was to Almaty. We went to Kolsai lakes. It was very beautiful and I took many photos.', file: '', t: min(95), level: 'B1', status: 'pending', score: 0, comment: '' }
-  ];
-  const reports: Report[] = [
-    { id: 'r1', kind: 'post', targetId: 'p4', postId: 'p4', by: 's3', reason: 'Offensive tone', status: 'open', t: min(60) },
-    { id: 'r2', kind: 'profile', targetId: 's8', postId: '', by: 's2', reason: 'The nickname looks like an insult', status: 'open', t: min(35) }
-  ];
-  const profile: Record<string, Partial<User>> = {
-    s1: { avatar: { kind: 'preset', id: 2 }, verified: true }, s2: { nick: 'DiasTalks', nickAt: now - 20 * 86400000, avatar: { kind: 'preset', id: 0 }, verified: true },
-    s3: { nick: 'Madi_B2', nickAt: now - 40 * 86400000, avatar: { kind: 'preset', id: 4 }, verified: true }, s4: { nick: 'Timur A.', nickAt: now - 3 * 86400000, verified: true },
-    s5: { verified: true }, s6: { nick: 'Almaty_Fox', nickAt: now - 12 * 86400000, avatar: { kind: 'image', data: AVATAR_DEMO, status: 'pending' }, verified: false },
-    s7: { nick: 'SofiaC1', nickAt: now - 60 * 86400000, avatar: { kind: 'preset', id: 5 }, verified: true }, s8: { nick: 'Nursu_Noob', nickAt: now - 2 * 86400000, verified: false },
-    s9: { avatar: { kind: 'preset', id: 1 }, verified: true }, s10: { verified: false }
-  };
-  Object.keys(profile).forEach(id => { users[id] = { ...users[id], ...profile[id], registered: true }; });
-  ['t1', 't2', 't3', 'm1', 'a1'].forEach(id => { users[id] = { ...users[id], registered: true, verified: true }; });
-  users.s11 = mkUser({ id: 's11', name: 'Jamilya Ospan', role: 'Student', level: 'A1', placed: false, bio: 'English teacher in a village school, want to teach online.', registered: true, verified: true, online: false,
-    application: { status: 'pending', subject: 'General English', years: 6, text: 'Six years of teaching English at a secondary school, CELTA certificate (2022). I want to run conversation clubs for A1–B1 students.', cert: 'celta-certificate.pdf', t: min(300) } });
+  Object.keys(o.users).forEach(id => { if (!gone.has(id)) { const u = o.users[id]; users[id] = { ...u, friends: (u.friends || []).filter(f => !gone.has(f)) }; } });
   const accounts: Record<string, Account> = {};
-  Object.keys(users).forEach(id => {
-    const u = users[id], salt = 's' + id;
-    u.emailOk = true; u.email = u.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@levelup.demo';
-    accounts[id] = { email: u.email, salt, hash: hashPw('demo1234', salt), fails: 0, lockUntil: 0 };
-  });
-  let out: State = { v: 4, meId: '', users, posts, msgs, subs, reports, audit: [], events: [], accounts, codes: {}, mail: [], authMsg: null,
-    freqs: [{ from: 's4', to: 's1', t: min(180) }] };
-  Object.keys(users).forEach(id => { out = evalBadges(out, id); });
-  return { ...out, events: [] };
+  Object.keys(o.accounts || {}).forEach(id => { if (!gone.has(id)) accounts[id] = o.accounts[id]; });
+  const posts = (o.posts || []).filter(p => !gone.has(p.by)).map(p => ({ ...p, comments: (p.comments || []).filter(c => !gone.has(c.by)),
+    react: Object.fromEntries(Object.entries(p.react || {}).map(([k, v]) => [k, (v as string[]).filter(x => !gone.has(x))]).filter(([, v]) => (v as string[]).length)) }));
+  return { ...o, users, accounts, posts, meId: gone.has(o.meId) ? '' : o.meId,
+    msgs: (o.msgs || []).filter(m => !gone.has(m.from) && !gone.has(m.to)),
+    subs: (o.subs || []).filter(x => !gone.has(x.student) && !gone.has(x.teacher)),
+    reports: (o.reports || []).filter(r => !gone.has(r.by) && !gone.has(r.targetId) && (!r.postId || posts.some(p => p.id === r.postId))),
+    codes: Object.fromEntries(Object.entries(o.codes || {}).filter(([k]) => !gone.has(k))),
+    freqs: (o.freqs || []).filter(r => !gone.has(r.from) && !gone.has(r.to)),
+    mail: (o.mail || []).filter(m => !/@levelup\.demo$/.test(m.to || '')) };
 }
 function loadState(): State {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const o = JSON.parse(raw); if (o && o.v === 4 && o.users && o.users.s1) return { ...o, freqs: Array.isArray(o.freqs) ? o.freqs : [], events: [], authMsg: null }; }
+    if (raw) { const o = JSON.parse(raw); if (o && (o.v === 4 || o.v === 5) && o.users) return rollWeek(stripSeed({ ...o, v: 5, freqs: Array.isArray(o.freqs) ? o.freqs : [], events: [], authMsg: null })); }
   } catch (e) { /* хранилище может быть недоступно */ }
   return initialState();
+}
+function weekKey(d = new Date()) { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return dkey(x); }
+function rollWeek(o: State): State {
+  const wk = weekKey();
+  if (o.wk === wk) return o;
+  const users: Record<string, User> = {};
+  Object.keys(o.users).forEach(id => { users[id] = o.wk ? { ...o.users[id], xpWeek: 0, tasksWeek: 0 } : o.users[id]; });
+  return { ...o, users, wk };
 }
 function saveState(s: State) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...s, events: [] })); } catch (e) { /* ignore */ } }
 
@@ -563,6 +531,7 @@ function speakingOf(s: State, id: string) {
   const pending = mine.filter(x => x.status === 'pending').length;
   return { score, graded: graded.length, pending, status: graded.length ? 'graded' : pending ? 'pending' : 'none' };
 }
+function isStaffRole(r: Role) { return r === 'Moderator' || r === 'Admin'; }
 function weekRank(s: State, id: string) {
   const arr = Object.values(s.users).filter(u => u.role === 'Student').sort((a, b) => b.xpWeek - a.xpWeek);
   return arr.findIndex(u => u.id === id) + 1;
@@ -572,7 +541,7 @@ const BADGES: { id: string; name: string; desc: string; prog: (s: State, u: User
   { id: 'test', name: 'Chosen One', desc: 'Take the placement Mock Test', prog: (s, u) => [u.test && u.test.status === 'done' ? 1 : 0, 1] },
   { id: 'streak7', name: 'Training Arc', desc: 'Study 7 days in a row', prog: (s, u) => [Math.min(7, u.bestStreak), 7] },
   { id: 'speak1', name: 'Sensei Approved', desc: 'Get a grade from a live teacher', prog: (s, u) => [speakingOf(s, u.id).graded, 1] },
-  { id: 'top3', name: 'Podium Finish', desc: 'Reach the top three of the week', prog: (s, u) => [u.xpWeek > 0 && weekRank(s, u.id) <= 3 ? 1 : 0, 1] },
+  { id: 'top3', name: 'Podium Finish', desc: 'Reach the top three of the week', prog: (s, u) => [u.xpWeek > 0 && (Object.values(s.users) as User[]).filter(x => x.role === 'Student').length >= 4 && weekRank(s, u.id) <= 3 ? 1 : 0, 1] },
   { id: 'tasks50', name: 'Power Level Rising', desc: 'Complete 50 tasks', prog: (s, u) => [Math.min(50, u.tasksAll), 50] },
   { id: 'lvl', name: 'Plus Ultra', desc: 'Raise your CEFR level', prog: (s, u) => [Math.min(1, u.levelUps), 1] },
   { id: 'fix5', name: 'Rocky Comeback', desc: 'Master 5 mistakes from the mistake bank', prog: (s, u) => [Math.min(5, u.mastered), 5] },
@@ -717,7 +686,7 @@ function completeTask(s: State, id: string, itemId: string | null, correct: bool
 }
 
 // ---------- Редьюсер ----------
-const AUTH_FREE = ['clerkLogin', 'authClear', 'dismiss', 'reset', 'reply']; // sign-in happens only through Clerk
+const AUTH_FREE = ['clerkLogin', 'authClear', 'dismiss']; // sign-in happens only through Clerk
 function reducer(s: State, a: Action): State {
   const me = s.users[s.meId];
   if (!me && AUTH_FREE.indexOf(a.type) < 0) return s;
@@ -729,7 +698,7 @@ function reducer(s: State, a: Action): State {
       const cid = String(a.clerkId || ''), email = normEmail(String(a.email || ''));
       if (!cid) return s;
       let id = Object.keys(s.users).find(k => s.users[k].clerkId === cid) || '';
-      if (!id && email) id = Object.keys(s.users).find(k => (s.users[k].email || '') === email) || '';
+      if (!id && email) id = Object.keys(s.users).find(k => !s.users[k].clerkId && (s.users[k].email || '') === email) || '';
       if (id) {
         const u = s.users[id];
         return setU({ ...s, meId: id, authMsg: null }, { ...u, clerkId: cid, email: u.email || email, emailOk: true, registered: true, online: true });
@@ -819,24 +788,29 @@ function reducer(s: State, a: Action): State {
       return ev(audit({ ...setU(s, next), mail: [mail, ...s.mail].slice(0, 60) }, `${me.name}: teacher application of ${u.name} ${a.approve ? 'approved' : 'rejected'}`), a.approve ? `${u.name} is now a teacher` : 'Application rejected', 'good');
     }
     case 'dismiss': return { ...s, events: s.events.filter(e => e.id !== a.id) };
-    case 'writingDone': {
-      const first = !(me.writings || []).some(w => w.id === a.id);
-      const [u0, note] = touchStreak(me);
-      let u = gainXp(u0, first ? 20 : 5);
-      u = { ...u, tasksAll: u.tasksAll + 1, tasksWeek: u.tasksWeek + 1, activity: { ...u.activity, [todayKey()]: (u.activity[todayKey()] || 0) + 1 }, writings: [{ id: a.id, t: Date.now(), words: a.words, est: a.est || null }, ...(me.writings || [])].slice(0, 40) };
-      const out = note ? ev(s, note, 'good') : s;
-      return ev(setU(out, u), `Writing saved · +${first ? 20 : 5} XP`, 'good');
-    }
+    case 'writingDone':
     case 'speakDone': {
-      const first = !(me.spoken || {})[a.id];
-      const [u0, note] = touchStreak(me);
-      let u = gainXp(u0, first ? 15 : 5);
-      u = { ...u, tasksAll: u.tasksAll + 1, tasksWeek: u.tasksWeek + 1, activity: { ...u.activity, [todayKey()]: (u.activity[todayKey()] || 0) + 1 }, spoken: { ...(me.spoken || {}), [a.id]: ((me.spoken || {})[a.id] || 0) + 1 } };
+      const isW = a.type === 'writingDone', day = todayKey();
+      const key = `${a.id}@${day}`;
+      const seen = isW ? (me.writings || []).some(w => w.id === a.id && dkey(new Date(w.t)) === day && (w as any).h === a.h) : ((me as any).spokenDays || {})[key];
+      const firstEver = isW ? !(me.writings || []).some(w => w.id === a.id) : !(me.spoken || {})[a.id];
+      let u: User = me;
+      if (isW) u = { ...u, writings: [{ id: a.id, t: Date.now(), words: a.words, est: a.est || null, h: a.h } as any, ...(me.writings || [])].slice(0, 40) };
+      else u = { ...u, spoken: { ...(me.spoken || {}), [a.id]: ((me.spoken || {})[a.id] || 0) + 1 }, spokenDays: { ...((me as any).spokenDays || {}), [key]: 1 } } as any;
+      if (seen) return ev(setU(s, u), isW ? 'Feedback updated · no extra XP for the same text today' : 'Practice saved · XP is given once per task per day', 'warn');
+      const [u0, note] = touchStreak(u);
+      const gain = isW ? (firstEver ? 20 : 5) : (firstEver ? 15 : 5);
+      u = gainXp(u0, gain);
+      u = { ...u, tasksAll: u.tasksAll + 1, tasksWeek: u.tasksWeek + 1, activity: { ...u.activity, [day]: (u.activity[day] || 0) + 1 } };
       const out = note ? ev(s, note, 'good') : s;
-      return ev(setU(out, u), `Speaking practice done · +${first ? 15 : 5} XP`, 'good');
+      return evalBadges(ev(setU(out, u), `${isW ? 'Writing' : 'Speaking practice'} saved · +${gain} XP`, 'good'), me.id);
+    }
+    case 'bookProgress': {
+      const b = BOOKS.find(x => x.id === a.id); if (!b) return s;
+      const n = Math.max(0, Math.min(b.units, Math.round(Number(a.n) || 0)));
+      return setU(s, { ...me, books: { ...(me.books || {}), [b.id]: n } });
     }
     case 'onboardDone': return s.onboard ? { ...s, onboard: undefined } : s;
-    case 'reset': return initialState();
     case 'testStart': return setU(s, { ...me, test: { v: 2, status: 'running', stage: 'items', answers: [], seenAt: 0, savedAt: 0, audio: true, startedAt: Date.now() } });
     case 'testNoAudio': return me.test ? setU(s, { ...me, test: { ...me.test, audio: false } }) : s;
     case 'placementAnswer': {
@@ -844,7 +818,7 @@ function reducer(s: State, a: Action): State {
       if (!t || t.status !== 'running' || t.v !== 2 || t.stage !== 'items') return s;
       const it = BANK_BY_ID[a.qid]; if (!it || t.answers.some((x: PAns) => x.qid === a.qid)) return s;
       const skipped = !!a.skipped, correct = !skipped && isCorrect(it, a.value);
-      let u: User = gainXp({ ...me }, skipped ? 0 : 2);
+      let u: User = gainXp({ ...me }, correct && !(me.testHistory || []).length ? 2 : 0);
       if (!skipped && !correct && ITEMS[it.id] && !u.mistakes.some(m => m.id === it.id)) u.mistakes = [...u.mistakes, { id: it.id, box: 0 }];
       if (!skipped) { const [u2] = touchStreak(u); u = u2; }
       const answers: PAns[] = [...t.answers, { qid: it.id, value: skipped ? null : a.value, correct, skipped, ms: a.ms || 0 }];
@@ -877,12 +851,10 @@ function reducer(s: State, a: Action): State {
       return out;
     }
     case 'task': return completeTask(s, me.id, a.itemId, a.correct, a.mode);
-    case 'bonus': { let out = s; for (let i = 0; i < a.n; i++) out = completeTask(out, me.id, null, true, 'demo'); return out; }
     case 'buyFreeze': {
       if (me.xp < 100) return ev(s, 'Not enough XP: a freeze costs 100 XP', 'warn');
       return ev(setU(s, { ...me, xp: me.xp - 100, freezes: me.freezes + 1 }), 'Streak freeze purchased', 'good');
     }
-    case 'skipDay': return ev(setU(s, { ...me, lastDay: dkey(addDays(new Date(), -2)) }), 'Demo: a day was skipped. Complete a task to see whether the freeze saves the streak', 'warn');
     case 'autoShare': return setU(s, { ...me, autoShare: !me.autoShare });
     case 'speakSubmit': {
       const sub: Sub = { id: uid('sp'), student: me.id, teacher: a.teacher, prompt: a.prompt, text: a.text, file: a.file || '', t: Date.now(), level: a.level, status: 'pending', score: 0, comment: '' };
@@ -900,10 +872,6 @@ function reducer(s: State, a: Action): State {
     case 'send': {
       if (restricted(me)) return ev(s, 'You have a temporary restriction: sending messages is unavailable', 'warn');
       return { ...s, msgs: [...s.msgs, { id: uid('m'), from: me.id, to: a.to, text: a.text, t: Date.now(), status: 'sent' }] };
-    }
-    case 'reply': {
-      const msgs = s.msgs.map(m => m.from === a.to && m.to === a.from ? { ...m, status: 'read' as const } : m);
-      return { ...s, msgs: [...msgs, { id: uid('m'), from: a.from, to: a.to, text: a.text, t: Date.now(), status: 'sent' }] };
     }
     case 'markRead': return { ...s, msgs: s.msgs.map(m => m.from === a.peer && m.to === me.id && m.status === 'sent' ? { ...m, status: 'read' as const } : m) };
     case 'friend': {
@@ -947,14 +915,14 @@ function reducer(s: State, a: Action): State {
       return ev({ ...s, reports: [{ id: uid('r'), kind: a.kind, targetId: a.targetId, postId: a.postId, by: me.id, reason: a.reason, status: 'open', t: Date.now() }, ...s.reports] }, 'Report sent to moderators', 'good');
     }
     // модерация (Moderator / Admin)
-    case 'hidePost': return audit({ ...s, posts: s.posts.map(p => p.id === a.id ? { ...p, hidden: a.hidden } : p) }, `${me.name}: ${a.hidden ? 'hid' : 'restored'} post ${a.id}`);
-    case 'delPost': return audit({ ...s, posts: s.posts.filter(p => p.id !== a.id) }, `${me.name}: deleted post ${a.id}`);
-    case 'hideComment': return audit({ ...s, posts: s.posts.map(p => p.id === a.postId ? { ...p, comments: p.comments.map(c => c.id === a.id ? { ...c, hidden: a.hidden } : c) } : p) }, `${me.name}: ${a.hidden ? 'hid' : 'restored'} a comment`);
-    case 'delComment': return audit({ ...s, posts: s.posts.map(p => p.id === a.postId ? { ...p, comments: p.comments.filter(c => c.id !== a.id) } : p) }, `${me.name}: deleted a comment`);
-    case 'warn': return ev(audit(setU(s, { ...s.users[a.id], warnings: s.users[a.id].warnings + 1 }), `${me.name}: warning for ${s.users[a.id].name}`), 'Warning issued', 'good');
-    case 'restrict': return ev(audit(setU(s, { ...s.users[a.id], restrictedUntil: Date.now() + a.hours * 3600000 }), `${me.name}: restricted ${s.users[a.id].name} for ${a.hours} h`), 'Restriction applied', 'good');
-    case 'unrestrict': return audit(setU(s, { ...s.users[a.id], restrictedUntil: 0 }), `${me.name}: lifted the restriction for ${s.users[a.id].name}`);
-    case 'reportResolve': return audit({ ...s, reports: s.reports.map(r => r.id === a.id ? { ...r, status: a.status } : r) }, `${me.name}: report ${a.id} → ${a.status === 'resolved' ? 'resolved' : 'dismissed'}`);
+    case 'hidePost': if (!isStaffRole(me.role)) return s; return audit({ ...s, posts: s.posts.map(p => p.id === a.id ? { ...p, hidden: a.hidden } : p) }, `${me.name}: ${a.hidden ? 'hid' : 'restored'} post ${a.id}`);
+    case 'delPost': if (!isStaffRole(me.role)) return s; return audit({ ...s, posts: s.posts.filter(p => p.id !== a.id) }, `${me.name}: deleted post ${a.id}`);
+    case 'hideComment': if (!isStaffRole(me.role)) return s; return audit({ ...s, posts: s.posts.map(p => p.id === a.postId ? { ...p, comments: p.comments.map(c => c.id === a.id ? { ...c, hidden: a.hidden } : c) } : p) }, `${me.name}: ${a.hidden ? 'hid' : 'restored'} a comment`);
+    case 'delComment': if (!isStaffRole(me.role)) return s; return audit({ ...s, posts: s.posts.map(p => p.id === a.postId ? { ...p, comments: p.comments.filter(c => c.id !== a.id) } : p) }, `${me.name}: deleted a comment`);
+    case 'warn': if (!isStaffRole(me.role)) return s; return ev(audit(setU(s, { ...s.users[a.id], warnings: s.users[a.id].warnings + 1 }), `${me.name}: warning for ${s.users[a.id].name}`), 'Warning issued', 'good');
+    case 'restrict': if (!isStaffRole(me.role)) return s; return ev(audit(setU(s, { ...s.users[a.id], restrictedUntil: Date.now() + a.hours * 3600000 }), `${me.name}: restricted ${s.users[a.id].name} for ${a.hours} h`), 'Restriction applied', 'good');
+    case 'unrestrict': if (!isStaffRole(me.role)) return s; return audit(setU(s, { ...s.users[a.id], restrictedUntil: 0 }), `${me.name}: lifted the restriction for ${s.users[a.id].name}`);
+    case 'reportResolve': if (!isStaffRole(me.role)) return s; return audit({ ...s, reports: s.reports.map(r => r.id === a.id ? { ...r, status: a.status } : r) }, `${me.name}: report ${a.id} → ${a.status === 'resolved' ? 'resolved' : 'dismissed'}`);
     // регистрация, никнейм, аватарка
     case 'setNick': {
       if (!me.registered) return ev(s, 'A nickname can only be set after registration', 'warn');
@@ -1305,7 +1273,6 @@ function InboxModal({ onClose }: { onClose: () => void }) {
           </div>
         )) : <Empty icon="mail" title="No messages yet" text="Notifications about grading, applications and account changes will arrive here." />}
       </div>
-      <p className="muted tiny mt-3">This prototype shows messages here instead of sending real email.</p>
     </Modal>
   );
 }
@@ -1430,12 +1397,13 @@ function navFor(role: Role): { id: string; label: string; icon: string }[] {
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  return role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed'] : ids;
+  return role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : ids;
 }
 // Menu item that owns a page, so the right destination stays highlighted.
 function navOwner(role: Role, tab: string) {
   if (role !== 'Student') return tab;
   if (tab === 'test' || tab === 'review' || tab === 'speaking') return 'learn';
+  if (tab === 'library') return 'home';
   if (tab === 'people' || tab === 'chat') return 'friends';
   return tab;
 }
@@ -1548,7 +1516,7 @@ function Assistant() {
     setMsgs(m => [...m, { from: 'me', text }]); setVal(''); setBusy(true);
     setTimeout(() => { const r = assistantReply(text, ctx); setMsgs(m => [...m, { from: 'ai', text: r.text, goto: r.goto }]); setBusy(false); }, 450);
   }
-  const label = ctx.inTest ? 'Paused during the Mock Test' : ctx.item ? `Task ${ctx.item.id}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
+  const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
   return (
     <>
       <button className="ai-fab" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Study assistant">
@@ -1679,6 +1647,7 @@ function SpeakingMeter({ id }: { id: string }) {
 }
 
 function streakStatus(me: User) {
+  if (!me.lastDay || !me.streak) return { text: 'Complete one task today to start your streak.', tone: 'pending' };
   if (me.lastDay === todayKey()) return { text: 'Streak counted for today. Keep the rhythm going tomorrow.', tone: 'good' };
   if (me.lastDay === dkey(addDays(new Date(), -1))) return { text: 'Study today to extend your streak.', tone: 'pending' };
   if (me.freezes > 0) return { text: 'A day was missed. A freeze will save the streak at your next session.', tone: 'pending' };
@@ -1687,7 +1656,6 @@ function streakStatus(me: User) {
 
 function Dashboard() {
   const { me, s, d, go } = useApp();
-  const [confirmReset, setConfirmReset] = useState(false);
   if (me.role !== 'Student') return <StaffHome />;
   const t = me.test, n = need(me.level), nxt = LEVELS[LI(me.level) + 1];
   const st = streakStatus(me);
@@ -1721,7 +1689,7 @@ function Dashboard() {
         <div className="home-greet">
           <h1 className="h1">{greeting}, {me.name.split(' ')[0]}</h1>
           <p>Keep going — you're doing great!</p>
-          {((t && t.status === 'running') || (!me.placed && !t)) && <button className="home-test" onClick={() => go('test')}>{t ? `Continue your placement test · ${t.answers.length} of ${TEST_LEN}` : 'Take the placement test to find your level'} <Ic n="arrowR" s={13} /></button>}
+          {((t && t.status === 'running') || (!me.placed && !t)) && <button className="home-test" onClick={() => go('test')}>{t ? `Continue your placement test · ${t.answers.length} answered` : 'Take the placement test to find your level'} <Ic n="arrowR" s={13} /></button>}
         </div>
         <div className="card home-continue">
           <div className="min-w-0 grow">
@@ -1738,11 +1706,11 @@ function Dashboard() {
             <span className="min-w-0"><b>Review</b><span className="muted tiny">Revise your mistakes.{me.mistakes.length ? ` ${me.mistakes.length} waiting.` : ''}</span>
               <span className="home-link">Start review <Ic n="arrowR" s={13} /></span></span>
           </button>
-          <div className="card home-mini home-library">
+          <button className="card home-mini home-library" onClick={() => go('library')}>
             <Ic n="book" s={24} />
-            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">Books and materials.</span>
-              <span className="home-soon">Coming soon</span></span>
-          </div>
+            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">{BOOKS.length} books from A2 to C2 with a weekly plan.</span>
+              <span className="home-link">Open the library <Ic n="arrowR" s={13} /></span></span>
+          </button>
         </div>
       </section>
 
@@ -1762,24 +1730,6 @@ function Dashboard() {
         </div>
       </div>
 
-      <details className="demo-panel">
-        <summary>Demo shortcuts</summary>
-        <p className="muted small mt-2">The prototype ships with 60 tasks, so these shortcuts let you reach level thresholds (50–250 tasks) in a few clicks.</p>
-        <div className="row mt-3">
-          <Btn onClick={() => d({ type: 'bonus', n: 10 })}>+10 tasks</Btn>
-          <Btn onClick={() => d({ type: 'bonus', n: 50 })}>+50 tasks</Btn>
-          <Btn onClick={() => d({ type: 'skipDay' })}>Skip a day (freeze test)</Btn>
-          <Btn kind="d" onClick={() => setConfirmReset(true)}>Reset demo data</Btn>
-        </div>
-      </details>
-
-      {confirmReset && (
-        <Modal label="Reset demo data" onClose={() => setConfirmReset(false)}>
-          <div className="modal-head"><h2 className="h2">Reset all demo data?</h2><button className="icon-b" aria-label="Close" onClick={() => setConfirmReset(false)}><Ic n="x" /></button></div>
-          <p className="muted">This clears every level, task, badge, message and post stored in this browser and restores the seeded demonstration accounts.</p>
-          <div className="modal-actions"><Btn onClick={() => setConfirmReset(false)}>Keep my data</Btn><Btn kind="d" icon="refresh" onClick={() => { d({ type: 'reset' }); setConfirmReset(false); }}>Reset everything</Btn></div>
-        </Modal>
-      )}
     </div>
   );
 }
@@ -1966,8 +1916,8 @@ function MockTest() {
   }, [running]);
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      {!running && <Tabs value={tab} onChange={setTab} label="Tests" items={[['placement', 'Placement test'], ['mock', 'Mock exams']]} />}
-      {tab === 'mock' && !running ? <MockHub /> : <PlacementPanel onMock={() => setTab('mock')} />}
+      <Tabs value={tab} onChange={setTab} label="Tests" items={[['placement', running ? 'Placement test (in progress)' : 'Placement test'], ['mock', 'Mock exams']]} />
+      {tab === 'mock' ? <MockHub /> : <PlacementPanel onMock={() => setTab('mock')} />}
     </div>
   );
 }
@@ -2376,7 +2326,7 @@ function MockWriting({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   }
   return (
     <div className="flex flex-col gap-4 min-w-0">
-      <MockHeader exam={exam} left={res ? 0 : left} onExit={onExit} />
+      <MockHeader exam={exam} left={res ? 0 : left} onExit={() => { if (res || !text.trim() || window.confirm('Leave this practice test? Your text will be lost.')) onExit(); }} />
       {res && (
         <div className="card flex flex-col gap-3">
           <h2 className="h2">Automatic feedback</h2>
@@ -2404,24 +2354,36 @@ function useRecorder() {
   const [err, setErr] = useState('');
   const [clips, setClips] = useState<{ label: string; url: string }[]>([]);
   const rec = useRef<any>(null), chunks = useRef<Blob[]>([]), label = useRef('');
+  const stream = useRef<MediaStream | null>(null), busy = useRef(false), want = useRef(false), urls = useRef<string[]>([]);
+  const release = () => { if (stream.current) { stream.current.getTracks().forEach(t => t.stop()); stream.current = null; } };
   async function start(l: string) {
-    if (!supported || on) return;
+    if (!supported || busy.current || (rec.current && rec.current.state === 'recording')) return;
+    busy.current = true; want.current = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const r = new (window as any).MediaRecorder(stream);
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.current = st;
+      if (!want.current) { release(); return; } // stopped while permission was pending
+      const r = new (window as any).MediaRecorder(st);
       chunks.current = []; label.current = l;
       r.ondataavailable = (e: any) => chunks.current.push(e.data);
       r.onstop = () => {
         const url = URL.createObjectURL(new Blob(chunks.current, { type: r.mimeType || 'audio/webm' }));
+        urls.current.push(url);
         setClips(c => [...c, { label: label.current, url }]);
-        stream.getTracks().forEach(t => t.stop());
+        release();
       };
       r.start(); rec.current = r; setOn(true); setErr('');
-    } catch (e) { setErr('The microphone is not available or permission was denied.'); }
+    } catch (e) { release(); setErr('The microphone is not available or permission was denied.'); }
+    finally { busy.current = false; }
   }
-  function stop() { if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); setOn(false); }
-  useEffect(() => () => { stop(); }, []);
-  return { supported, on, err, clips, start, stop };
+  function stop() {
+    want.current = false;
+    if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); else release();
+    setOn(false);
+  }
+  function clear() { urls.current.forEach(u => URL.revokeObjectURL(u)); urls.current = []; setClips([]); }
+  useEffect(() => () => { stop(); urls.current.forEach(u => URL.revokeObjectURL(u)); }, []);
+  return { supported, on, err, clips, start, stop, clear };
 }
 function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   const { d, go } = useApp();
@@ -2434,6 +2396,7 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
   const [self, setSelf] = useState<Record<string, string>>({});
   const startedAt = useRef(Date.now());
   const r = useRecorder();
+  const clock = useCountdown(exam.minutes);
   const part = parts[pi], prompt = part ? part.prompts[qi] : null;
   useEffect(() => {
     if (phase === 'idle') return;
@@ -2447,7 +2410,8 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
   function begin() {
     const tag = `Part ${pi + 1} · ${prompt ? prompt.q.slice(0, 40) : ''}`;
     if (part.prepSeconds) { setPhase('prep'); setLeft(part.prepSeconds); }
-    else { setPhase('speak'); setLeft(part.speakSeconds); if (r.supported && rec) r.start(tag); }
+    else { setPhase('speak'); setLeft(part.speakSeconds); }
+    void tag;
   }
   const [rec, setRec] = useState(false);
   useEffect(() => { if (phase === 'speak' && rec && !r.on) r.start(`Part ${pi + 1}, question ${qi + 1}`); }, [phase]);
@@ -2478,7 +2442,7 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
               {r.clips.map((c, i) => <div key={i} className="flex items-center gap-3 flex-wrap"><span className="muted tiny">{c.label}</span><audio controls src={c.url} /></div>)}
             </div>
           )}
-          <div className="row"><Btn kind="p" onClick={() => go('speaking')}>Send a Speaking task to a teacher</Btn><Btn onClick={onExit}>Back to mock exams</Btn></div>
+          <div className="row"><Btn kind="p" onClick={() => go('learn')}>Practise Speaking in Learn</Btn><Btn onClick={onExit}>Back to mock exams</Btn></div>
         </div>
       </div>
     );
@@ -2486,7 +2450,7 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
   if (!part || !prompt) return null;
   return (
     <div className="flex flex-col gap-4 min-w-0">
-      <MockHeader exam={exam} left={exam.minutes * 60} onExit={() => { r.stop(); onExit(); }} />
+      <MockHeader exam={exam} left={clock} onExit={() => { r.stop(); onExit(); }} />
       <div className="card flex flex-col gap-3">
         <div className="flex justify-between gap-2 flex-wrap"><h3 className="h3">{part.title}</h3><span className="muted tiny">Question {qi + 1} of {part.prompts.length} · part {pi + 1} of {parts.length}</span></div>
         <p className="muted small">{part.instructions}</p>
@@ -2667,7 +2631,7 @@ function LevelBrowser({ onBack }: { onBack: () => void }) {
       {hint && <div className="card hintbox" role="status"><Ic n="lock" s={17} /><span className="small">{hint}</span><button className="link small ml-auto" onClick={() => setHint('')}>Dismiss</button></div>}
       <div className="card flex items-center justify-between gap-3 flex-wrap">
         <div><h3 className="h3">Not sure where to start?</h3><p className="muted small">The placement test picks your level and starting lesson pool automatically.</p></div>
-        <Btn kind="p" icon="test" onClick={() => go('test')}>Take the placement test</Btn>
+        <Btn kind="p" icon="test" onClick={() => go('test')}>{me.placed ? 'View result or retake' : 'Take the placement test'}</Btn>
       </div>
     </Page>
   );
@@ -2703,7 +2667,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const { me, s, setCtx, go } = useApp();
   const [skill, setSkill] = useState<string | null>(initialSkill || null);
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (skill && panelRef.current && !initialSkill) panelRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [skill]);
+  useEffect(() => { if (skill && panelRef.current) panelRef.current.scrollIntoView({ behavior: initialSkill ? 'auto' : 'smooth', block: 'start' }); }, [skill]);
   const [levels, setLevels] = useState(false);
   const [run, setRun] = useState<{ title: string; queue: string[]; topic?: string } | null>(null);
   useEffect(() => { if (!run) setCtx({ item: null, answered: false, inTest: false }); }, [run]);
@@ -2729,7 +2693,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const skillCards = [
     { id: 'reading', title: 'Reading', text: 'Read and understand real English.', img: '/images/skill-reading.jpg', stat: `${readDone} of ${readAll} tasks done` },
     { id: 'writing', title: 'Writing', text: 'Express your ideas in English.', img: '/images/skill-writing.jpg', stat: `${gramDone} of ${gramHere.length} lessons at ${me.level}` },
-    { id: 'listening', title: 'Listening', text: 'Understand native speakers.', img: '/images/skill-listening.jpg', stat: 'Audio lessons coming soon' },
+    { id: 'listening', title: 'Listening', text: 'Understand native speakers.', img: '/images/skill-listening.jpg', stat: `${audio.filter(l => isOpen(l.level)).length} lessons open` },
     { id: 'speaking', title: 'Speaking', text: 'Speak with confidence.', img: '/images/skill-speaking.jpg', stat: `${spokenGraded} of ${LEVELS.filter(isOpen).length} tasks graded` }
   ];
   const speakStatus = (l: Level) => {
@@ -2879,9 +2843,9 @@ function WritingPractice() {
         <div className="rulebox"><b>Tips</b><ul className="theory-ex">{task.tips.map(x => <li key={x}>{x}</li>)}</ul></div>
         <textarea className="inp mock-text-area" rows={10} value={text} disabled={!!res} onChange={e => setText(e.target.value)} placeholder="Write your answer here" aria-label="Your text" />
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <span className="muted tiny num">{words} words · aim for {task.minWords}–{task.maxWords}</span>
+          <span className="muted tiny num">{words} words · aim for {task.minWords}–{task.maxWords}{words < Math.ceil(task.minWords * 0.6) ? ` · at least ${Math.ceil(task.minWords * 0.6)} to check` : words > task.maxWords * 3 ? ' · too long to check — shorten your text' : ''}</span>
           {!res
-            ? <Btn kind="p" disabled={words < Math.min(20, task.minWords)} onClick={() => { const r = analyseWriting(text, task); setRes(r); d({ type: 'writingDone', id: task.id, words, est: r.estimate }); }}>Check my writing</Btn>
+            ? <Btn kind="p" disabled={words < Math.ceil(task.minWords * 0.6) || words > task.maxWords * 3} onClick={() => { const r = analyseWriting(text, task); setRes(r); d({ type: 'writingDone', id: task.id, words, est: r.estimate, h: norm(text).slice(0, 400) }); }}>Check my writing</Btn>
             : <Btn onClick={() => setRes(null)}>Edit and check again</Btn>}
         </div>
         {res && (
@@ -2927,13 +2891,15 @@ function SpeakingPractice() {
   const rec = useRecorder();
   useEffect(() => {
     if (phase !== 'prep' && phase !== 'talk') return;
-    const h = setInterval(() => setLeft(x => {
-      if (x <= 1) { if (phase === 'prep') { setPhase('talk'); if (recOn.current) rec.start(cur ? cur.title : 'answer'); return cur ? cur.speakSeconds : 60; } rec.stop(); setPhase('done'); return 0; }
-      return x - 1;
-    }), 1000);
+    const h = setInterval(() => setLeft(x => Math.max(0, x - 1)), 1000);
     return () => clearInterval(h);
   }, [phase]);
-  function reset() { rec.stop(); setPhase('ready'); setModel(false); setSelf({}); }
+  useEffect(() => {
+    if (left > 0) return;
+    if (phase === 'prep') { setPhase('talk'); setLeft(cur ? cur.speakSeconds : 60); if (recOn.current) rec.start(cur ? cur.title : 'answer'); }
+    else if (phase === 'talk') { rec.stop(); setPhase('done'); }
+  }, [left, phase]);
+  function reset() { rec.stop(); rec.clear(); setPhase('ready'); setModel(false); setSelf({}); }
   if (cur) {
     return (
       <div className="card flex flex-col gap-3">
@@ -3023,11 +2989,13 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (fin || !it || intro) return;
+      const tg = e.target as HTMLElement | null;
+      if (tg && (tg instanceof HTMLTextAreaElement || tg.isContentEditable || (tg instanceof HTMLInputElement && tg.id !== 'fill-input') || tg.closest('.ai-panel, [role=dialog]'))) return;
       const k = e.key.toLowerCase();
       if (!checked) {
         const map: Record<string, number> = { a: 0, b: 1, c: 2, d: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
         if (it.kind === 'mcq' && k in map && map[k] < (it.options || []).length) { e.preventDefault(); setSel(map[k]); }
-        if (e.key === 'Enter' && (it.kind === 'mcq' ? sel !== null : it.kind === 'order' ? built.length > 0 : typed.trim().length > 0)) { e.preventDefault(); check(); }
+        if (e.key === 'Enter' && (it.kind === 'mcq' ? sel !== null : it.kind === 'order' ? built.length === (it.words || []).length : typed.trim().length > 0)) { e.preventDefault(); check(); }
       } else if (e.key === 'Enter') { e.preventDefault(); next(); }
     }
     window.addEventListener('keydown', onKey);
@@ -3038,7 +3006,7 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
     return (
       <div className="card flex flex-col gap-3 max-w-xl">
         <div className="kicker">{over && i < queue.length ? 'Time is up' : 'Session complete'}</div>
-        <h2 className="h1">{over && i < queue.length ? 'The 3 minutes are up' : 'Nicely done'}</h2>
+        <h2 className="h1">{over && i < queue.length ? 'The 3 minutes are up' : c >= Math.ceil(log.length * 0.7) && log.length ? 'Nicely done' : c ? 'Good effort — keep practising' : 'Keep going — review the rules and try again'}</h2>
         <div className="row"><span className="pill graded">{c} correct</span><span className="pill">{log.length} answered</span><span className="pill">{queue.length - log.length} skipped</span></div>
         <p className="muted">{mode === 'review'
           ? 'Each correct review answer moves a mistake one step forward. After three steps it is mastered and leaves the bank.'
@@ -3111,7 +3079,7 @@ function Runner({ title, queue, mode, onExit, timer, topic }: { title: string; q
         ) : (
           <div className={'fb ' + (ok ? 'ok' : 'bad')} role="status" aria-live="polite">
             <b>{ok ? 'Correct' : 'Not quite'}</b>
-            {!ok && it.kind !== 'mcq' && <div>Correct answer: <b>{(it.answer as string[])[0]}</b></div>}
+            {!ok && it.kind !== 'mcq' && <div>Correct answer: <b>{(() => { const x = (it.answer as string[])[0]; return it.kind === 'order' || /^[a-z]+day$/.test(x) ? x.charAt(0).toUpperCase() + x.slice(1).replace(/\bi\b/g, 'I') : x; })()}</b></div>}
             <div>{it.explain}</div>
             {rule && it.topic && RULES[it.topic] && <div className="rulebox"><b>{RULES[it.topic].title}:</b> {rule.slice(RULES[it.topic].title.length + 2)}</div>}
             {mode === 'review' && <div className="muted tiny">{ok ? 'Review step advanced.' : 'The card returns to the start of the box.'} Three correct reviews retire a mistake.</div>}
@@ -3229,7 +3197,7 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
               </label>
             </div>
             {!teachers.length && (
-              <div className="hintbox"><Ic n="warn" s={17} /><div><b className="small">Add a teacher first</b><div className="muted small">Only teachers on your friends list can receive Speaking tasks. Browse the community and add one.</div><div className="mt-2"><Btn className="btn-sm" icon="users" onClick={() => go('people')}>Find a teacher</Btn></div></div></div>
+              <div className="hintbox"><Ic n="warn" s={17} /><div><b className="small">Add a teacher first</b><div className="muted small">Only teachers on your friends list can receive Speaking tasks. Until a teacher joins, use Speaking practice above — it does not need one.</div><div className="mt-2"><Btn className="btn-sm" icon="users" onClick={() => go('people')}>Find a teacher</Btn></div></div></div>
             )}
             <blockquote className="passage">{prompt}</blockquote>
             <label className="fld">Your answer or transcript
@@ -3242,7 +3210,6 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
             </label>
             {file && <div className="row"><span className="pill graded"><Ic n="check" s={12} /> {file}</span><button className="link small" onClick={() => setFile('')}>Remove</button></div>}
             {fileErr && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{fileErr}</p>}
-            <p className="muted tiny">Prototype note: microphone recording is not enabled here — the file name travels to the teacher only. In production the audio is uploaded and played back securely.</p>
             <div className="row">
               <Btn kind="p" icon="send" disabled={!ready} onClick={submit}>Submit for review</Btn>
               {!ready && <span className="muted tiny">{!teacher ? 'Pick a teacher to continue.' : 'Write at least 20 characters.'}</span>}
@@ -3366,7 +3333,7 @@ function Leaders() {
   const rows: any[] = data ? data.rows : [];
   const podium = [rows[1], rows[0], rows[2]].map((r, k) => r ? { r, place: [2, 1, 3][k] } : null).filter(Boolean) as { r: any; place: number }[];
   const rest = rows.slice(3);
-  const ini = (u: User) => dn(u).replace(/[^A-Za-zА-Яа-яЁё ]/g, '').trim().charAt(0).toUpperCase() || '?';
+  const ini = (u: User) => dn(u).replace(/[^A-Za-zА-Яа-яЁё ]/g, ' ').trim().split(/\s+/).map(x => x.charAt(0)).slice(0, 2).join('').toUpperCase() || '?';
   return (
     <div className="flex flex-col gap-5 min-w-0">
       <header className="page-head">
@@ -3391,7 +3358,7 @@ function Leaders() {
 
       {busy && <div className="podium">{[0, 1, 2].map(i => <div key={i} className="card podium-card"><div className="skeleton" style={{ width: 52, height: 52, borderRadius: '50%' }} /><div className="skeleton" style={{ width: 90, height: 14 }} /></div>)}</div>}
       {!busy && podium.length > 0 && (
-        <div className="podium">
+        <div className={'podium' + (podium.length < 3 ? ' podium-few' : '')}>
           {podium.map(({ r, place }) => (
             <button key={r.u.id} className={'card podium-card' + (place === 1 ? ' first' : '') + (r.u.id === me.id ? ' me' : '')} onClick={() => go('profile', { id: r.u.id })}>
               <span className={'medal m' + place} aria-label={`Rank ${place}`}>{place}</span>
@@ -3606,15 +3573,7 @@ function Chat({ embedded = false }: { embedded?: boolean } = {}) {
     if (!text.trim() || !pu) return;
     const to = pu.id, role = pu.role;
     d({ type: 'send', to, text: text.trim() }); setText('');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setTyping(true);
-      timer.current = setTimeout(() => {
-        const arr = role === 'Teacher' ? AUTO.Teacher : AUTO.other;
-        d({ type: 'reply', from: to, to: me.id, text: arr[Math.floor(Math.random() * arr.length)] });
-        setTyping(false);
-      }, 900);
-    }, 500);
+    void role;
   }
   return (
     <PageOr embedded={embedded} eyebrow="Messages" title="Messenger" subtitle="Private conversations with your friends and teachers. Voice tasks can be sent straight from a chat.">
@@ -3635,7 +3594,7 @@ function Chat({ embedded = false }: { embedded?: boolean } = {}) {
               </button>
             );
           })}
-          {!peers.length && <div className="p-3"><Empty icon="users" title="No conversations" text="Add friends in People to start a chat." /></div>}
+          {!peers.length && <div className="p-3"><Empty icon="users" title="No conversations" text="Add classmates in the Friends tab to start a chat." /></div>}
         </div>
         <div className={'chat-main ' + (!peer ? 'hide-m' : '')}>
           {pu ? (
@@ -3667,7 +3626,7 @@ function Chat({ embedded = false }: { embedded?: boolean } = {}) {
           )}
         </div>
       </div>
-      <p className="muted tiny">Read receipts show when the other side has opened the thread. Replies are simulated in this prototype.</p>
+      <p className="muted tiny">Read receipts show when the other side has opened the thread.</p>
     </PageOr>
   );
 }
@@ -4723,14 +4682,134 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
   useEffect(() => {
     if (!isLoaded) return;
     const was = prevMe.current; prevMe.current = meId;
-    if (!isSignedIn || !user) { if (meId) d({ type: 'signout' }); return; } // no Clerk session → no LEVEL UP session
-    if (was && !meId) { clerk.signOut(); return; } // "Sign out" pressed inside LEVEL UP
+    const OUT = 'levelup-signing-out';
+    if (!isSignedIn || !user) { try { localStorage.removeItem(OUT); } catch (e) { /* ignore */ } if (meId) d({ type: 'signout' }); return; } // no Clerk session → no LEVEL UP session
+    if (was && !meId) { try { localStorage.setItem(OUT, '1'); } catch (e) { /* ignore */ } clerk.signOut(); return; } // "Sign out" pressed inside LEVEL UP
+    let leaving = false; try { leaving = localStorage.getItem(OUT) === '1'; } catch (e) { /* ignore */ }
+    if (leaving && !meId) { clerk.signOut(); return; } // finish a sign-out that was interrupted (offline or reload)
     if (meClerk !== user.id) {
       const ext = (user.externalAccounts || [])[0] as any;
       d({ type: 'clerkLogin', clerkId: user.id, email: user.primaryEmailAddress?.emailAddress || '', first: user.firstName || '', last: user.lastName || '', provider: ext ? String(ext.provider || '').replace(/^oauth_/, '') : 'email' });
     }
   }, [isLoaded, isSignedIn, user && user.id, meId, meClerk]);
   return null;
+}
+
+
+// ============================================================
+// LIBRARY · KBO-prep books by level with a weekly plan
+// ============================================================
+const BOOK_LEVELS: BookLevel[] = ['A2', 'B1', 'B2', 'C1', 'C2'];
+const BOOK_LEVEL_TITLE: Record<BookLevel, string> = { A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced', C2: 'Proficiency' };
+function BookCover({ b, big = false }: { b: Book; big?: boolean }) {
+  return (
+    <div className={'book-cover' + (big ? ' big' : '')} data-l={b.level} aria-hidden="true">
+      <span className="book-cover-top">{b.kind}</span>
+      <b className="book-cover-title">{b.title}</b>
+      <span className="book-cover-foot"><span>{b.author ? b.author.split(',')[0] : b.publisher || 'LEVEL UP'}</span><span className="book-cover-lvl">{b.band}</span></span>
+    </div>
+  );
+}
+function weekLabel(w: number) {
+  if (w < 0) return 'The plan starts in September 2026';
+  if (w > 31) return 'The 2026–27 plan has finished';
+  const st = KBO_STAGES.find(x => Math.floor(w / 4) >= x.from && Math.floor(w / 4) <= x.to);
+  return `${PLAN_MONTHS[Math.floor(w / 4)]} · week ${(w % 4) + 1}${st ? ` · ${st.name}` : ''}`;
+}
+function Library() {
+  const { me, go } = useApp();
+  const [open, setOpen] = useState<string | null>(null);
+  const mine = BOOK_LEVELS.includes(me.level as BookLevel) ? (me.level as BookLevel) : 'all';
+  const [lv, setLv] = useState<string>(mine);
+  const w = planWeek(new Date());
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [open]);
+  const book = open ? BOOKS.find(b => b.id === open) : null;
+  if (book) return <BookPage b={book} week={w} onBack={() => setOpen(null)} />;
+  const shown = BOOK_LEVELS.filter(l => lv === 'all' || l === lv);
+  return (
+    <Page title="Library" subtitle="KBO-prep books for 2026–27, sorted by level. Open a book to see this week's goal and track your progress." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="pill accent"><Ic n="clock" s={13} /> {weekLabel(w)}</span>
+        <span className="grow" />
+        <div className="row" role="group" aria-label="Filter by level">
+          {[['all', 'All'], ...BOOK_LEVELS.map(l => [l, l])].map(([k, t]) => (
+            <button key={k} className={'chip' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}>{t}<span className="num">{k === 'all' ? BOOKS.length : BOOKS.filter(b => b.level === k).length}</span></button>
+          ))}
+        </div>
+      </div>
+      {me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books in this plan yet. Start with the A2 books once your lessons feel easy.</p>}
+      {shown.map(l => (
+        <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
+          <div className="book-grid">
+            {BOOKS.filter(b => b.level === l).map(b => {
+              const done = (me.books || {})[b.id] || 0;
+              return (
+                <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Open ${b.title}`}>
+                  <BookCover b={b} />
+                  <b className="small book-card-title">{b.title}</b>
+                  <span className="muted tiny">{b.kind} · {b.units} {b.unitLabel}</span>
+                  <Bar v={done} max={b.units} />
+                  <span className="muted tiny num">{done} / {b.units}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+      ))}
+      <p className="muted tiny">LEVEL UP shows the study plan only. Work through your own copy of each book and mark your progress here.</p>
+    </Page>
+  );
+}
+function BookPage({ b, week, onBack }: { b: Book; week: number; onBack: () => void }) {
+  const { me, d } = useApp();
+  const done = (me.books || {})[b.id] || 0;
+  const goal = targetAt(b, week);
+  const set = (n: number) => d({ type: 'bookProgress', id: b.id, n });
+  const status = !goal ? (b.plan.findIndex(Boolean) > week ? `Starts in ${PLAN_MONTHS[Math.floor(b.plan.findIndex(Boolean) / 4)]}` : 'No goal this week')
+    : done >= goal ? 'On track' : `${goal - done} ${b.unitLabel} behind`;
+  return (
+    <div className="flex flex-col gap-5 min-w-0">
+      <div><Btn icon="back" onClick={onBack}>Library</Btn></div>
+      <div className="book-hero">
+        <BookCover b={b} big />
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="row"><span className="pill">{b.band}</span><span className="pill">{b.kind}</span><span className="muted tiny">{b.grade} plan</span></div>
+          <h1 className="h1">{b.title}</h1>
+          {(b.author || b.publisher) && <p className="muted">{[b.author, b.publisher].filter(Boolean).join(' · ')}</p>}
+          <p>{b.about}</p>
+          <div className="card flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <b>This week</b><span className={'pill ' + (goal && done >= goal ? 'graded' : goal ? 'pending' : '')}>{status}</span>
+            </div>
+            <p className="small">{goal ? <>Goal: reach <b>{b.unitLabel === 'pages' ? 'page' : b.unitLabel.replace(/s$/, '')} {goal}</b> by the end of the week · {weekLabel(week)}</> : weekLabel(week)}</p>
+            <div><Bar v={done} max={b.units} h={8} /><span className="muted tiny num">{done} of {b.units} {b.unitLabel} done</span></div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <Btn className="btn-sm" onClick={() => set(done - 1)} disabled={done <= 0} aria-label="One less">−1</Btn>
+              <input className="inp num book-num" type="number" min={0} max={b.units} value={done} onChange={e => set(+e.target.value)} aria-label={`${b.unitLabel} done`} />
+              <Btn className="btn-sm" onClick={() => set(done + 1)} disabled={done >= b.units} aria-label="One more">+1</Btn>
+              {goal > done && <Btn kind="p" className="btn-sm" onClick={() => set(goal)}>Mark this week's goal done</Btn>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <Section title="Plan for the year" sub="The number in each week is where you should be by the end of that week.">
+        <div className="plan-grid">
+          {PLAN_MONTHS.map((m, mi) => (
+            <div key={m} className="plan-month">
+              <b className="small">{m}</b>
+              <div className="plan-weeks">
+                {[0, 1, 2, 3].map(k => {
+                  const i = mi * 4 + k, v = b.plan[i];
+                  const end = v ? parseInt(v.split('-').pop() || '0', 10) : 0;
+                  return <span key={k} className={'plan-cell' + (i === week ? ' now' : '') + (v && done >= end ? ' ok' : '') + (!v ? ' empty' : '')} title={`${m}, week ${k + 1}`}>{v || '·'}</span>;
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
 }
 
 // ============================================================
@@ -4741,14 +4820,23 @@ function App() {
   const skip = useRef(false);
   const d = useCallback((a: Action) => { if (a.type === 'reset') skip.current = true; d0(a); }, []);
   const dbx = useDbSync(s, skip);
-  const [nav, setNav] = useState<{ tab: string; param: any }>({ tab: 'home', param: null });
+  const [nav, setNav] = useState<{ tab: string; param: any }>(() => {
+    const h = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : '';
+    return { tab: /^[a-z]+$/.test(h) ? h : 'home', param: null };
+  });
+  useEffect(() => {
+    // browser Back/Forward move between LEVEL UP pages; unknown hashes (Clerk, skip link) are ignored
+    const onPop = () => { const h = location.hash.replace(/^#\/?/, ''); if (/^[a-z]+$/.test(h) && h !== 'main') setNav({ tab: h, param: null }); else if (!h) setNav({ tab: 'home', param: null }); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [ctx, setCtx] = useState<AiCtx>({ item: null, answered: false, inTest: false });
   const pf = usePrefs();
   const me: User | undefined = s.users[s.meId];
   useEffect(() => { saveState(s); }, [s]);
   // right after registration: go straight to the placement test
   useEffect(() => { if (me && s.onboard === me.id) { if (!me.placed) setNav({ tab: 'test', param: null }); d({ type: 'onboardDone' }); } }, [s.onboard, me && me.id]);
-  const go = useCallback((tab: string, param: any = null) => { setNav({ tab, param }); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  const go = useCallback((tab: string, param: any = null) => { setNav({ tab, param }); if (location.hash !== '#' + tab) history.pushState(null, '', '#' + tab); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} /> : null;
   if (!me) {
     return (
@@ -4767,7 +4855,7 @@ function App() {
     : tab === 'friends' || tab === 'people' ? <Friends initial="friends" />
       : tab === 'chat' ? <Friends initial="messages" />
         : tab === 'speaking' ? <Learn initialSkill="speaking" /> : null;
-  const view = studentView || (tab === 'home' ? <Dashboard /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
+  const view = studentView || (tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
     : tab === 'speaking' ? <Speaking /> : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
         : tab === 'database' ? <StudentDb /> : <Dashboard />);
