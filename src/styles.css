@@ -1336,7 +1336,7 @@ button.home-mini:hover { border-color: var(--accent-t); }
 .skill-go { position: absolute; right: 16px; bottom: 14px; display: grid; place-items: center; width: 34px; height: 34px;
   border-radius: 50%; background: var(--coral); color: var(--navy); }
 .learn-actions { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; }
-.learn-review { display: flex; align-items: center; gap: 14px; flex: 1 1 360px; text-align: left; padding: 14px 18px; }
+.learn-review { display: flex; align-items: center; gap: 14px; flex: 1 1 240px; text-align: left; padding: 14px 18px; min-height: 64px; }
 .learn-review b, .learn-review .muted { display: block; }
 .learn-review:hover { border-color: var(--line-strong); }
 @media (max-width: 900px) and (min-width: 768px) { .skill-card { grid-template-columns: 40% minmax(0, 1fr); height: 150px; } }
@@ -1417,6 +1417,32 @@ button.lb-row:hover { background: var(--surface2); }
 .shell .nav .nav-i.on, .shell .nav .nav-i.on:hover { color: #FFFFFF; }
 .shell .nav .nav-i.on em { background: #FFFFFF; color: var(--coral); }
 
+/* Tests: placement and mock exams */
+.listen-box { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--rb);
+  background: var(--surface2); border: 1px solid var(--line); }
+.crit-row { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); display: flex; flex-direction: column; gap: 3px; }
+.mock-head { position: sticky; top: 8px; z-index: 5; }
+.mock-timer { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); font-weight: 600; font-size: .875rem; }
+.mock-timer.over { color: var(--bad); border-color: var(--bad); }
+.mock-text { font-size: .9375rem; line-height: 1.7; display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.para-label { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: var(--navy); color: var(--cream); font-size: .75rem; }
+.mq { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--rb); background: var(--surface); }
+.mq.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
+.mq.bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.mq-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.mq-opts.col { flex-direction: column; }
+.opt.mq-opt { width: auto; padding: 8px 12px; font-size: .875rem; }
+.mq-opts.col .opt.mq-opt { width: 100%; }
+.mq-inp { max-width: 320px; }
+.mq-fb { color: var(--ink); }
+.cue-card { padding: 16px 18px; border-radius: var(--rb); border: 1px dashed var(--line-strong); background: var(--surface2); }
+
+/* Learn: build-the-sentence tasks, theory examples, writing area */
+.order-line { min-height: 52px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--surface2); }
+.order-bank { display: flex; flex-wrap: wrap; gap: 6px; }
+.order-line .chip, .order-bank .chip { font-size: .9375rem; min-height: 36px; padding: 6px 12px; }
+.theory-ex { margin: 6px 0 0; padding-left: 18px; list-style: disc; display: flex; flex-direction: column; gap: 2px; }
+.mock-text-area { min-height: 220px; resize: vertical; line-height: 1.55; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

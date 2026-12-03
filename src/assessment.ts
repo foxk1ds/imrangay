@@ -1,0 +1,465 @@
+// =============================================================================
+// LEVEL UP · Assessment module
+// Original question bank (A1–C2), adaptive placement engine and scoring.
+//
+// Methodology (summarised from the brief and public descriptions; nothing copied):
+// - CEFR (Council of Europe) is the framework for levels A1–C2.
+// - Cambridge Linguaskill: Reading/Listening adapt item difficulty to answers and
+//   report a CEFR level. We follow the principle, not its calibrated model.
+// - IELTS public criteria are used for Writing (Task Response, Coherence and
+//   Cohesion, Lexical Resource, Grammatical Range and Accuracy) and Speaking
+//   (Fluency and Coherence, Lexical Resource, Grammatical Range and Accuracy,
+//   Pronunciation).
+//
+// IMPORTANT: item difficulties are expert-assigned, not statistically calibrated.
+// Results are estimates and are labelled as such. This is not IRT/Rasch scoring.
+// =============================================================================
+
+export type Cefr = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+export const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+export const CI = (l: Cefr) => CEFR.indexOf(l);
+export const CEFR_TITLE: Record<Cefr, string> = {
+  A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper Intermediate', C1: 'Advanced', C2: 'Proficient'
+};
+// One-line paraphrases of what a learner can do at each level (our own wording).
+export const CEFR_CAN_DO: Record<Cefr, string> = {
+  A1: 'Understands and uses familiar everyday phrases and very simple sentences.',
+  A2: 'Handles routine everyday exchanges and understands short, simple texts.',
+  B1: 'Deals with most everyday situations and understands the main points of clear texts.',
+  B2: 'Understands complex texts on concrete and abstract topics and argues a point of view.',
+  C1: 'Understands demanding, longer texts, recognises implicit meaning and writes well-structured texts.',
+  C2: 'Understands virtually everything heard or read and expresses fine shades of meaning precisely.'
+};
+
+export type ASkill = 'grammar' | 'vocab' | 'reading' | 'listening';
+export const ASKILL_LABEL: Record<ASkill, string> = { grammar: 'Grammar', vocab: 'Vocabulary', reading: 'Reading', listening: 'Listening' };
+
+export interface Line { speaker: string; accent: 'en-GB' | 'en-US' | 'en-AU'; text: string }
+export interface AItem {
+  id: string; level: Cefr; skill: ASkill; sub: string;
+  difficulty: 1 | 2 | 3;                       // within the level: 1 lower, 3 upper boundary
+  type: 'mcq' | 'gap' | 'tfng';
+  q: string; options?: string[]; answer: number | string[];
+  explain: string; time: number;               // expected seconds
+  criteria: string;                            // what a correct answer shows
+  source: string;                              // content provenance
+  passage?: string; script?: Line[]; group?: string;
+}
+const SRC = 'LEVEL UP original item, written 2026';
+export const BANK: AItem[] = [];
+const TFNG = ['True', 'False', 'Not Given'];
+// Options are written with the key first for readability, then shuffled with a fixed
+// per-item seed so the correct letter varies without changing between sessions.
+export function seededShuffle<T>(arr: T[], key: string): { items: T[]; order: number[] } {
+  let h = 2166136261; for (const ch of key) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const order = arr.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+  return { items: order.map(i => arr[i]), order };
+}
+function add(i: Omit<AItem, 'source' | 'time'> & { time?: number }) {
+  const time = i.time || (i.skill === 'listening' ? 45 : i.skill === 'reading' ? 60 : i.type === 'gap' ? 35 : 25);
+  let item: AItem = { ...i, time, source: SRC };
+  if (item.type === 'mcq' && item.options && typeof item.answer === 'number') {
+    const { items, order } = seededShuffle(item.options, item.id);
+    item = { ...item, options: items, answer: order.indexOf(item.answer) };
+  }
+  BANK.push(item);
+}
+
+// ------------------------------------------------------------------ A1
+add({ id: 'p-A1-g1', level: 'A1', skill: 'grammar', sub: 'present simple: have/has', difficulty: 1, type: 'mcq', q: 'My sister ___ two children.', options: ['have', 'has', 'is', 'are'], answer: 1, explain: 'With she / he / it we use has.', criteria: 'Third-person -s with have' });
+add({ id: 'p-A1-g2', level: 'A1', skill: 'grammar', sub: 'questions with do', difficulty: 2, type: 'mcq', q: '___ you like green tea?', options: ['Do', 'Does', 'Are', 'Is'], answer: 0, explain: 'Questions with you in the present simple use do.', criteria: 'Forms present simple questions' });
+add({ id: 'p-A1-g3', level: 'A1', skill: 'grammar', sub: 'there is / there are', difficulty: 2, type: 'gap', q: 'Type one word: There ___ a big park near my house.', answer: ['is', "'s"], explain: 'A park is singular, so: there is.', criteria: 'Produces there is without choices' });
+add({ id: 'p-A1-v1', level: 'A1', skill: 'vocab', sub: 'everyday nouns', difficulty: 1, type: 'mcq', q: "I'm really hungry. Can I have a ___, please?", options: ['sandwich', 'ticket', 'towel', 'pencil'], answer: 0, explain: 'Hungry people want food: a sandwich.', criteria: 'Basic topic vocabulary in context' });
+add({ id: 'p-A1-v2', level: 'A1', skill: 'vocab', sub: 'family', difficulty: 2, type: 'mcq', q: "My mother's father is my ___.", options: ['grandfather', 'uncle', 'brother', 'cousin'], answer: 0, explain: "Your mother's father is your grandfather.", criteria: 'Family words' });
+add({ id: 'p-A1-v3', level: 'A1', skill: 'vocab', sub: 'days of the week', difficulty: 2, type: 'gap', q: 'Type the next day: Monday, Tuesday, Wednesday, ___', answer: ['thursday'], explain: 'The day after Wednesday is Thursday.', criteria: 'Spells a high-frequency word' });
+const A1P = 'Hi Dana! I\'m at the new café on Abay Street. It\'s next to the bank. I have a table by the window. My phone battery is low, so please don\'t call me — just come at four o\'clock. See you soon! Aru';
+add({ id: 'p-A1-r1', level: 'A1', skill: 'reading', sub: 'specific information', difficulty: 1, type: 'mcq', passage: A1P, group: 'A1P', q: 'Where is the café?', options: ['Next to the bank', 'Opposite the bank', 'Next to the school', 'In the station'], answer: 0, explain: 'The message says: It\'s next to the bank.', criteria: 'Finds a detail in a short message' });
+add({ id: 'p-A1-r2', level: 'A1', skill: 'reading', sub: 'reason', difficulty: 2, type: 'mcq', passage: A1P, group: 'A1P', q: 'Why should Dana not call Aru?', options: ["Aru's phone battery is low.", 'Aru is at work.', 'The café is very noisy.', 'Aru has no phone.'], answer: 0, explain: 'My phone battery is low, so please don\'t call me.', criteria: 'Understands a simple reason (so)' });
+const A1L: Line[] = [
+  { speaker: 'Customer', accent: 'en-GB', text: 'Excuse me, how much is this bag?' },
+  { speaker: 'Seller', accent: 'en-GB', text: 'The blue one? It is twelve pounds.' },
+  { speaker: 'Customer', accent: 'en-GB', text: 'And the black one?' },
+  { speaker: 'Seller', accent: 'en-GB', text: 'That one is fifteen pounds.' },
+  { speaker: 'Customer', accent: 'en-GB', text: 'OK. I will take the blue one, please.' }
+];
+add({ id: 'p-A1-l1', level: 'A1', skill: 'listening', sub: 'numbers and prices', difficulty: 1, type: 'mcq', script: A1L, group: 'A1L', q: 'How much is the bag the customer buys?', options: ['£12', '£15', '£20', '£50'], answer: 0, explain: 'She buys the blue bag, which is twelve pounds.', criteria: 'Understands prices in a short exchange' });
+add({ id: 'p-A1-l2', level: 'A1', skill: 'listening', sub: 'specific detail', difficulty: 2, type: 'mcq', script: A1L, group: 'A1L', q: 'Which bag does she take?', options: ['The blue one', 'The black one', 'Both bags', 'Neither bag'], answer: 0, explain: '"I will take the blue one."', criteria: 'Identifies a choice in a conversation' });
+
+// ------------------------------------------------------------------ A2
+add({ id: 'p-A2-g1', level: 'A2', skill: 'grammar', sub: 'past simple', difficulty: 1, type: 'mcq', q: 'When I was a child, I ___ in a small village near Shymkent.', options: ['lived', 'live', 'have lived', 'am living'], answer: 0, explain: 'A finished period in the past (when I was a child) needs the past simple.', criteria: 'Past simple for finished time' });
+add({ id: 'p-A2-g2', level: 'A2', skill: 'grammar', sub: 'comparatives', difficulty: 2, type: 'mcq', q: 'This film is ___ than the book.', options: ['more boring', 'boringer', 'most boring', 'the more boring'], answer: 0, explain: 'Long adjectives form the comparative with more.', criteria: 'Comparative of long adjectives' });
+add({ id: 'p-A2-g3', level: 'A2', skill: 'grammar', sub: 'past simple negative', difficulty: 3, type: 'gap', q: "Type the missing words: I'm tired because I ___ (not / sleep) well last night.", answer: ["didn't sleep", 'did not sleep'], explain: 'Past simple negative: did not + base verb.', criteria: 'Produces a past negative form' });
+add({ id: 'p-A2-v1', level: 'A2', skill: 'vocab', sub: 'phrasal verbs', difficulty: 2, type: 'mcq', q: "Could you ___ the music down? I'm trying to study.", options: ['turn', 'put', 'take', 'make'], answer: 0, explain: 'Turn down = make quieter.', criteria: 'Common phrasal verb in context' });
+add({ id: 'p-A2-v2', level: 'A2', skill: 'vocab', sub: 'travel', difficulty: 1, type: 'mcq', q: 'The train was ___, so we waited forty minutes at the station.', options: ['delayed', 'early', 'expensive', 'empty'], answer: 0, explain: 'Waiting forty minutes means the train was late: delayed.', criteria: 'Infers word meaning from context' });
+add({ id: 'p-A2-v3', level: 'A2', skill: 'vocab', sub: 'word formation: adjectives', difficulty: 3, type: 'gap', q: 'Type the correct form: She is very ___ (friend) — everybody likes her.', answer: ['friendly'], explain: 'friend → friendly (adjective).', criteria: 'Forms a common adjective' });
+const A2P = 'SWIMMING POOL — NEW OPENING HOURS. From 1 March the pool opens at 7:00 on weekdays, one hour earlier than before. At weekends it opens at 9:00. The pool is closed every Tuesday afternoon for cleaning. Children under 12 must swim with an adult.';
+add({ id: 'p-A2-r1', level: 'A2', skill: 'reading', sub: 'main change', difficulty: 2, type: 'mcq', passage: A2P, group: 'A2P', q: 'What changes on 1 March?', options: ['The pool opens earlier on weekdays.', 'The pool closes on Tuesday mornings.', 'Children can swim alone.', 'The pool opens later at weekends.'], answer: 0, explain: 'It opens at 7:00, one hour earlier than before.', criteria: 'Understands the purpose of a notice' });
+add({ id: 'p-A2-r2', level: 'A2', skill: 'reading', sub: 'combining information', difficulty: 3, type: 'mcq', passage: A2P, group: 'A2P', q: 'A ten-year-old girl wants to swim on Tuesday afternoon. What is true?', options: ['She cannot swim then — the pool is closed.', 'She can swim alone.', 'She can swim if an adult comes with her.', 'She must wait until 9:00.'], answer: 0, explain: 'The pool is closed every Tuesday afternoon, whoever comes with her.', criteria: 'Combines two pieces of information' });
+const A2L: Line[] = [
+  { speaker: 'Josh', accent: 'en-AU', text: "Hi, it's Josh. I'm calling about the bike you're selling online." },
+  { speaker: 'Seller', accent: 'en-GB', text: "Oh, yes. It's still available." },
+  { speaker: 'Josh', accent: 'en-AU', text: 'Great. Is it OK if I come and look at it on Saturday morning?' },
+  { speaker: 'Seller', accent: 'en-GB', text: 'Saturday morning is difficult, I work until one. How about the afternoon, around three?' },
+  { speaker: 'Josh', accent: 'en-AU', text: "Three is perfect. What's the address?" },
+  { speaker: 'Seller', accent: 'en-GB', text: 'Forty-two Hill Road.' }
+];
+add({ id: 'p-A2-l1', level: 'A2', skill: 'listening', sub: 'arrangements', difficulty: 2, type: 'mcq', script: A2L, group: 'A2L', q: 'When will Josh look at the bike?', options: ['Saturday at 3 pm', 'Saturday morning', 'Saturday at 1 pm', 'Sunday afternoon'], answer: 0, explain: 'The seller suggests three in the afternoon and Josh agrees.', criteria: 'Follows a change of plan' });
+add({ id: 'p-A2-l2', level: 'A2', skill: 'listening', sub: 'form completion', difficulty: 2, type: 'gap', script: A2L, group: 'A2L', q: 'Complete the note (number only): Address: ___ Hill Road', answer: ['42', 'forty-two', 'forty two'], explain: 'Forty-two Hill Road.', criteria: 'Notes a number from speech' });
+
+// ------------------------------------------------------------------ B1
+add({ id: 'p-B1-g1', level: 'B1', skill: 'grammar', sub: 'present perfect', difficulty: 1, type: 'mcq', q: 'I ___ here for three years, and I still love the city.', options: ['have lived', 'lived', 'am living', 'live'], answer: 0, explain: 'For + a period up to now needs the present perfect.', criteria: 'Present perfect with for' });
+add({ id: 'p-B1-g2', level: 'B1', skill: 'grammar', sub: 'second conditional', difficulty: 2, type: 'mcq', q: 'If I ___ more free time, I would learn to play the guitar.', options: ['had', 'have', 'would have', 'will have'], answer: 0, explain: 'Second conditional: if + past simple, would + verb.', criteria: 'Hypothetical present' });
+add({ id: 'p-B1-g3', level: 'B1', skill: 'grammar', sub: 'passive (past)', difficulty: 3, type: 'gap', q: 'Type the missing words: The new bridge ___ (build) last year.', answer: ['was built'], explain: 'Past passive: was/were + past participle.', criteria: 'Produces the past passive' });
+add({ id: 'p-B1-v1', level: 'B1', skill: 'vocab', sub: 'events', difficulty: 1, type: 'mcq', q: 'The concert was ___ because of the storm, so everyone got their money back.', options: ['cancelled', 'crowded', 'rehearsed', 'booked'], answer: 0, explain: 'A refund suggests the concert did not happen: cancelled.', criteria: 'Vocabulary inferred from consequence' });
+add({ id: 'p-B1-v2', level: 'B1', skill: 'vocab', sub: 'fixed expressions', difficulty: 2, type: 'mcq', q: 'Could you ___ an eye on my bag while I buy a ticket?', options: ['keep', 'hold', 'put', 'have'], answer: 0, explain: 'Keep an eye on = watch / look after.', criteria: 'Common collocation' });
+add({ id: 'p-B1-v3', level: 'B1', skill: 'vocab', sub: 'word formation', difficulty: 3, type: 'gap', q: 'Type the correct form: The museum has very ___ (inform) displays about the history of the city.', answer: ['informative'], explain: 'inform → informative (adjective: giving useful information).', criteria: 'Adjective suffix -ative' });
+const B1P = 'Volunteering abroad has become popular among students, but not every programme is worthwhile. Some charge high fees and give volunteers tasks that local workers could do better, such as building schools without proper training. Experts recommend choosing projects that are run by local organisations, last at least a few months and match the volunteer\'s skills. A short trip may feel rewarding, but a long-term commitment usually benefits communities more.';
+add({ id: 'p-B1-r1', level: 'B1', skill: 'reading', sub: 'main idea', difficulty: 2, type: 'mcq', passage: B1P, group: 'B1P', q: "What is the writer's main point?", options: ['Volunteers should choose programmes carefully.', 'Volunteering abroad is always a waste of money.', 'Students should only volunteer in their own country.', 'Short trips are the most useful kind of volunteering.'], answer: 0, explain: 'The text warns that not every programme is worthwhile and gives advice on choosing.', criteria: 'Identifies the main idea' });
+add({ id: 'p-B1-r2', level: 'B1', skill: 'reading', sub: 'vocabulary in context', difficulty: 2, type: 'mcq', passage: B1P, group: 'B1P', q: 'In the text, "worthwhile" is closest in meaning to:', options: ['useful enough to justify the effort', 'very expensive', 'easy to find', 'popular with students'], answer: 0, explain: 'Worthwhile = worth the time, money or effort.', criteria: 'Vocabulary in context' });
+const B1L: Line[] = [
+  { speaker: 'Guide', accent: 'en-US', text: 'Welcome to the City Museum. Before you start, a few things. The café on the ground floor is open until four, but the museum itself stays open until six.' },
+  { speaker: 'Guide', accent: 'en-US', text: 'Photography is allowed in most rooms, except the special exhibition on the second floor, where flash can damage the paintings.' },
+  { speaker: 'Guide', accent: 'en-US', text: "And if you'd like a guided tour, tours start every hour from the main entrance. The next one is at two thirty." }
+];
+add({ id: 'p-B1-l1', level: 'B1', skill: 'listening', sub: 'specific information', difficulty: 2, type: 'mcq', script: B1L, group: 'B1L', q: 'Where is photography not allowed?', options: ['In the special exhibition on the second floor', 'In the café', 'Anywhere in the museum', 'On the ground floor'], answer: 0, explain: 'Photography is allowed except in the special exhibition on the second floor.', criteria: 'Understands an exception' });
+add({ id: 'p-B1-l2', level: 'B1', skill: 'listening', sub: 'note completion', difficulty: 3, type: 'gap', script: B1L, group: 'B1L', q: 'Complete the note: Next guided tour at ___', answer: ['2:30', '2.30', '230', 'two thirty', 'half past two', '14:30', '1430', '2:30 pm', '2.30 pm', '2:30pm'], explain: 'The next one is at two thirty.', criteria: 'Notes a time from a monologue' });
+
+// ------------------------------------------------------------------ B2
+add({ id: 'p-B2-g1', level: 'B2', skill: 'grammar', sub: 'past perfect', difficulty: 1, type: 'mcq', q: 'By the time we arrived at the cinema, the film ___.', options: ['had already started', 'already started', 'has already started', 'was already starting'], answer: 0, explain: 'An action completed before another past action: past perfect.', criteria: 'Sequencing past events' });
+add({ id: 'p-B2-g2', level: 'B2', skill: 'grammar', sub: 'verb patterns', difficulty: 2, type: 'mcq', q: 'She denied ___ the email, even though her name was on it.', options: ['sending', 'to send', 'that she send', 'send'], answer: 0, explain: 'Deny is followed by a gerund (-ing).', criteria: 'Gerund after reporting verbs' });
+add({ id: 'p-B2-g3', level: 'B2', skill: 'grammar', sub: 'third conditional', difficulty: 3, type: 'gap', q: 'Type the missing words: If he had checked the forecast, he ___ (not / get) caught in the rain.', answer: ["wouldn't have got", 'would not have got', "wouldn't have gotten", 'would not have gotten'], explain: 'Third conditional: would (not) have + past participle.', criteria: 'Produces an unreal past result' });
+add({ id: 'p-B2-v1', level: 'B2', skill: 'vocab', sub: 'collocation', difficulty: 2, type: 'mcq', q: 'The government has introduced new measures to ___ youth unemployment.', options: ['tackle', 'cope', 'deal', 'face'], answer: 0, explain: 'Tackle a problem; cope and deal need with, and face means experience.', criteria: 'Verb–noun collocation' });
+add({ id: 'p-B2-v2', level: 'B2', skill: 'vocab', sub: 'precise adjectives', difficulty: 1, type: 'mcq', q: 'His instructions were so ___ that nobody knew what he actually wanted.', options: ['vague', 'concise', 'accurate', 'persuasive'], answer: 0, explain: 'Nobody understood, so the instructions were unclear: vague.', criteria: 'Meaning from consequence' });
+add({ id: 'p-B2-v3', level: 'B2', skill: 'vocab', sub: 'word formation: negative nouns', difficulty: 3, type: 'gap', q: 'Type the correct form: Passengers often wait for hours, which the report blames on the ___ (rely) of rural bus services.', answer: ['unreliability'], explain: 'rely → reliable → unreliability (negative noun).', criteria: 'Prefix and suffix together' });
+const B2P = 'When the city introduced free public transport in 2020, officials predicted that car traffic in the centre would fall sharply. Two years later, the results were mixed. Bus and tram use rose by almost a third, yet most new passengers had previously walked or cycled rather than driven. Car traffic fell only slightly, mainly on routes where buses were frequent. Supporters argue that the policy still improved access for low-income residents, who now travel more often to clinics and job interviews. Critics reply that the same money could have been spent on more frequent services, which, in their view, persuade drivers far more effectively than a zero fare.';
+add({ id: 'p-B2-r1', level: 'B2', skill: 'reading', sub: 'unexpected result', difficulty: 2, type: 'mcq', passage: B2P, group: 'B2P', q: 'What was the main unexpected result of the policy?', options: ['Many new passengers had previously walked or cycled.', 'Car traffic fell sharply across the city.', 'Fewer people used trams.', 'Low-income residents stopped visiting clinics.'], answer: 0, explain: 'Most new passengers had walked or cycled rather than driven.', criteria: 'Understands contrast with expectation' });
+add({ id: 'p-B2-r2', level: 'B2', skill: 'reading', sub: 'true / false / not given', difficulty: 2, type: 'tfng', passage: B2P, group: 'B2P', q: 'Critics believe that more frequent services would attract drivers more effectively than free fares.', options: TFNG, answer: 0, explain: 'Critics say frequent services "persuade drivers far more effectively than a zero fare".', criteria: 'Distinguishes stated views' });
+add({ id: 'p-B2-r3', level: 'B2', skill: 'reading', sub: 'true / false / not given', difficulty: 3, type: 'tfng', passage: B2P, group: 'B2P', q: 'The city plans to stop free public transport in the near future.', options: TFNG, answer: 2, explain: 'The text says nothing about future plans.', criteria: 'Recognises missing information' });
+const B2L: Line[] = [
+  { speaker: 'Aigerim', accent: 'en-GB', text: 'Have you seen the proposal to move the team to a four-day week?' },
+  { speaker: 'Mark', accent: 'en-US', text: "I have. On paper it sounds great, but I'm not convinced it would work for us." },
+  { speaker: 'Aigerim', accent: 'en-GB', text: 'Why not? The trial at the Almaty office went well.' },
+  { speaker: 'Mark', accent: 'en-US', text: "It did, but they don't deal with clients in other time zones. If we're all off on Fridays, our partners in London lose a whole day of contact." },
+  { speaker: 'Aigerim', accent: 'en-GB', text: 'We could stagger it, so half the team takes Monday off instead.' },
+  { speaker: 'Mark', accent: 'en-US', text: "That might work, as long as we don't end up with longer meetings to make up for it." }
+];
+add({ id: 'p-B2-l1', level: 'B2', skill: 'listening', sub: 'main concern', difficulty: 2, type: 'mcq', script: B2L, group: 'B2L', q: "What is Mark's main concern about the four-day week?", options: ['Partners abroad would lose a day of contact.', 'The trial in Almaty failed.', 'Staff would earn less money.', 'Meetings would become shorter.'], answer: 0, explain: 'Partners in London would lose a whole day of contact.', criteria: 'Identifies a speaker’s reason' });
+add({ id: 'p-B2-l2', level: 'B2', skill: 'listening', sub: 'attitude', difficulty: 3, type: 'mcq', script: B2L, group: 'B2L', q: "How does Mark react to the idea of staggering the days off?", options: ['He is cautiously positive, with a condition.', 'He is completely enthusiastic.', 'He rejects it immediately.', 'He shows no interest.'], answer: 0, explain: '"That might work, as long as…" signals cautious agreement with a condition.', criteria: 'Infers attitude from language' });
+
+// ------------------------------------------------------------------ C1
+add({ id: 'p-C1-g1', level: 'C1', skill: 'grammar', sub: 'negative inversion', difficulty: 1, type: 'mcq', q: 'Rarely ___ such a clear explanation of a complex topic.', options: ['have I heard', 'I have heard', 'did I heard', 'I heard'], answer: 0, explain: 'After a negative adverbial at the start (rarely), the auxiliary comes before the subject.', criteria: 'Inversion after negative adverbials' });
+add({ id: 'p-C1-g2', level: 'C1', skill: 'grammar', sub: 'relative clauses', difficulty: 2, type: 'mcq', q: 'The project, ___ funding was cut last spring, has finally been completed.', options: ['whose', 'which', 'that', 'of which the'], answer: 0, explain: 'Whose shows possession: the project\'s funding.', criteria: 'Possessive relative in a non-defining clause' });
+add({ id: 'p-C1-g3', level: 'C1', skill: 'grammar', sub: "would rather + past", difficulty: 3, type: 'gap', q: "Type the missing words: I'd rather you ___ (not / mention) this to anyone yet.", answer: ["didn't mention", 'did not mention'], explain: 'Would rather + another subject + past simple for present or future preference.', criteria: 'Unreal past after would rather' });
+add({ id: 'p-C1-v1', level: 'C1', skill: 'vocab', sub: 'collocation', difficulty: 2, type: 'mcq', q: "The minister's speech was full of ___ promises that were never likely to be kept.", options: ['hollow', 'vacant', 'bare', 'plain'], answer: 0, explain: 'Hollow promises = promises without real value or intention.', criteria: 'Advanced collocation' });
+add({ id: 'p-C1-v2', level: 'C1', skill: 'vocab', sub: 'nuanced adjectives', difficulty: 2, type: 'mcq', q: 'Despite the setback, the team remained ___ about meeting the deadline.', options: ['sanguine', 'sombre', 'indignant', 'wary'], answer: 0, explain: '"Despite the setback" signals optimism: sanguine = optimistic.', criteria: 'Precise vocabulary with a contrast signal' });
+add({ id: 'p-C1-v3', level: 'C1', skill: 'vocab', sub: 'word formation: abstract nouns', difficulty: 3, type: 'gap', q: 'Type the correct form: The committee criticised the plan for its lack of ___ (transparent).', answer: ['transparency'], explain: 'transparent → transparency (abstract noun).', criteria: 'Abstract noun formation' });
+const C1P = 'Few ideas in urban planning have been embraced as enthusiastically, or examined as rarely, as the "fifteen-minute city": the notion that residents should reach work, shops and services within a short walk or cycle. Its appeal is obvious: less commuting, cleaner air, livelier neighbourhoods. Yet the concept quietly assumes that jobs can be distributed as evenly as bakeries. In practice, specialised employment tends to cluster, and a hospital surgeon or a software engineer is unlikely to find suitable work around the corner. None of this makes the idea worthless; it may well succeed for daily errands. But presenting it as a cure for long commutes risks promising what the economics of employment cannot deliver.';
+add({ id: 'p-C1-r1', level: 'C1', skill: 'reading', sub: 'writer’s attitude', difficulty: 2, type: 'mcq', passage: C1P, group: 'C1P', q: "What is the writer's attitude towards the fifteen-minute city?", options: ['Sympathetic, but sceptical about some of its claims', 'Entirely dismissive of the concept', 'Uncritically enthusiastic', 'Indifferent to its effects'], answer: 0, explain: '"None of this makes the idea worthless… But presenting it as a cure… risks promising" — balanced but critical.', criteria: 'Identifies a nuanced stance' });
+add({ id: 'p-C1-r2', level: 'C1', skill: 'reading', sub: 'implicit meaning', difficulty: 3, type: 'mcq', passage: C1P, group: 'C1P', q: 'The phrase "as evenly as bakeries" suggests that the writer thinks:', options: ['jobs are much harder to spread out than everyday shops', 'bakeries are badly distributed in cities', 'most people work in shops', 'commuting to bakeries is a serious problem'], answer: 0, explain: 'The comparison implies the assumption about jobs is unrealistic.', criteria: 'Interprets figurative comparison' });
+add({ id: 'p-C1-r3', level: 'C1', skill: 'reading', sub: 'true / false / not given', difficulty: 2, type: 'tfng', passage: C1P, group: 'C1P', q: 'According to the writer, the concept could work for everyday shopping.', options: TFNG, answer: 0, explain: '"It may well succeed for daily errands."', criteria: 'Matches paraphrase to text' });
+const C1L: Line[] = [
+  { speaker: 'Lecturer', accent: 'en-AU', text: 'So, why do so many language learners plateau at an intermediate level? One common explanation is that they simply stop being challenged. But I would argue the problem is subtler than that.' },
+  { speaker: 'Lecturer', accent: 'en-AU', text: 'At lower levels, almost every lesson produces visible progress. You learn the past tense, and suddenly you can tell stories. Beyond that point, gains are spread across thousands of words and expressions, each of which you might meet only a few times a year.' },
+  { speaker: 'Lecturer', accent: 'en-AU', text: "Progress doesn't stop; it simply becomes invisible, and learners mistake invisibility for stagnation. That's why I encourage students to keep a record of what they read and listen to, rather than judging themselves by how fluent they feel on a given day." }
+];
+add({ id: 'p-C1-l1', level: 'C1', skill: 'listening', sub: 'speaker’s argument', difficulty: 2, type: 'mcq', script: C1L, group: 'C1L', q: 'According to the speaker, why do learners believe they have stopped improving?', options: ['Their progress becomes harder to notice.', 'They are no longer challenged by teachers.', 'They stop studying grammar.', 'They forget the vocabulary they learned.'], answer: 0, explain: 'She rejects the "not challenged" explanation: progress becomes invisible.', criteria: 'Separates the speaker’s view from a rejected view' });
+add({ id: 'p-C1-l2', level: 'C1', skill: 'listening', sub: 'recommendation', difficulty: 2, type: 'mcq', script: C1L, group: 'C1L', q: 'What does the speaker recommend?', options: ['Keeping a record of what they read and listen to', 'Judging progress by how fluent they feel', 'Studying the past tense again', 'Taking a break from learning'], answer: 0, explain: '"Keep a record of what they read and listen to."', criteria: 'Identifies a recommendation in a lecture' });
+
+// ------------------------------------------------------------------ C2
+add({ id: 'p-C2-g1', level: 'C2', skill: 'grammar', sub: 'inversion after little', difficulty: 1, type: 'mcq', q: 'Little ___ that the decision would come back to haunt him.', options: ['did he suspect', 'he suspected', 'he did suspect', 'suspected he'], answer: 0, explain: 'Little at the start of a clause triggers inversion with did.', criteria: 'Emphatic inversion' });
+add({ id: 'p-C2-g2', level: 'C2', skill: 'grammar', sub: 'such … that inversion', difficulty: 2, type: 'mcq', q: 'Such ___ the demand for tickets that the theatre added three extra performances.', options: ['was', 'were', 'had', 'did'], answer: 0, explain: 'Such + be + subject (the demand, singular) + that.', criteria: 'Fronted such-clause' });
+add({ id: 'p-C2-g3', level: 'C2', skill: 'grammar', sub: 'conditional inversion', difficulty: 3, type: 'gap', q: 'Type one word: ___ it not been for her timely intervention, the negotiations would have collapsed.', answer: ['had'], explain: 'Had it not been for… = If it had not been for…', criteria: 'Produces an inverted conditional' });
+add({ id: 'p-C2-v1', level: 'C2', skill: 'vocab', sub: 'precise adjectives', difficulty: 2, type: 'mcq', q: "The novel's ending is deliberately ___, leaving readers to decide what really happened.", options: ['equivocal', 'emphatic', 'perfunctory', 'derivative'], answer: 0, explain: 'Equivocal = open to more than one interpretation.', criteria: 'Low-frequency vocabulary in context' });
+add({ id: 'p-C2-v2', level: 'C2', skill: 'vocab', sub: 'collocation', difficulty: 2, type: 'mcq', q: 'After years of ___ relations, the two companies finally agreed to merge.', options: ['fraught', 'fragrant', 'frugal', 'fervent'], answer: 0, explain: 'Fraught relations = tense, full of problems; "finally agreed" signals a difficult past.', criteria: 'Collocation and discourse signal' });
+add({ id: 'p-C2-v3', level: 'C2', skill: 'vocab', sub: 'word formation: plural abstract nouns', difficulty: 3, type: 'gap', q: "Type the correct form: The witness's account was riddled with ___ (consistent).", answer: ['inconsistencies', 'inconsistency'], explain: 'Riddled with + plural noun: inconsistencies.', criteria: 'Complex word formation' });
+const C2P = 'It has become fashionable to describe every new technology as "disruptive", a word that once carried a precise meaning. In its original sense, disruption referred to cheaper, initially inferior products that crept up from the bottom of a market until established firms, preoccupied with their most demanding customers, found themselves displaced. The term now decorates press releases for devices that are neither cheap nor inferior, and that threaten no one except, perhaps, their owners\' savings. One might dismiss this as harmless inflation of language, but vocabulary shapes judgement. When investors hear "disruptive", they hear inevitability, and inevitability discourages the awkward question of whether anyone actually needs the product.';
+add({ id: 'p-C2-r1', level: 'C2', skill: 'reading', sub: 'author’s purpose', difficulty: 2, type: 'mcq', passage: C2P, group: 'C2P', q: "What is the writer's main purpose?", options: ['To argue that careless use of a term can distort judgement', 'To explain how to build a disruptive product', 'To praise new technology companies', 'To describe the history of press releases'], answer: 0, explain: '"Vocabulary shapes judgement" — the text argues that the inflated term discourages critical questions.', criteria: 'Identifies the purpose of an argument' });
+add({ id: 'p-C2-r2', level: 'C2', skill: 'reading', sub: 'tone', difficulty: 3, type: 'mcq', passage: C2P, group: 'C2P', q: 'The remark that these devices threaten "no one except, perhaps, their owners\' savings" is intended to be:', options: ['ironic', 'literal', 'sympathetic', 'neutral'], answer: 0, explain: 'It mocks the claim of disruption by pointing to price instead.', criteria: 'Recognises irony' });
+add({ id: 'p-C2-r3', level: 'C2', skill: 'reading', sub: 'true / false / not given', difficulty: 3, type: 'tfng', passage: C2P, group: 'C2P', q: 'According to the text, investors usually lose money on products described as disruptive.', options: TFNG, answer: 2, explain: 'The text discusses how investors think, not whether they lose money.', criteria: 'Avoids over-inference' });
+const C2L: Line[] = [
+  { speaker: 'Dana', accent: 'en-US', text: 'So the review panel finally published its findings on the merger.' },
+  { speaker: 'Oliver', accent: 'en-GB', text: '"Broadly supportive, subject to conditions." Which, if you\'ve read as many of these as I have, means they would have blocked it if they could.' },
+  { speaker: 'Dana', accent: 'en-US', text: "That seems a bit cynical. The conditions are fairly modest, aren't they?" },
+  { speaker: 'Oliver', accent: 'en-GB', text: "Modest on paper. But requiring them to keep every regional office open for ten years, in a business that's moving entirely online? That's not a condition, that's a deterrent." },
+  { speaker: 'Dana', accent: 'en-US', text: 'Unless they were planning to keep the offices anyway.' },
+  { speaker: 'Oliver', accent: 'en-GB', text: "Which, judging by their own investor presentations, they weren't." }
+];
+add({ id: 'p-C2-l1', level: 'C2', skill: 'listening', sub: 'implied meaning', difficulty: 3, type: 'mcq', script: C2L, group: 'C2L', q: "What does Oliver imply about the panel's phrase \"broadly supportive, subject to conditions\"?", options: ['The panel actually disapproved of the merger.', 'The panel strongly approved of the merger.', 'The panel had not read the proposal.', 'The conditions are irrelevant to the decision.'], answer: 0, explain: '"They would have blocked it if they could."', criteria: 'Understands implied meaning' });
+add({ id: 'p-C2-l2', level: 'C2', skill: 'listening', sub: 'speaker’s reasoning', difficulty: 2, type: 'mcq', script: C2L, group: 'C2L', q: 'Why does Oliver call the office requirement "a deterrent"?', options: ["It conflicts with the companies' plans to move online.", 'It is cheaper than the other conditions.', 'The offices are already closed.', 'It only lasts for one year.'], answer: 0, explain: 'Keeping offices for ten years conflicts with a business moving entirely online.', criteria: 'Follows reasoning across turns' });
+
+export const BANK_BY_ID: Record<string, AItem> = Object.fromEntries(BANK.map(i => [i.id, i]));
+
+// ------------------------------------------------------------------ answers
+export function norm(s: string) {
+  return s.toLowerCase().replace(/[’`]/g, "'").replace(/[.,!?;:"()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+export function isCorrect(item: { type: string; answer: number | string[] }, value: number | string | null): boolean {
+  if (value === null || value === undefined || value === '') return false;
+  if (typeof item.answer === 'number') return value === item.answer;
+  const v = norm(String(value));
+  return item.answer.some(a => norm(a) === v);
+}
+
+// ------------------------------------------------------------------ adaptive engine
+// Each level is decided with a sequential probability ratio test (SPRT): every answer
+// adds evidence for "this level is mastered" (about 75% of non-guessed items right)
+// versus "not mastered" (about 25%). Guessing is built in: a correct multiple-choice
+// answer is weaker evidence than a correct typed answer. A level passes when the
+// evidence crosses +A and fails at -A. Passing also needs non-negative evidence from
+// vocabulary, reading or listening, so grammar alone cannot lift the level.
+export interface PAns { qid: string; value: number | string | null; correct: boolean; skipped?: boolean; ms?: number }
+export interface LevelEvidence { n: number; c: number; llr: number; llrOther: number; nOther: number; skills: Record<string, number>; correctSkills: Record<string, number> }
+export type LevelStatus = 'pass' | 'fail' | 'open';
+export const RULES = {
+  start: 1,          // begin with A2 questions
+  minItems: 14,      // keep collecting boundary evidence until at least this many answers
+  maxItems: 32,      // hard stop
+  mastered: 0.75,    // P(correct, not guessed) for a learner who has mastered the level
+  notMastered: 0.25, // P(correct, not guessed) for a learner who has not
+  threshold: 1.6,    // SPRT decision threshold (about 15% nominal error each way)
+  margin: 0.8        // extra evidence beyond the threshold for "high" confidence
+};
+function guessRate(it: AItem) { return it.type === 'gap' ? 0 : 1 / ((it.options || []).length || 4); }
+export function itemLlr(it: AItem, correct: boolean) {
+  const g = guessRate(it);
+  const p1 = g + (1 - g) * RULES.mastered, p0 = g + (1 - g) * RULES.notMastered;
+  return correct ? Math.log(p1 / p0) : Math.log((1 - p1) / (1 - p0));
+}
+export function evidence(answers: PAns[]) {
+  const ev: Record<Cefr, LevelEvidence> = {} as any;
+  CEFR.forEach(l => ev[l] = { n: 0, c: 0, llr: 0, llrOther: 0, nOther: 0, skills: {}, correctSkills: {} });
+  answers.forEach(a => {
+    if (a.skipped) return;
+    const it = BANK_BY_ID[a.qid]; if (!it) return;
+    const e = ev[it.level], w = itemLlr(it, a.correct);
+    e.n++; e.llr += w; e.skills[it.skill] = (e.skills[it.skill] || 0) + 1;
+    if (it.skill !== 'grammar') { e.llrOther += w; e.nOther++; }
+    if (a.correct) { e.c++; e.correctSkills[it.skill] = (e.correctSkills[it.skill] || 0) + 1; }
+  });
+  return ev;
+}
+export function levelStatus(e: LevelEvidence): LevelStatus {
+  if (e.llr <= -RULES.threshold) return 'fail';
+  if (e.llr >= RULES.threshold) {
+    // grammar-only success is not enough: other skills must agree
+    if (e.nOther >= 2 && e.llrOther >= 0) return 'pass';
+    if (e.nOther >= 2 && e.llrOther < 0) return 'fail';
+    return 'open';
+  }
+  return 'open';
+}
+export function bounds(answers: PAns[]) {
+  const ev = evidence(answers);
+  const st = CEFR.map(l => levelStatus(ev[l]));
+  let floor = -1; st.forEach((s, i) => { if (s === 'pass') floor = Math.max(floor, i); });
+  let ceil = 6; for (let i = 5; i > floor; i--) if (st[i] === 'fail') ceil = i;
+  const contradictions = st.filter((s, i) => s === 'fail' && i < floor).length;
+  return { ev, st, floor, ceil, contradictions };
+}
+function scored(answers: PAns[]) { return answers.filter(a => !a.skipped).length; }
+function available(level: number, used: Set<string>, hasAudio: boolean) {
+  return BANK.some(i => i.level === CEFR[level] && !used.has(i.id) && (hasAudio || i.skill !== 'listening'));
+}
+// Level to probe next: one above the highest confirmed level; downwards when the
+// starting level fails; at a found boundary, the side with weaker evidence.
+export function targetLevel(answers: PAns[], hasAudio = true): number | null {
+  const used = new Set(answers.map(a => a.qid));
+  const { ev, st, floor, ceil } = bounds(answers);
+  let t: number;
+  if (floor === -1) {
+    if (st[RULES.start] !== 'fail') t = RULES.start;
+    else { t = -1; for (let i = RULES.start - 1; i >= 0; i--) if (st[i] !== 'fail') { t = i; break; } if (t === -1) return null; }
+  } else if (floor === 5) {
+    if (ev.C2.llr >= RULES.threshold + RULES.margin || !available(5, used, hasAudio)) return null;
+    t = 5;
+  } else if (floor + 1 < ceil) {
+    t = floor + 1;
+  } else {
+    const lowM = ev[CEFR[floor]].llr - RULES.threshold, highM = -ev[CEFR[ceil]].llr - RULES.threshold;
+    t = lowM <= highM ? floor : ceil;
+    if (Math.min(lowM, highM) >= RULES.margin) return null;
+  }
+  if (available(t, used, hasAudio)) return t;
+  // the level ran out of questions: try the neighbours that still matter
+  for (const alt of [t + 1, t - 1]) if (alt >= 0 && alt <= 5 && alt > floor - 1 && alt < ceil + 1 && available(alt, used, hasAudio)) return alt;
+  return null;
+}
+export function pickNextId(answers: PAns[], hasAudio = true): string | null {
+  const t = targetLevel(answers, hasAudio);
+  if (t === null) return null;
+  const used = new Set(answers.map(a => a.qid));
+  const last = answers.length ? BANK_BY_ID[answers[answers.length - 1].qid] : null;
+  let pool = BANK.filter(i => i.level === CEFR[t] && !used.has(i.id) && (hasAudio || i.skill !== 'listening'));
+  if (!pool.length) return null;
+  // keep questions on the same passage or recording together
+  if (last && last.group) { const same = pool.filter(i => i.group === last.group); if (same.length) return same[0].id; }
+  const atLevel: Record<string, number> = {};
+  answers.forEach(a => { const it = BANK_BY_ID[a.qid]; if (it && it.level === CEFR[t]) atLevel[it.skill] = (atLevel[it.skill] || 0) + 1; });
+  // vary skills inside a level (grammar never twice in a row), middle difficulty first
+  pool = pool.slice().sort((a, b) =>
+    ((atLevel[a.skill] || 0) - (atLevel[b.skill] || 0)) * 10 +
+    ((last && a.skill === last.skill ? 1 : 0) - (last && b.skill === last.skill ? 1 : 0)) * 6 +
+    (Math.abs(a.difficulty - 2) - Math.abs(b.difficulty - 2)));
+  return pool[0].id;
+}
+export function isDone(answers: PAns[], hasAudio = true): boolean {
+  const n = scored(answers);
+  if (n >= RULES.maxItems || answers.length >= RULES.maxItems + 8) return true;
+  const next = pickNextId(answers, hasAudio);
+  if (next === null) return true;
+  if (n < RULES.minItems) return false;
+  const { floor, ceil } = bounds(answers);
+  const decided = floor === 5 || (floor === -1 && ceil === 0) || ceil === floor + 1;
+  return decided && n >= RULES.minItems && targetLevel(answers, hasAudio) === null;
+}
+
+// ------------------------------------------------------------------ writing analysis (automatic estimate)
+export interface WritingTask { id: string; band: [Cefr, Cefr]; title: string; prompt: string; minWords: number; maxWords: number; keywords: string[]; genre: 'message' | 'opinion' | 'essay' | 'letter' | 'report'; minutes: number }
+export const PLACEMENT_WRITING: WritingTask[] = [
+  { id: 'pw-low', band: ['A1', 'A2'], title: 'A short message', genre: 'message', minutes: 8, minWords: 30, maxWords: 60, keywords: ['party', 'birthday', 'saturday', 'sunday', 'time', 'come', 'at', 'house', 'flat', 'café', 'food', 'music'],
+    prompt: 'Write a message (30–60 words) to a friend. Invite them to your birthday party. Say when and where it is, and what you will do there.' },
+  { id: 'pw-mid', band: ['B1', 'B2'], title: 'An opinion paragraph', genre: 'opinion', minutes: 15, minWords: 100, maxWords: 160, keywords: ['online', 'classroom', 'teacher', 'students', 'prefer', 'because', 'learn', 'time', 'questions', 'home'],
+    prompt: 'Some people prefer to study online, others in a classroom. Which do you prefer, and why? Give reasons and an example. Write 100–160 words.' },
+  { id: 'pw-high', band: ['C1', 'C2'], title: 'A short argumentative essay', genre: 'essay', minutes: 25, minWords: 180, maxWords: 260, keywords: ['cars', 'city', 'centre', 'ban', 'traffic', 'pollution', 'business', 'transport', 'residents', 'access'],
+    prompt: '"Cities should ban private cars from their centres." Discuss the advantages and disadvantages of this idea and give your own reasoned opinion. Write 180–260 words.' }
+];
+export function writingTaskFor(level: Cefr) {
+  const i = CI(level);
+  return PLACEMENT_WRITING[i <= 1 ? 0 : i <= 3 ? 1 : 2];
+}
+const LINKERS = ['however', 'therefore', 'although', 'though', 'moreover', 'furthermore', 'in addition', 'on the other hand', 'whereas', 'despite', 'nevertheless', 'consequently', 'as a result', 'for example', 'for instance', 'firstly', 'secondly', 'finally', 'in conclusion', 'because', 'since', 'so that', 'while', 'unless', 'even though', 'in contrast', 'similarly', 'overall', 'to sum up', 'besides', 'then', 'also', 'but', 'and', 'so'];
+const ADVANCED_LINKERS = ['however', 'therefore', 'moreover', 'furthermore', 'whereas', 'nevertheless', 'consequently', 'in contrast', 'on the other hand', 'even though', 'despite', 'notwithstanding', 'admittedly', 'conversely'];
+const COMPLEX = [/\b(which|who|whom|whose)\b/g, /\b(if|unless|provided that|as long as)\b/g, /\b(would|could|might|should) have\b/g, /\b(is|are|was|were|been|being|be) \w+(ed|en)\b/g, /\b(not only|rarely|seldom|hardly|no sooner)\b/g, /\b(although|even though|whereas|while)\b/g];
+export interface Criterion { key: string; label: string; level: 'Limited' | 'Developing' | 'Adequate' | 'Strong'; note: string }
+export interface WritingEval {
+  taskId: string; words: number; sentences: number; paragraphs: number;
+  criteria: Criterion[]; estimate: Cefr | null; range: string; confidence: 'low'; notes: string[];
+}
+export function analyseWriting(text: string, task: WritingTask): WritingEval {
+  const clean = text.trim();
+  const words = (clean.match(/[A-Za-z’']+/g) || []).map(w => w.toLowerCase());
+  const n = words.length;
+  const sentences = Math.max(1, (clean.match(/[.!?]+(\s|$)/g) || []).length || (n ? 1 : 0));
+  const paragraphs = clean ? clean.split(/\n\s*\n|\n/).filter(p => p.trim().length > 0).length : 0;
+  const lower = ' ' + clean.toLowerCase().replace(/\s+/g, ' ') + ' ';
+  const sample = words.slice(0, 150), uniq = new Set(sample).size;
+  const ttr = sample.length ? uniq / sample.length : 0;
+  const longRatio = n ? words.filter(w => w.length >= 8).length / n : 0;
+  const linkers = LINKERS.filter(l => lower.includes(' ' + l + ' ') || lower.includes(' ' + l + ','));
+  const adv = ADVANCED_LINKERS.filter(l => lower.includes(' ' + l));
+  const complex = COMPLEX.reduce((k, re) => k + ((clean.toLowerCase().match(re) || []).length), 0);
+  const avgLen = n / sentences;
+  const kw = task.keywords.filter(k => lower.includes(k)).length;
+  const errors = (clean.match(/(^|[.!?]\s+)[a-z]/g) || []).length + (clean.match(/\bi\b/g) || []).length + (clean.match(/\b(\w+) \1\b/gi) || []).length;
+  const errRate = n ? errors / n : 0;
+  const notes: string[] = [];
+  const lvl = (x: number): Criterion['level'] => x >= 3 ? 'Strong' : x >= 2 ? 'Adequate' : x >= 1 ? 'Developing' : 'Limited';
+  // Task response
+  let tr = 0; if (n >= task.minWords * 0.6) tr++; if (n >= task.minWords) tr++; if (kw >= 3) tr++;
+  if (task.genre !== 'message' && /\b(i think|i believe|in my (view|opinion)|i prefer|personally)\b/.test(lower)) tr = Math.min(3, tr + (tr >= 2 ? 0 : 1));
+  if (n > task.maxWords * 1.4) { tr = Math.max(0, tr - 1); notes.push('The answer is much longer than required.'); }
+  if (n < task.minWords) notes.push(`Below the required length (${n} of at least ${task.minWords} words). Short answers cannot show the full range of a level.`);
+  // Coherence and cohesion
+  let cc = 0; if (linkers.length >= 2) cc++; if (linkers.length >= 4 || adv.length >= 1) cc++; if ((task.genre === 'message' && sentences >= 3) || paragraphs >= 3 || (adv.length >= 2 && paragraphs >= 2)) cc++;
+  // Lexical resource
+  let lr = 0; if (ttr >= 0.45) lr++; if (ttr >= 0.55 && longRatio >= 0.08) lr++; if (ttr >= 0.6 && longRatio >= 0.14) lr++;
+  // Grammatical range and accuracy
+  let ga = 0; if (avgLen >= 7) ga++; if (complex >= 2 && avgLen >= 10) ga++; if (complex >= 5 && errRate < 0.02) ga++;
+  if (errRate >= 0.04) { ga = Math.max(0, ga - 1); notes.push('Several basic errors (capital letters, repeated words, "i") were detected.'); }
+  const criteria: Criterion[] = [
+    { key: 'task', label: 'Task Response', level: lvl(tr), note: n >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${n} words; the task asks for at least ${task.minWords}.` },
+    { key: 'coherence', label: 'Coherence and Cohesion', level: lvl(cc), note: `${linkers.length} linking words${adv.length ? ` (including ${adv.slice(0, 3).join(', ')})` : ''}; ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}.` },
+    { key: 'lexis', label: 'Lexical Resource', level: lvl(lr), note: `Word variety ${Math.round(ttr * 100)}%; ${Math.round(longRatio * 100)}% longer words.` },
+    { key: 'grammar', label: 'Grammatical Range and Accuracy', level: lvl(ga), note: `Average ${avgLen.toFixed(1)} words per sentence; ${complex} complex structures detected.` }
+  ];
+  // Map to a CEFR estimate inside the task's band. The task itself caps the estimate:
+  // a 40-word message cannot demonstrate C1, and a weak essay can fall below the band.
+  const total = tr + cc + lr + ga; // 0..12
+  const lo = CI(task.band[0]), hi = CI(task.band[1]);
+  // short everyday messages cannot show many complex features, so they need fewer points
+  const hiNeed = task.genre === 'message' ? 6 : 9, loNeed = task.genre === 'message' ? 3 : 5;
+  let est = n < 15 ? -1 : total >= hiNeed ? hi : total >= loNeed ? lo : Math.max(0, lo - 1);
+  if (est >= 0 && n < task.minWords) est = Math.min(est, n < task.minWords * 0.6 ? Math.max(0, lo - 1) : lo);
+  // counting features cannot separate C1 from C2: the automatic estimate stops at C1
+  if (est > CI('C1')) { est = CI('C1'); notes.push('Automatic analysis cannot confirm C2; a teacher review is needed for the highest level.'); }
+  const estimate = est >= 0 ? CEFR[est] : null;
+  notes.push('Automatic estimate from countable features (length, linking words, word variety, sentence structure). It cannot judge meaning, accuracy or style the way a teacher can.');
+  return { taskId: task.id, words: n, sentences, paragraphs, criteria, estimate, range: estimate ? `around ${estimate}` : 'not enough text', confidence: 'low', notes };
+}
+
+// ------------------------------------------------------------------ result
+export interface SkillResult { level: Cefr | null; n: number; c: number; note: string }
+export interface PlacementResult {
+  v: 2; cefr: Cefr; belowA1: boolean;
+  confidence: 'high' | 'medium' | 'low'; confidenceNote: string;
+  nearNext: boolean;
+  skills: Record<ASkill, SkillResult>;
+  writing: WritingEval | null;
+  byLevel: Record<Cefr, [number, number]>;
+  strengths: string[]; weaknesses: string[];
+  recommendations: string[]; limitations: string[];
+  items: number; skippedListening: number;
+}
+export function skillLevel(answers: PAns[], skill: ASkill): SkillResult {
+  const rel = answers.filter(a => !a.skipped && BANK_BY_ID[a.qid] && BANK_BY_ID[a.qid].skill === skill);
+  const n = rel.length, c = rel.filter(a => a.correct).length;
+  const name = ASKILL_LABEL[skill].toLowerCase();
+  if (n < 3) return { level: null, n, c, note: n ? `Only ${n} ${name} question${n === 1 ? '' : 's'}: not enough evidence for a separate level.` : 'Not assessed in this attempt.' };
+  // highest level where this skill was answered correctly at least once, with no
+  // wrong answers at or below that level outweighing the correct ones
+  let best = -1;
+  for (let i = 0; i < 6; i++) {
+    const at = rel.filter(a => CI(BANK_BY_ID[a.qid].level) === i);
+    if (!at.length) continue;
+    const okAt = at.filter(a => a.correct).length;
+    const upTo = rel.filter(a => CI(BANK_BY_ID[a.qid].level) <= i), okUpTo = upTo.filter(a => a.correct).length;
+    if (okAt / at.length >= 0.5 && okUpTo / upTo.length >= 0.6) best = i;
+  }
+  const level = best >= 0 ? CEFR[best] : 'A1';
+  return { level, n, c, note: `${c} of ${n} correct${n < 5 ? '; limited evidence' : ''}.` };
+}
+export function computePlacement(answers: PAns[], writing: WritingEval | null): PlacementResult {
+  const { ev, floor, ceil, contradictions } = bounds(answers);
+  const n = scored(answers);
+  const belowA1 = floor === -1;
+  const cefr = CEFR[Math.max(0, floor)];
+  const byLevel = Object.fromEntries(CEFR.map(l => [l, [ev[l].c, ev[l].n]])) as Record<Cefr, [number, number]>;
+  const boundary = ceil === floor + 1 || floor === 5 || (floor === -1 && ceil === 0);
+  const lowM = floor >= 0 ? ev[CEFR[floor]].llr - RULES.threshold : RULES.margin;
+  const highM = ceil <= 5 ? -ev[CEFR[ceil]].llr - RULES.threshold : RULES.margin;
+  let confidence: PlacementResult['confidence'] = 'low';
+  let confidenceNote = '';
+  if (boundary && !contradictions && Math.min(lowM, highM) >= RULES.margin) { confidence = 'high'; confidenceNote = `Your answers clearly separate ${floor >= 0 ? CEFR[floor] : 'pre-A1'} from ${ceil <= 5 ? CEFR[ceil] : 'the top of the scale'}.`; }
+  else if (boundary && !contradictions) { confidence = 'medium'; confidenceNote = `The boundary between ${floor >= 0 ? CEFR[floor] : 'pre-A1'} and ${ceil <= 5 ? CEFR[ceil] : 'C2'} was found, but the evidence on one side is thin.`; }
+  else { confidenceNote = contradictions ? 'Some answers contradict each other (a higher level passed, a lower level failed). A retake or a teacher check is advised.' : 'The test ended before the boundary between two levels was confirmed.'; }
+  if (belowA1) confidenceNote = `${confidence === 'low' ? '' : 'The test is fairly sure that '}A1 is not yet secure, so A1 is your starting point rather than a confirmed level.`.replace(/^A1/, 'A1');
+  const nextE = floor + 1 <= 5 ? ev[CEFR[floor + 1]] : null;
+  const nearNext = !!nextE && nextE.n > 0 && nextE.c / nextE.n >= 0.5 && levelStatus(nextE) !== 'pass';
+  const skills = Object.fromEntries((['grammar', 'vocab', 'reading', 'listening'] as ASkill[]).map(k => [k, skillLevel(answers, k)])) as Record<ASkill, SkillResult>;
+  const skippedListening = answers.filter(a => a.skipped).length;
+  if (skippedListening && skills.listening.n < 3) skills.listening = { ...skills.listening, note: 'Audio was not available or was skipped, so Listening was not assessed.' };
+  // strengths and weaknesses by sub-skill, relative to the estimated level
+  const subs: Record<string, [number, number, number]> = {};   // correct, total, highest level index
+  answers.forEach(a => { if (a.skipped) return; const it = BANK_BY_ID[a.qid]; if (!it) return; const k = `${ASKILL_LABEL[it.skill]}: ${it.sub} (${it.level})`; subs[k] = subs[k] || [0, 0, 0]; subs[k][1]++; subs[k][2] = Math.max(subs[k][2], CI(it.level)); if (a.correct) subs[k][0]++; });
+  // strengths: the hardest things answered correctly; weaknesses: misses at or below the estimated level first
+  const strengths = Object.entries(subs).filter(([, [c, t]]) => c === t).sort((x, y) => y[1][2] - x[1][2]).map(([k]) => k).slice(0, 4);
+  const lvl = Math.max(0, floor);
+  const weaknesses = Object.entries(subs).filter(([, [c, t]]) => c / t < 0.5).sort((x, y) => (x[1][2] <= lvl + 1 ? 0 : 1) - (y[1][2] <= lvl + 1 ? 0 : 1) || x[1][2] - y[1][2]).map(([k]) => k).slice(0, 4);
+  const rec: string[] = [];
+  const order = (['reading', 'listening', 'grammar', 'vocab'] as ASkill[]).filter(k => skills[k].level && CI(skills[k].level as Cefr) < CI(cefr));
+  if (order.includes('reading')) rec.push('Reading is below your overall level: practise Words in context in Learn → Reading.');
+  if (order.includes('grammar')) rec.push('Grammar is below your overall level: work through the Writing (grammar) lessons in Learn.');
+  if (order.includes('vocab')) rec.push('Vocabulary is holding you back: use Review daily to revisit the words you missed.');
+  if (order.includes('listening')) rec.push('Listening is below your overall level: listen to short recordings daily and try the Listening mock exam.');
+  if (writing && writing.estimate && CI(writing.estimate) < CI(cefr)) rec.push(`Your writing sample looks closer to ${writing.estimate}: practise the writing mock tasks and ask a teacher for feedback.`);
+  rec.push(`Start with the ${cefr === 'C2' ? 'C1' : cefr} lessons in Learn, then take a mock exam to practise exam-style tasks.`);
+  rec.push('Send a Speaking task to a teacher: speaking is not scored automatically.');
+  const limitations = [
+    'This is an estimate. LEVEL UP questions have expert-assigned difficulty but have not been statistically calibrated with real candidates.',
+    'The overall level is based on grammar, vocabulary, reading and listening questions. Writing and Speaking are reported separately.',
+    'Speaking is not assessed automatically. Only a teacher can give a Speaking score.'
+  ];
+  if (belowA1) limitations.unshift('Fewer than the required A1 answers were correct, so A1 is shown as a starting point rather than a confirmed level.');
+  return { v: 2, cefr, belowA1, confidence, confidenceNote, nearNext, skills, writing, byLevel, strengths, weaknesses, recommendations: rec, limitations, items: n, skippedListening };
+}
