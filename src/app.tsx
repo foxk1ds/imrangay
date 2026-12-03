@@ -1194,6 +1194,19 @@ function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?
   return <span className="ava" style={{ ...style, background: `hsl(222 ${30 + (h % 12)}% ${24 + (h % 16)}%)`, color: '#F5F0E6', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
 }
 function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
+// a student's level is shown only after a completed assessment (placed); before that there is no level
+function UserLv({ u }: { u: { level: Level; placed?: boolean } }) { return u.placed ? <LvChip l={u.level} /> : <span className="pill">not assessed</span>; }
+function LevelPrompt() {
+  const { me, d, go } = useApp();
+  const t = me.test && me.test.status === 'running' ? me.test : null;
+  return (
+    <div className="card flex flex-col gap-2 mt-3">
+      <b>Your English level hasn't been assessed yet.</b>
+      <p className="muted small">{t ? `Your test is saved (${t.answers.length} answered). Continue it to discover your English level and get a personalized learning path.` : 'Take a placement test to discover your English level and get a personalized learning path.'}</p>
+      <div><Btn kind="p" onClick={() => { if (!t) d({ type: 'testStart' }); go('test'); }}>{t ? 'Continue Placement Test' : 'Start Placement Test Now'} <Ic n="arrowR" s={16} /></Btn></div>
+    </div>
+  );
+}
 function RoleTag({ r }: { r: Role }) { return <span className="role" data-r={r}>{ROLE_LABEL[r]}</span>; }
 function Bar({ v, max, h = 8, tone, className = '' }: { v: number; max: number; h?: number; tone?: string; className?: string }) {
   const p = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
@@ -1330,15 +1343,15 @@ function Hud() {
   return (
     <div className="hud">
       <div className="hud-row">
-        <div className="ladder" role="img" aria-label={`CEFR ladder, current level ${me.level}${n ? `, ${me.progress} of ${n} tasks towards ${nxt}` : ', top level'}`}>
+        <div className="ladder" role="img" aria-label={!me.placed ? 'CEFR ladder, level not assessed yet' : `CEFR ladder, current level ${me.level}${n ? `, ${me.progress} of ${n} tasks towards ${nxt}` : ', top level'}`}>
           {LEVELS.map((l, i) => (
             <React.Fragment key={l}>
-              {i > 0 && <div className="seg" aria-hidden="true"><i style={{ width: (i <= cur ? 100 : i === cur + 1 ? p : 0) + '%' }} /></div>}
-              <div className={'node ' + (i < cur ? 'done' : i === cur ? 'active' : '')} data-l={l} title={LEVEL_TITLE[l]}>{l}</div>
+              {i > 0 && <div className="seg" aria-hidden="true"><i style={{ width: (me.placed ? (i <= cur ? 100 : i === cur + 1 ? p : 0) : 0) + '%' }} /></div>}
+              <div className={'node ' + (!me.placed ? '' : i < cur ? 'done' : i === cur ? 'active' : '')} data-l={l} title={LEVEL_TITLE[l]}>{l}</div>
             </React.Fragment>
           ))}
         </div>
-        <span className="hud-next num">{n ? `${me.progress} / ${n} to ${nxt}` : `Top level ${me.level}`}</span>
+        <span className="hud-next num">{!me.placed ? 'Level not assessed yet' : n ? `${me.progress} / ${n} to ${nxt}` : `Top level ${me.level}`}</span>
         <div className="hud-meta">
           <span className="stat" title="Experience points"><b className="num">{me.xp}</b> XP</span>
           <span className="stat" title="Current daily streak"><Ic n="flame" s={13} /> <b className="num">{me.streak}</b></span>
@@ -1718,7 +1731,7 @@ function Dashboard() {
   const rec = me.mistakes.length >= 3
     ? { title: 'Review your mistakes', text: `${me.mistakes.length} questions you answered wrongly are waiting. A three-minute session fixes most of them.`, cta: 'Start review', to: 'review' }
     : sp.status === 'none'
-      ? { title: 'Record a Speaking answer', text: `${me.level} task: ${SPEAKING_PROMPTS[me.level]} Record yourself and use the self-check.`, cta: 'Open Speaking', to: 'speaking' }
+      ? { title: 'Record a Speaking answer', text: `${me.placed ? `${me.level} task: ` : ''}${SPEAKING_PROMPTS[me.level]} Record yourself and use the self-check.`, cta: 'Open Speaking', to: 'speaking' }
       : readingLeft > 0
         ? { title: 'Practise words in context', text: `${readingLeft} Reading task${readingLeft === 1 ? '' : 's'} from your open levels are not done yet.`, cta: 'Open Learn', to: 'learn' }
         : me.mistakes.length > 0
@@ -1734,13 +1747,14 @@ function Dashboard() {
         <div className="home-greet">
           <h1 className="h1">{greeting}, {me.name.split(' ')[0]}</h1>
           <p>Keep going — you're doing great!</p>
-          {((t && t.status === 'running') || (!me.placed && !t)) && <button className="home-test" onClick={() => go('test')}>{t ? `Continue your placement test · ${t.answers.length} answered` : 'Take the placement test to find your level'} <Ic n="arrowR" s={13} /></button>}
+          {!me.placed && <LevelPrompt />}
+          {me.placed && t && t.status === 'running' && <button className="home-test" onClick={() => go('test')}>{t ? `Continue your placement test · ${t.answers.length} answered` : 'Take the placement test to find your level'} <Ic n="arrowR" s={13} /></button>}
         </div>
         <div className="card home-continue">
           <div className="min-w-0 grow">
-            <span className="lv-pill">{me.level} Level</span>
+            {me.placed && <span className="lv-pill">{me.level} Level</span>}
             <h2 className="h2 mt-2">Continue learning</h2>
-            <p className="muted small">{nextLesson ? `${me.level} · ${nextLesson.title}` : 'Choose your next lesson in Learn'}</p>
+            <p className="muted small">{nextLesson ? (me.placed ? `${me.level} · ${nextLesson.title}` : nextLesson.title) : 'Choose your next lesson in Learn'}</p>
             <div className="home-progress"><Bar v={lessonsDone} max={lessons.length || 1} h={8} /><span className="num">{lessonsDone} / {lessons.length} lessons</span></div>
           </div>
           <Btn kind="p" className="btn-lg btn-pill flex-none" onClick={() => go('learn')}>Continue <Ic n="arrowR" s={16} /></Btn>
@@ -1992,7 +2006,7 @@ function PlacementIntro() {
           </ul>
           <div className="row">
             <Btn kind="p" onClick={() => d({ type: 'testStart' })}>Start the placement test</Btn>
-            <span className="muted tiny">Current level: <b>{me.level}</b>{me.placed ? '' : ' (provisional)'}</span>
+            <span className="muted tiny">Current level: <b>{me.placed ? me.level : 'not assessed yet'}</b></span>
           </div>
         </div>
         <aside className="card flex flex-col gap-3">
@@ -2656,9 +2670,9 @@ function LevelBrowser({ onBack }: { onBack: () => void }) {
     <Page title="All levels" subtitle="Your level and everything below it are open. Higher levels unlock as you complete tasks." actions={<Btn icon="back" onClick={onBack}>Back to Learn</Btn>}>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {LEVELS.map((l, i) => {
-          const locked = i > cur, n = need(l), isCur = i === cur, done = i < cur;
+          const locked = i > cur, n = need(l), isCur = i === cur && !!me.placed, done = i < cur;
           const left = Math.max(0, (need(me.level) || 0) - me.progress);
-          const reason = i === cur + 1 ? `Complete ${left} more task${left === 1 ? '' : 's'} at ${me.level} to unlock ${l}` : `Unlock ${LEVELS[i - 1]} first`;
+          const reason = !me.placed ? 'Take the mock test to find your level' : i === cur + 1 ? `Complete ${left} more task${left === 1 ? '' : 's'} at ${me.level} to unlock ${l}` : `Unlock ${LEVELS[i - 1]} first`;
           return (
             <button key={l} className={'lvl-card ' + (locked ? 'locked ' : '') + (isCur ? 'current' : '')} aria-disabled={locked}
               onClick={() => locked ? setHint(`${l} · ${reason}`) : setLvl(l)}>
@@ -2751,10 +2765,10 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
     <div className="flex flex-col gap-5 min-w-0">
       <header className="learn-head">
         <div className="min-w-0">
-          <span className="lv-pill">{me.level} Level{me.placed ? '' : ' · provisional'}</span>
+          {me.placed && <span className="lv-pill">{me.level} Level</span>}
           <h1 className="h1 mt-2">Your learning journey</h1>
           <p className="muted">Build your skills. Reach your goals.</p>
-          {!me.placed && <button className="link small mt-2" onClick={() => go('test')}>{t && t.status === 'running' ? 'Continue the placement test' : 'Take the placement test to confirm your level'}</button>}
+          {!me.placed && <LevelPrompt />}
         </div>
         <div className="learn-meter">
           <span className="muted tiny num">{atLevel.filter(l => l.items.every(i => me.done[i])).length} / {atLevel.length} lessons</span>
@@ -2822,7 +2836,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
         <div className="flex flex-col gap-5">
           <p className="muted small">Write real texts and get feedback on four criteria, then practise the grammar you need: every lesson starts with a short rule and mixes several task types.</p>
           <WritingPractice />
-          <Section title={`Grammar lessons · ${me.level}`}>
+          <Section title={me.placed ? `Grammar lessons · ${me.level}` : 'Grammar lessons'}>
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{grammar.filter(l => l.level === me.level).map(l => <LessonCard key={l.id} l={l} primary={l === next} onStart={() => start(l)} />)}</div>
           </Section>
           {grammar.some(l => LI(l.level) < cur) && (
@@ -3592,7 +3606,7 @@ function People({ embedded = false }: { embedded?: boolean } = {}) {
                 <Avatar u={u} size={44} />
                 <div className="min-w-0 grow">
                   <button className="link text-left font-semibold truncate" style={{ maxWidth: '100%', display: 'block' }} onClick={() => go('profile', { id: u.id })}>{dn(u)}</button>
-                  <div className="row mt-1"><RoleTag r={u.role} />{u.role === 'Student' && <LvChip l={u.level} />}<span className="muted tiny">{u.online ? 'online' : 'offline'}</span></div>
+                  <div className="row mt-1"><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}<span className="muted tiny">{u.online ? 'online' : 'offline'}</span></div>
                 </div>
               </div>
               {u.bio && <p className="muted small" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{u.bio}</p>}
@@ -3791,7 +3805,7 @@ function Feed() {
   const lock = restricted(me);
   const LIMIT = 600;
   function shareLevel() {
-    d({ type: 'post', text: `My CEFR level is ${me.level} · ${me.streak}-day streak · ${me.xpAll} XP. Small steps, every day.` });
+    d({ type: 'post', text: `${me.placed ? `My CEFR level is ${me.level}` : 'Just started with LEVEL UP'} · ${me.streak}-day streak · ${me.xpAll} XP. Small steps, every day.` });
     setConfirmShare(false);
   }
   return (
@@ -3824,7 +3838,7 @@ function Feed() {
           <div className="card">
             <h3 className="h3">Your stats</h3>
             <div className="grid grid-cols-3 gap-2 mt-2">
-              <div><div className="muted tiny">Level</div><b>{me.level}</b></div>
+              <div><div className="muted tiny">Level</div><b>{me.placed ? me.level : 'Not assessed'}</b></div>
               <div><div className="muted tiny">Streak</div><b className="num">{me.streak} d</b></div>
               <div><div className="muted tiny">Badges</div><b className="num">{me.badges.length}</b></div>
             </div>
@@ -3836,7 +3850,7 @@ function Feed() {
         <Modal label="Share your level" onClose={() => setConfirmShare(false)}>
           <div className="modal-head"><h2 className="h2">Share your progress?</h2><button className="icon-b" aria-label="Close" onClick={() => setConfirmShare(false)}><Ic n="x" /></button></div>
           <p className="muted">This posts your level, streak and total XP on the wall for everyone to see.</p>
-          <div className="fb ok mt-3"><b>{me.level} · {me.streak}-day streak</b><div>{me.xpAll} XP earned · {me.badges.length} badges</div></div>
+          <div className="fb ok mt-3"><b>{me.placed ? me.level : 'Level not assessed'} · {me.streak}-day streak</b><div>{me.xpAll} XP earned · {me.badges.length} badges</div></div>
           <div className="modal-actions"><Btn onClick={() => setConfirmShare(false)}>Cancel</Btn><Btn kind="p" icon="award" onClick={shareLevel}>Share it</Btn></div>
         </Modal>
       )}
@@ -3859,7 +3873,7 @@ function Profile() {
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
-          <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <LvChip l={u.level} />}{u.verified && <span className="pill graded">verified</span>}</div>
+          <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
           <div className="row mt-1"><span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· joined the {LEVEL_TITLE[u.level]} cohort</span>}</div>
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
         </div>
@@ -3879,8 +3893,9 @@ function Profile() {
           <div className="card"><h3 className="h3 mb-2">Speaking scale</h3><SpeakingMeter id={u.id} /></div>
           <div className="card flex flex-col gap-2">
             <h3 className="h3">Level progress</h3>
-            <div className="row"><span className="lv big" data-l={u.level}>{u.level}</span><div><b>{LEVEL_TITLE[u.level]}</b><div className="muted small">{u.placed ? 'Placement confirmed' : 'Provisional level'}</div></div></div>
-            {need(u.level) && <div><div className="flex justify-between small mb-1"><span className="muted">To {LEVELS[LI(u.level) + 1]}</span><span className="num">{u.progress} / {need(u.level)}</span></div><Bar v={u.progress} max={need(u.level) || 1} h={8} /></div>}
+            {u.placed ? <div className="row"><span className="lv big" data-l={u.level}>{u.level}</span><div><b>{LEVEL_TITLE[u.level]}</b><div className="muted small">Placement confirmed</div></div></div>
+              : <p className="muted small">English level not assessed yet.</p>}
+            {u.placed && need(u.level) && <div><div className="flex justify-between small mb-1"><span className="muted">To {LEVELS[LI(u.level) + 1]}</span><span className="num">{u.progress} / {need(u.level)}</span></div><Bar v={u.progress} max={need(u.level) || 1} h={8} /></div>}
             <p className="muted tiny">Weekly rank: #{weekRank(s, u.id)} · tasks this week: {u.tasksWeek}</p>
           </div>
         </div>
@@ -4260,7 +4275,7 @@ function Admin() {
                           {(['Student', 'Teacher', 'Moderator', 'Admin'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                         </select>
                       </td>
-                      <td>{u.role === 'Student' ? <LvChip l={u.level} /> : '—'}</td>
+                      <td>{u.role === 'Student' ? <UserLv u={u} /> : '—'}</td>
                       <td>{restricted(u) ? <span className="pill bad">restricted</span> : <span className="pill graded">active</span>}</td>
                     </tr>
                   );
@@ -4529,7 +4544,7 @@ function StudentDb() {
               <div className="card flex flex-col gap-3">
                 <div className="flex items-center gap-3 flex-wrap">
                   <h2 className="h2">{sel.name}</h2>{sel.nick && <span className="muted small">“{sel.nick}”</span>}
-                  <LvChip l={sel.level} />{sel.verified ? <span className="pill graded">verified</span> : <span className="pill pending">unverified</span>}{!sel.placed && <span className="pill pending">provisional</span>}
+                  <UserLv u={sel} />{sel.verified ? <span className="pill graded">verified</span> : <span className="pill pending">unverified</span>}
                 </div>
                 <div className="grid grid-cols-2 gap-3 small">
                   <div><div className="muted tiny">Total XP / this week</div><b className="num">{sel.xpAll} / {sel.xpWeek}</b></div>
@@ -4970,10 +4985,10 @@ function Library() {
             {BOOKS.filter(b => b.level === l && match(b.title, b.author || b.publisher)).map(b => {
               const done = (me.books || {})[b.id] || 0;
               return (
-                <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Open ${b.title}`}>
+                <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Study plan for ${b.title} (no online file)`}>
                   <BookCover b={b} />
                   <b className="small book-card-title">{b.title}</b>
-                  <span className="muted tiny">{b.kind} · {b.units} {b.unitLabel}</span>
+                  <span className="muted tiny">{b.kind} · Study Plan · {b.units} {b.unitLabel}</span>
                   <Bar v={done} max={b.units} />
                   <span className="muted tiny num">{done} / {b.units}</span>
                 </button>
