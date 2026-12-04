@@ -1,4 +1,4 @@
-import { SignIn, useUser, useClerk, useSession } from '@clerk/react';
+import { SignIn, SignUp, useUser, useClerk, useSession } from '@clerk/react';
 import { CLOUD_ON, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
@@ -306,7 +306,7 @@ interface User {
   warnings: number; restrictedUntil: number; autoShare: boolean; bio: string; test: TestState | null;
   badgeAt?: Record<string, number>; lvlLog?: { level: Level; t: number }[];
   email?: string; emailOk?: boolean; application?: Application | null;
-  nick?: string; nickAt?: number; avatar?: Avatar | null; verified?: boolean; registered?: boolean;
+  nick?: string; nickAt?: number; username?: string; avatar?: Avatar | null; verified?: boolean; registered?: boolean;
   testHistory?: TestHistoryEntry[]; mocks?: MockAttempt[];
   topics?: Record<string, TopicAttempt[]>; levelMocks?: LevelMockAttempt[];
   clerkId?: string;
@@ -525,11 +525,25 @@ function checkNick(raw: string, s: State, me: User): string | null {
   }
   return null;
 }
+// LEVEL UP username: the public identity. Uniqueness (case-insensitive) is enforced by the sign-in service (Clerk) on its server;
+// these local rules mirror its settings and add LEVEL UP's reserved/inappropriate words.
+const USERNAME_MIN = 4, USERNAME_MAX = 20;
+function checkUsername(raw: string): string | null {
+  const x = raw.trim().toLowerCase();
+  if (x.length < USERNAME_MIN || x.length > USERNAME_MAX) return `The username must be ${USERNAME_MIN} to ${USERNAME_MAX} characters long`;
+  if (!/^[a-z0-9_]+$/.test(x)) return 'Use only English letters, digits and "_"';
+  if (!/^[a-z]/.test(x)) return 'The username must start with a letter';
+  if (/__/.test(x) || /_$/.test(x)) return 'Do not end with "_" or use "__"';
+  if (hasBad(x)) return 'The username contains forbidden words';
+  const q = squash(x);
+  if (RESERVED.some(r => q.indexOf(squash(r)) >= 0)) return 'This username is reserved';
+  return null;
+}
 const nickWait = (u: User) => u.nickAt ? Math.max(0, u.nickAt + NICK_COOLDOWN - Date.now()) : 0;
-const dname = (u: User) => u.nick || u.name;
+const dname = (u: User) => u.username || u.nick || u.name;
 // Кому что видно: ученики видят никнейм, преподаватели и модерация видят ещё и настоящее имя
 let VIEWER_ROLE: Role = 'Student';
-const dn = (u: User) => VIEWER_ROLE !== 'Student' && u.nick && u.role === 'Student' ? `${u.nick} (${u.name})` : dname(u);
+const dn = (u: User) => VIEWER_ROLE !== 'Student' && (u.username || u.nick) && u.role === 'Student' ? `${dname(u)} (${u.name})` : dname(u);
 const isStaff = (u: User) => u.role === 'Moderator' || u.role === 'Admin';
 // Teacher Access (profile card and applyTeacher action) is for teachers and administrators only.
 const canTeacherAccess = (u: User) => u.role === 'Teacher' || u.role === 'Admin';
@@ -727,16 +741,31 @@ function reducer(s: State, a: Action): State {
       if (!cid) return s;
       let id = Object.keys(s.users).find(k => s.users[k].clerkId === cid) || '';
       if (!id && email) id = Object.keys(s.users).find(k => !s.users[k].clerkId && (s.users[k].email || '') === email) || '';
+      const username = String(a.username || '').toLowerCase();
+      // Roles other than Student come ONLY from Clerk publicMetadata.role, which can be set only by an administrator in the
+      // Clerk dashboard (or a backend) — never from the browser. Choosing "Teacher" at sign-up only sends a request.
+      const serverRole: Role = a.serverRole === 'Admin' || a.serverRole === 'Moderator' || a.serverRole === 'Teacher' ? a.serverRole : 'Student';
+      const wantsT = a.role === 'Teacher';
+      const request = (prev: Application | null | undefined): Application | null => serverRole !== 'Student' ? (prev && prev.status === 'pending' ? { ...prev, status: 'approved', reviewedAt: Date.now() } : prev || null)
+        : prev && prev.status === 'pending' ? prev : wantsT && !(prev && prev.status !== 'pending') ? { status: 'pending', subject: 'General English', years: 0, text: 'Teacher account requested at sign-up', cert: '', t: Date.now() } : prev || null;
+      const teach = (u: User) => serverRole === 'Teacher' && u.role !== 'Teacher' ? { level: 'C1' as Level, placed: true } : {};
       if (id) {
         const u = s.users[id];
-        return setU({ ...s, meId: id, authMsg: null }, { ...u, clerkId: cid, email: u.email || email, emailOk: true, registered: true, online: true });
+        return setU({ ...s, meId: id, authMsg: null }, { ...u, ...teach(u), role: serverRole, application: request(u.application), username: username || u.username, clerkId: cid, email: u.email || email, emailOk: true, registered: true, online: true });
       }
       const nid = uid('s');
       const first = capName(String(a.first || '').trim()), last = capName(String(a.last || '').trim());
       const name = (first + ' ' + last).trim() || (email ? email.split('@')[0] : 'New student');
-      const u = mkUser({ id: nid, name, role: 'Student', placed: false, online: true, registered: true, verified: false, emailOk: true, email, application: null });
-      const out = audit({ ...s, users: { ...s.users, [nid]: { ...u, clerkId: cid } }, meId: nid, authMsg: null, onboard: nid }, `New registration: ${name} (${a.provider || 'Clerk'})`);
-      return ev(out, 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
+      const base = mkUser({ id: nid, name, role: serverRole, placed: false, username: username || undefined, online: true, registered: true, verified: false, emailOk: true, email, application: null });
+      const u = { ...base, ...teach(base), application: request(null) };
+      const asked = !!(u.application && u.application.status === 'pending');
+      const out = audit({ ...s, users: { ...s.users, [nid]: { ...u, clerkId: cid } }, meId: nid, authMsg: null, onboard: nid }, `New registration: ${name}${asked ? ' (teacher request)' : ''} (${a.provider || 'Clerk'})`);
+      return ev(out, asked ? 'Welcome to LEVEL UP! Your teacher request was sent. An administrator must confirm it; until then you have a student account.' : 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
+    }
+    case 'setUsername': {
+      const x = String(a.username || '').toLowerCase();
+      if (!x || checkUsername(x)) return s;
+      return ev(audit(setU(s, { ...me, username: x }), `${me.name}: username → ${x}`), 'Username saved', 'good');
     }
     case 'signup': {
       const err = checkSignup(s, a as any);
@@ -808,6 +837,7 @@ function reducer(s: State, a: Action): State {
       const u = s.users[a.id];
       if (me.role !== 'Admin') return ev(s, 'Only administrators can review applications', 'warn');
       if (!u || !u.application || u.application.status !== 'pending' || !u.emailOk) return ev(s, 'This application is no longer pending', 'warn');
+      if (a.approve && CLERK_ON && u.clerkId) return ev(s, 'Roles are set by an administrator in the Clerk dashboard: Users → the user → Metadata → Public → {"role": "Teacher"}. The change applies at their next sign-in.', 'warn');
       if (!a.approve && String(a.note || '').trim().length < 5) return ev(s, 'Write a short reason for the rejection', 'warn');
       const app: Application = { ...u.application, status: a.approve ? 'approved' : 'rejected', reviewedBy: me.id, reviewedAt: Date.now(), note: String(a.note || '').trim().slice(0, 300) };
       const next: User = a.approve ? { ...u, role: u.role === 'Admin' ? 'Admin' : 'Teacher', application: app, level: 'C1' } : { ...u, application: app };
@@ -1017,6 +1047,7 @@ function reducer(s: State, a: Action): State {
       return audit(setU(s, { ...u, verified: !!a.verified }), `${me.name}: name of ${u.name} ${a.verified ? 'verified' : 'unverified'}`);
     }
     case 'setRole': {
+      if (CLERK_ON && s.users[a.id] && s.users[a.id].clerkId) return ev(s, 'Roles are set by an administrator in the Clerk dashboard: Users → the user → Metadata → Public → {"role": "Teacher"}. The change applies at their next sign-in.', 'warn');
       if (me.role !== 'Admin' || Object.values(DEMO).indexOf(a.id) >= 0) return s;
       return ev(audit(setU(s, { ...s.users[a.id], role: a.role }), `${me.name}: role of ${s.users[a.id].name} → ${ROLE_LABEL[a.role as Role]}`), 'Role changed', 'good');
     }
@@ -1246,6 +1277,7 @@ function LevelPrompt() {
   );
 }
 function RoleTag({ r }: { r: Role }) { return <span className="role" data-r={r}>{ROLE_LABEL[r]}</span>; }
+const roleText = (u: User) => ROLE_LABEL[u.role];
 function Bar({ v, max, h = 8, tone, className = '' }: { v: number; max: number; h?: number; tone?: string; className?: string }) {
   const p = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
   return <div className={'bar ' + className} style={{ height: h }} role="presentation"><i style={{ width: p + '%', background: tone || 'var(--accent)' }} /></div>;
@@ -4043,7 +4075,7 @@ function Friends({ initial = 'friends' }: { initial?: string }) {
       await navigator.clipboard.writeText(url); setShared('Link copied: ' + url);
     } catch (e) { setShared('Copy this link: ' + url); }
   }
-  const status = (u: User) => `${u.online ? 'Online' : 'Offline'}${u.role === 'Student' ? ` · ${u.placed ? u.level : 'not assessed'}` : ` · ${ROLE_LABEL[u.role]}`}`;
+  const status = (u: User) => `${u.online ? 'Online' : 'Offline'}${u.role === 'Student' ? ` · ${u.placed ? u.level : 'not assessed'}` : ` · ${roleText(u)}`}`;
   const row = (u: User, actions: any, sub?: string) => (
     <div key={u.id} className="fr-row">
       <Avatar u={u} size={42} />
@@ -4217,7 +4249,7 @@ function Chat({ embedded = false }: { embedded?: boolean } = {}) {
                 <Avatar u={u} size={36} />
                 <span className="min-w-0 grow" style={{ display: 'block' }}>
                   <b className="block truncate small">{dn(u)}</b>
-                  <span className="muted tiny block truncate">{last ? last.text : ROLE_LABEL[u.role as Role]}</span>
+                  <span className="muted tiny block truncate">{last ? last.text : roleText(u)}</span>
                 </span>
                 {un > 0 && <em aria-label={`${un} unread`}>{un}</em>}
               </button>
@@ -4280,7 +4312,7 @@ function PostCard({ p }: { p: Post }) {
         <Avatar u={au} size={38} />
         <div className="grow min-w-0">
           <button className="link font-semibold text-left" onClick={() => go('profile', { id: au.id })}>{dn(au)}</button>
-          <div className="muted tiny">{ROLE_LABEL[au.role as Role]}{au.role === 'Student' ? ` · ${au.level}` : ''} · {timeAgo(p.t)}</div>
+          <div className="muted tiny">{roleText(au)}{au.role === 'Student' ? ` · ${au.level}` : ''} · {timeAgo(p.t)}</div>
         </div>
         {p.kind === 'achievement' && <span className="pill graded"><Ic n="award" s={12} /> achievement</span>}
         {p.hidden && <span className="pill bad">hidden</span>}
@@ -4455,6 +4487,7 @@ function Profile() {
       )}
 
       {own && u.role === 'Student' && <ProfileEditor />}
+      {own && CLERK_ON && me.clerkId && <AccountLogin />}
       {own && canTeacherAccess(u) && <TeacherApplyCard />}
       {own && u.role === 'Student' && (
         <div className="card flex items-center justify-between gap-3 flex-wrap">
@@ -4478,6 +4511,75 @@ function Profile() {
   );
 }
 
+// Username and sign-in methods. Uniqueness is checked by Clerk's server (case-insensitive); passwords, linked Apple/Google
+// accounts and email verification are handled only inside Clerk's own account window — LEVEL UP never sees a password.
+function clerkErr(e: any): { code: string; msg: string } {
+  const x = e && e.errors && e.errors[0];
+  return { code: (x && x.code) || '', msg: (x && (x.longMessage || x.message)) || (e && e.message) || 'Something went wrong' };
+}
+function useUsernameEnabled(): boolean | null {
+  const clerk: any = useClerk();
+  const env = clerk.__internal_environment || clerk.environment || clerk.__unstable__environment;
+  const a = env && env.userSettings && env.userSettings.attributes;
+  return a && a.username ? !!a.username.enabled : null;
+}
+function AccountLogin() {
+  const { me, d } = useApp();
+  const { user } = useUser();
+  const clerk = useClerk();
+  const enabled = useUsernameEnabled();
+  const [name, setName] = useState(me.username || '');
+  const [state, setState] = useState<{ kind: 'idle' | 'busy' | 'ok' | 'bad'; msg: string }>({ kind: 'idle', msg: '' });
+  const cur = (user && user.username) || me.username || '';
+  const touched = useRef(false);
+  useEffect(() => { if (!touched.current) setName(cur); }, [cur]);
+  const typed = name.trim().toLowerCase(), same = typed === cur;
+  const err = typed && !same ? checkUsername(typed) : null;
+  const methods = user ? [
+    ...(user.emailAddresses || []).map(e => 'Email · ' + e.emailAddress),
+    ...(user.externalAccounts || []).map((x: any) => (String(x.provider || '').replace(/^oauth_/, '').replace(/^./, (c: string) => c.toUpperCase())) + (x.emailAddress ? ' · ' + x.emailAddress : '')),
+    ...(user.passwordEnabled ? ['Password'] : []), ...(user.username ? ['Username · ' + user.username] : [])
+  ] : [];
+  async function save() {
+    if (!user || err || !typed || same) return;
+    setState({ kind: 'busy', msg: 'Checking availability…' });
+    try {
+      await user.update({ username: typed });
+      d({ type: 'setUsername', username: typed });
+      setState({ kind: 'ok', msg: `"${typed}" is yours.` });
+    } catch (e) {
+      const { code, msg } = clerkErr(e);
+      setState({ kind: 'bad', msg: code === 'form_identifier_exists' ? `"${typed}" is already taken. Try another one.` : /username/i.test(msg) && /not (enabled|allowed)|unknown/i.test(msg + code) ? 'Usernames are not switched on in the sign-in service yet.' : msg });
+    }
+  }
+  return (
+    <div className="card flex flex-col gap-4" id="account-login">
+      <div>
+        <h3 className="h3">Username and sign-in</h3>
+        <p className="muted small mt-1">Your username is your public name in LEVEL UP (profile, friends, messages). It is unique: no two accounts can have the same username, whatever the letter case.</p>
+      </div>
+      {enabled === false && <div className="hintbox card"><Ic n="lock" s={16} /><div className="small">Usernames are not switched on in the sign-in service yet, so they cannot be saved. An administrator must enable them in the Clerk dashboard.</div></div>}
+      <label className="fld">Username
+        <input id="username-input" className="inp" value={name} maxLength={USERNAME_MAX} placeholder="e.g. english_master" autoComplete="username" spellCheck={false}
+          aria-invalid={!!err} aria-describedby="username-help" onChange={e => { touched.current = true; setName(e.target.value.replace(/\s/g, '')); setState({ kind: 'idle', msg: '' }); }} />
+        <span className="fld-hint" id="username-help">{USERNAME_MIN}–{USERNAME_MAX} characters: English letters, digits and "_". Starts with a letter. Availability is checked when you save.</span>
+      </label>
+      {err && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{err}</p>}
+      {state.msg && <p className="small" role="status" style={{ color: state.kind === 'bad' ? 'var(--bad)' : state.kind === 'ok' ? 'var(--good)' : undefined }}>{state.msg}</p>}
+      <div className="flex gap-2 flex-wrap">
+        <Btn kind="p" icon="check" disabled={!typed || same || !!err || state.kind === 'busy' || enabled === false} onClick={save}>{cur ? 'Change username' : 'Save username'}</Btn>
+      </div>
+      <hr className="hr" />
+      <div>
+        <h4 className="h4">Sign-in methods</h4>
+        <ul className="small mt-2 flex flex-col gap-1">{methods.length ? methods.map(m => <li key={m}>• {m}</li>) : <li className="muted">Loading…</li>}</ul>
+        <p className="muted small mt-2">Add a password (to sign in with username or email and password), or connect Apple or Google to this same account. Each new method is verified first, so no duplicate account is created and your progress, results, friends and role stay on this account.</p>
+        <Btn className="mt-3" icon="shield" onClick={() => clerk.openUserProfile()}>Manage sign-in methods</Btn>
+      </div>
+    </div>
+  );
+}
+
 function ProfileEditor() {
   const { me, s, d } = useApp();
   const [nick, setNick] = useState(me.nick || '');
@@ -4495,6 +4597,7 @@ function ProfileEditor() {
   const av = me.avatar;
   return (
     <div className="card flex flex-col gap-5">
+      {!CLERK_ON && <>
       <div>
         <h3 className="h3">Name and nickname</h3>
         <p className="muted small mt-1">Your real name was set at registration and cannot be changed. Teachers and moderators see it next to your nickname; everyone else sees the nickname. Nicknames can change once every 7 days.</p>
@@ -4516,6 +4619,7 @@ function ProfileEditor() {
         {me.nick && <Btn onClick={() => { d({ type: 'clearNick' }); setNick(''); }} disabled={wait > 0}>Remove nickname</Btn>}
       </div>
       <hr className="hr" />
+      </>}
       <div>
         <h3 className="h3">Avatar</h3>
         <p className="muted small mt-1">Preset avatars apply immediately. An uploaded photo is hidden from others until a moderator approves it.</p>
@@ -4831,7 +4935,7 @@ function Admin() {
             </table>
           </div>
         </div>
-        <p className="muted tiny">The four demo accounts keep fixed roles so the role switcher always works.</p>
+        <p className="muted tiny">Teacher, Moderator and Admin roles are assigned only in the Clerk dashboard (Users → user → Metadata → Public: {"{"}"role": "Teacher"{"}"}), so nobody can give themselves a role from the browser.</p>
       </Section>
     </Page>
   );
@@ -5296,23 +5400,61 @@ function AuthScreen() {
       <div className="auth-in">
         <div className="brand auth-brand lg:hidden"><BrandMark /><span>LEVEL UP</span></div>
         <p className="auth-sub lg:hidden">Learn. Improve. Communicate. English by CEFR levels, A1 to C2.</p>
-        {CLERK_ON
-          ? <div className="clerk-box">
-              {/* one form for both: an unknown email or a new Google/Apple account is registered automatically;
-                  Google and Apple open in a small window, so this page never navigates away */}
-              <SignIn routing="hash" withSignUp oauthFlow="popup" />
-            </div>
+        {CLERK_ON ? <AuthFlow />
           : <div className="card auth-card"><h1 className="h2">Sign-in is unavailable</h1><p className="muted small mt-1">The sign-in service is not configured for this copy of the site.</p></div>}
       </div>
     </div>
   );
 }
 
-// ---------- Clerk (Google, Apple, email code) ----------
+// ---------- Account type → Clerk (Apple, Google, email; username + password when switched on in Clerk) ----------
+// The chosen account type travels with the sign-up as Clerk unsafeMetadata.role and, as a fallback for flows that
+// leave the form (e.g. a provider window), in sessionStorage for a few minutes. An existing account always keeps its role.
+const PENDING_ROLE = 'levelup-signup-role';
+function setPendingRole(r: 'Student' | 'Teacher' | null) { try { r ? sessionStorage.setItem(PENDING_ROLE, JSON.stringify({ r, t: Date.now() })) : sessionStorage.removeItem(PENDING_ROLE); } catch (e) { /* ignore */ } }
+function pendingRole(): 'Student' | 'Teacher' | null { try { const o = JSON.parse(sessionStorage.getItem(PENDING_ROLE) || 'null'); return o && Date.now() - o.t < 30 * 60e3 && (o.r === 'Teacher' || o.r === 'Student') ? o.r : null; } catch (e) { return null; } }
+const HIDE_CLERK_FOOTER = { elements: { footerAction: { display: 'none' } } } as const;
+function AuthFlow() {
+  const [mode, setMode] = useState<'pick' | 'signup' | 'signin'>('pick');
+  const [role, setRole] = useState<'Student' | 'Teacher'>('Student');
+  useEffect(() => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }, [mode, role]); // each form starts at its first step
+  const choose = (r: 'Student' | 'Teacher') => { setRole(r); setPendingRole(r); setMode('signup'); };
+  if (mode === 'pick') return (
+    <div className="card auth-card role-pick">
+      <h1 className="h2">Create your account</h1>
+      <p className="muted small mt-1">First, choose your account type.</p>
+      <div className="role-grid mt-4">
+        {([['Student', 'book', 'I want to learn English', 'Placement test, lessons A1–C2, topic and mock tests.'], ['Teacher', 'award', 'I teach English', 'Sent as a request: an administrator confirms teachers.']] as const).map(([r, ic, t, sub]) => (
+          <button key={r} type="button" className="role-opt" onClick={() => choose(r)} aria-label={`${r} account`}>
+            <Ic n={ic} s={22} /><b>{r}</b><span className="small">{t}</span><span className="tiny muted">{sub}</span>
+          </button>
+        ))}
+      </div>
+      <p className="small mt-4 text-center">Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></p>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-3">
+      {mode === 'signup'
+        ? <div className="auth-chip"><span>Account type: <b>{role === 'Teacher' ? 'Teacher (request)' : role}</b></span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Change</button></div>
+        : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Back</button></div>}
+      <div className="clerk-box">
+        {mode === 'signup'
+          ? <SignUp key={role} routing="hash" oauthFlow="popup" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
+          : <SignIn routing="hash" oauthFlow="popup" appearance={HIDE_CLERK_FOOTER} />}
+      </div>
+      <p className="small text-center">{mode === 'signup'
+        ? <>Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></>
+        : <>New to LEVEL UP? <button type="button" className="linkbtn" onClick={() => setMode('pick')}>Create an account</button></>}</p>
+    </div>
+  );
+}
+
 function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (a: Action) => void }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const clerk = useClerk();
   const prevMe = useRef<string | null>(null);
+  const prevName = useRef<string | null>(null);
   useEffect(() => {
     if (!isLoaded) return;
     const was = prevMe.current; prevMe.current = meId;
@@ -5321,11 +5463,21 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
     if (was && !meId) { try { localStorage.setItem(OUT, '1'); } catch (e) { /* ignore */ } clerk.signOut(); return; } // "Sign out" pressed inside LEVEL UP
     let leaving = false; try { leaving = localStorage.getItem(OUT) === '1'; } catch (e) { /* ignore */ }
     if (leaving && !meId) { clerk.signOut(); return; } // finish a sign-out that was interrupted (offline or reload)
-    if (meClerk !== user.id) {
-      const ext = (user.externalAccounts || [])[0] as any;
-      d({ type: 'clerkLogin', clerkId: user.id, email: user.primaryEmailAddress?.emailAddress || '', first: user.firstName || '', last: user.lastName || '', provider: ext ? String(ext.provider || '').replace(/^oauth_/, '') : 'email' });
+    const meta = (user.unsafeMetadata || {}) as Record<string, unknown>;
+    let role = meta.role === 'Teacher' || meta.role === 'Student' ? String(meta.role) : '';
+    if (!role) {
+      // a brand-new account that left the form (provider window): take the type chosen a moment ago and store it on the account
+      const p = pendingRole(), fresh = user.createdAt && Date.now() - +new Date(user.createdAt) < 30 * 60e3;
+      if (p && fresh) { role = p; user.update({ unsafeMetadata: { ...meta, role: p } }).catch(() => { /* kept locally */ }); }
     }
-  }, [isLoaded, isSignedIn, user && user.id, meId, meClerk]);
+    if (role) setPendingRole(null);
+    if (meClerk !== user.id || prevName.current !== (user.username || '')) {
+      prevName.current = user.username || '';
+      const ext = (user.externalAccounts || [])[0] as any;
+      const pub = (user.publicMetadata || {}) as Record<string, unknown>;
+      d({ type: 'clerkLogin', clerkId: user.id, role, serverRole: String(pub.role || ''), username: user.username || '', email: user.primaryEmailAddress?.emailAddress || '', first: user.firstName || '', last: user.lastName || '', provider: ext ? String(ext.provider || '').replace(/^oauth_/, '') : 'email' });
+    }
+  }, [isLoaded, isSignedIn, user && user.id, user && user.username, meId, meClerk]);
   return null;
 }
 

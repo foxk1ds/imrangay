@@ -1516,3 +1516,15 @@ button.lb-row:hover { background: var(--surface2); }
 .order-line { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border: 1px dashed var(--line, rgba(0,0,0,.2)); border-radius: 10px; align-items: center; }
 .card-hl { border-color: var(--coral, #F07868); }
 @media (max-width: 767px) { .mock-head { top: 62px; } }
+
+/* Account type step (Student / Teacher) before the sign-in service form */
+.role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.role-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface2); color: var(--ink); cursor: pointer; min-height: 150px; transition: border-color .15s, background .15s; }
+.role-opt svg { color: var(--accent-t); }
+.role-opt b { font-size: 1.05rem; }
+.role-opt:hover, .role-opt:focus-visible { border-color: var(--accent-t); background: var(--accent-soft); outline: 2px solid transparent; }
+.role-opt:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent-t, var(--coral)); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font: inherit; }
+.auth-chip { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--page-line); color: var(--page-muted); font-size: .875rem; }
+.auth-chip b { color: var(--page-ink); }
+@media (max-width: 420px) { .role-grid { grid-template-columns: 1fr; } .role-opt { min-height: 0; } }
