@@ -1364,12 +1364,14 @@ const DRAFTS: Draft[] = [
   }
 ];
 
+const qhash = (x: string) => { let h = 2166136261; for (const ch of x) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
 const build = (d: Draft, i: number): Topic => ({
   ...d,
   level: 'A1',
   n: i + 1,
-  practice: d.practice.map((q, k) => ({ id: `${d.id}-p${k + 1}`, ...q })),
-  test: { ...d.test, questions: d.test.questions.map((q, k) => ({ id: `${d.id}-t${k + 1}`, ...q })) }
+  // ids come from the question text, so editing or reordering other questions never changes them
+  practice: d.practice.map(q => ({ id: `${d.id}-p-${qhash(q.q + JSON.stringify(q.answer))}`, ...q })),
+  test: { ...d.test, questions: d.test.questions.map(q => ({ id: `${d.id}-t-${qhash(q.q + JSON.stringify(q.answer))}`, ...q })) }
 });
 
 export const TOPICS: Topic[] = DRAFTS.map(build);

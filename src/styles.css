@@ -1515,3 +1515,4 @@ button.lb-row:hover { background: var(--surface2); }
 .topic-row:hover { border-color: var(--coral, #F07868); }
 .order-line { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border: 1px dashed var(--line, rgba(0,0,0,.2)); border-radius: 10px; align-items: center; }
 .card-hl { border-color: var(--coral, #F07868); }
+@media (max-width: 767px) { .mock-head { top: 62px; } }

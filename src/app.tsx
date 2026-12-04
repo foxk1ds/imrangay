@@ -7,6 +7,7 @@ import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkil
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
 import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
 import { TOPIC_TEST_SIZE, SKILL_NAME } from './topics/types';
+import { prepTopics, prepMock } from './topics/prepare';
 import { LESSON_DEFS as LESSON_DEFS_1, READING_DEFS as READING_DEFS_1, LISTENING_DEFS as LISTENING_DEFS_1, WRITING_TASKS as WRITING_TASKS_1, SPEAKING_DEFS as SPEAKING_DEFS_1 } from './learnContent';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
@@ -293,7 +294,7 @@ interface TestState {
   v?: number; stage?: 'items' | 'writing'; audio?: boolean; startedAt?: number;
 }
 interface TestHistoryEntry { t: number; cefr: string; confidence: string; items: number; v: number }
-interface TopicAttempt { t: number; score: number; max: number; wrong: string[]; qids: string[] }
+interface TopicAttempt { t: number; score: number; max: number; wrong: string[] }
 interface LevelMockAttempt { id: string; level: Level; t: number; seconds: number; score: number; max: number; skills: Record<string, [number, number]>; writing: { title: string; words: number; est: string | null }[]; spoken: number; verdict: string }
 interface MockAttempt { id: string; examId: string; t: number; score: number | null; max: number | null; estimate: string | null; seconds: number; detail?: any }
 interface User {
@@ -714,7 +715,11 @@ function reducer(s: State, a: Action): State {
       // newer copy from Supabase (another device): adopt it, but never let it change identity or role
       const r = a.data; if (!r || typeof r !== 'object' || Array.isArray(r)) return s;
       const lvl = LEVELS.includes(r.level) ? r.level : me.level;
-      return ev(setU(s, { ...me, ...r, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl }), 'Progress restored from your account', 'good');
+      const topics: Record<string, TopicAttempt[]> = { ...(r.topics || {}) };
+      for (const [k, v] of Object.entries(me.topics || {})) { const seen = new Set((topics[k] || []).map(x => x.t)); topics[k] = [...(topics[k] || []), ...v.filter(x => !seen.has(x.t))].sort((x, y) => x.t - y.t).slice(-10); }
+      const lmSeen = new Set((r.levelMocks || []).map((x: LevelMockAttempt) => x.id));
+      const levelMocks = [...(r.levelMocks || []), ...(me.levelMocks || []).filter(x => !lmSeen.has(x.id))].sort((x, y) => x.t - y.t).slice(-30);
+      return ev(setU(s, { ...me, ...r, topics, levelMocks, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl }), 'Progress restored from your account', 'good');
     }
     case 'clerkLogin': {
       // Clerk has already verified the email (or the Google/Apple account).
@@ -871,13 +876,17 @@ function reducer(s: State, a: Action): State {
       return ev(setU(s, { ...me, mocks: [...(me.mocks || []), at].slice(-30) }), 'Mock exam result saved', 'good');
     }
     case 'topicSave': { // Topic Tests record mastery of one topic; they never change the CEFR level
-      const list = [...((me.topics || {})[a.id] || []), a.attempt as TopicAttempt].slice(-10);
-      const u = gainXp({ ...me, topics: { ...(me.topics || {}), [a.id]: list } }, Math.min(20, a.attempt.score));
+      const prev = (me.topics || {})[a.id] || [];
+      const best = prev.reduce((m: number, x: TopicAttempt) => Math.max(m, x.score), 0);
+      const list = [...prev, a.attempt as TopicAttempt].slice(-10);
+      const u = gainXp({ ...me, topics: { ...(me.topics || {}), [a.id]: list } }, Math.min(20, Math.max(0, a.attempt.score - best))); // XP only for improving the best score
       return ev(setU(s, u), 'Topic Test result saved', 'good');
     }
     case 'levelMockSave': { // Mock Tests are practice exams; they never change the CEFR level
       const at: LevelMockAttempt = { ...a.attempt, id: uid('lm'), t: Date.now() };
-      return ev(setU(s, gainXp({ ...me, levelMocks: [...(me.levelMocks || []), at].slice(-30) }, Math.min(30, Math.round(at.score / 2)))), 'Mock Test result saved', 'good');
+      const today = dkey(new Date());
+      const again = (me.levelMocks || []).some(x => x.level === at.level && dkey(new Date(x.t)) === today);
+      return ev(setU(s, gainXp({ ...me, levelMocks: [...(me.levelMocks || []), at].slice(-30) }, again ? 0 : Math.min(30, Math.round(at.score / 2)))), 'Mock Test result saved', 'good');
     }
     case 'testReset': return setU(s, { ...me, test: null });
     case 'testSeen': return me.test ? setU(s, { ...me, test: { ...me.test, seenAt: me.test.answers.length } }) : s;
@@ -1101,6 +1110,21 @@ function assistantReply(raw: string, ctx: AiCtx): AiReply {
 // 04 · APP CONTEXT, ICONS, PRIMITIVES, HEADER / HUD, NAV, ASSISTANT
 // ============================================================
 const AppCtx = createContext<any>(null);
+// An unfinished Topic/Mock test registers a guard so in-app navigation, Back and reload ask before discarding it.
+let NAV_GUARD: string | null = null;
+function setNavGuard(msg: string | null) { NAV_GUARD = msg; }
+function passGuard() { if (!NAV_GUARD) return true; if (!window.confirm(NAV_GUARD)) return false; NAV_GUARD = null; return true; }
+if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (NAV_GUARD) { e.preventDefault(); e.returnValue = ''; } });
+function useNavGuard(active: boolean, msg: string) { useEffect(() => { setNavGuard(active ? msg : null); return () => setNavGuard(null); }, [active]); }
+// #tab, #test/mock, #learn/topic/<level>/<topic-id>
+function parseHash(h: string): { tab: string; param: any } | null {
+  const m = h.match(/^([a-z]+)(?:\/(.+))?$/); if (!m || m[1] === 'main') return null;
+  const sub = m[2] || '';
+  if (m[1] === 'test' && sub === 'mock') return { tab: 'test', param: { mock: true } };
+  const t = sub.match(/^topic\/([A-C][12])\/([a-z0-9-]+)$/); if (m[1] === 'learn' && t) return { tab: 'learn', param: { topic: t[2], l: t[1] } };
+  return { tab: m[1], param: null };
+}
+function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : ''); }
 const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
@@ -1589,6 +1613,7 @@ function Assistant() {
     setTimeout(() => { const r = assistantReply(text, ctx); setMsgs(m => [...m, { from: 'ai', text: r.text, goto: r.goto }]); setBusy(false); }, 450);
   }
   const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
+  if (ctx.inTest) return null; // no study help during placement, topic and mock tests
   return (
     <>
       <button className="ai-fab" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Study assistant">
@@ -1982,7 +2007,9 @@ function MockTest() {
   const { me, setCtx, param } = useApp();
   const t = me.test as TestState | null;
   const running = !!t && t.status === 'running';
-  const [tab, setTab] = useState<string>(param && param.mock ? 'mock' : 'placement');
+  const [tab, setTab0] = useState<string>(param && param.mock ? 'mock' : 'placement');
+  useEffect(() => { setTab0(param && param.mock ? 'mock' : 'placement'); }, [param]);
+  const setTab = (v: string) => { if (v === tab || !passGuard()) return; setTab0(v); history.replaceState(null, '', v === 'mock' ? '#test/mock' : '#test'); };
   useEffect(() => {
     setCtx({ item: null, answered: false, inTest: running });
     return () => setCtx({ item: null, answered: false, inTest: false });
@@ -2321,8 +2348,10 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   const startedAt = useRef(Date.now());
   const left = useCountdown(exam.minutes);
   const answered = qs.filter(q => ans[q.id] !== undefined && ans[q.id] !== '').length;
+  useNavGuard(!done && answered > 0, 'Leave this practice test? Your answers will not be saved.');
   const num: Record<string, number> = {}; qs.forEach((q, i) => num[q.id] = i + 1);
   function submit() {
+    setNavGuard(null);
     const score = qs.filter(q => isCorrect(q, ans[q.id] ?? null)).length;
     const seconds = Math.round((Date.now() - startedAt.current) / 1000);
     setDone({ score, seconds });
@@ -2385,7 +2414,7 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
         <Modal label="Leave the mock exam" onClose={() => setConfirmExit(false)}>
           <div className="modal-head"><h2 className="h2">Leave this practice test?</h2><button className="icon-b" aria-label="Close" onClick={() => setConfirmExit(false)}><Ic n="x" /></button></div>
           <p className="muted">Your answers in this attempt will not be saved.</p>
-          <div className="modal-actions"><Btn onClick={() => setConfirmExit(false)}>Stay</Btn><Btn kind="d" onClick={onExit}>Leave</Btn></div>
+          <div className="modal-actions"><Btn onClick={() => setConfirmExit(false)}>Stay</Btn><Btn kind="d" onClick={() => { setNavGuard(null); onExit(); }}>Leave</Btn></div>
         </Modal>
       )}
     </div>
@@ -2659,7 +2688,7 @@ function LevelBrowser({ onBack }: { onBack: () => void }) {
         <div className="flex items-center gap-3 flex-wrap">
           <Btn icon="back" onClick={() => setLvl(null)}>All levels</Btn>
           <LvChip l={lvl} /><h1 className="h1">{LEVEL_TITLE[lvl]}</h1>
-          <span className={'pill ' + (lvl === me.level ? 'accent' : review ? 'graded' : '')}>{lvl === me.level ? 'current level' : review ? 'review mode' : 'open'}</span>
+          <span className={'pill ' + (me.placed && lvl === me.level ? 'accent' : review ? 'graded' : '')}>{me.placed && lvl === me.level ? 'current level' : review ? 'review mode' : 'open'}</span>
         </div>
         {review
           ? <p className="muted">Review mode: you can solve these tasks again for practice, but they do not advance the bar to the next level and give fewer XP.</p>
@@ -2692,13 +2721,13 @@ function LevelBrowser({ onBack }: { onBack: () => void }) {
         {LEVELS.map((l, i) => {
           const locked = i > cur, n = need(l), isCur = i === cur && !!me.placed, done = i < cur;
           const left = Math.max(0, (need(me.level) || 0) - me.progress);
-          const reason = !me.placed ? 'Take the mock test to find your level' : i === cur + 1 ? `Complete ${left} more task${left === 1 ? '' : 's'} at ${me.level} to unlock ${l}` : `Unlock ${LEVELS[i - 1]} first`;
+          const reason = !me.placed ? 'Take the Placement Test to find your level' : i === cur + 1 ? `Complete ${left} more task${left === 1 ? '' : 's'} at ${me.level} to unlock ${l}` : `Unlock ${LEVELS[i - 1]} first`;
           return (
             <button key={l} className={'lvl-card ' + (locked ? 'locked ' : '') + (isCur ? 'current' : '')} aria-disabled={locked}
               onClick={() => locked ? setHint(`${l} · ${reason}`) : setLvl(l)}>
               <div className="flex items-center gap-3">
                 <LvChip l={l} /><b>{LEVEL_TITLE[l]}</b><span className="grow" />
-                {locked ? <Ic n="lock" s={16} /> : done ? <span className="pill graded">completed</span> : <span className="pill accent">current</span>}
+                {locked ? <Ic n="lock" s={16} /> : done ? <span className="pill graded">completed</span> : me.placed ? <span className="pill accent">current</span> : <span className="pill">open</span>}
               </div>
               <div className="muted small">{n ? `${n} tasks to advance` : 'Final level of the programme'} · {LESSONS.filter(x => x.level === l).length} lessons · {LESSONS.filter(x => x.level === l).reduce((a, x) => a + x.items.length, 0)} tasks</div>
               {isCur && n && <div><Bar v={me.progress} max={n} tone={`var(--l${i + 1})`} /><span className="muted tiny num">{me.progress} / {n}</span></div>}
@@ -2751,7 +2780,9 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const [levels, setLevels] = useState(false);
   const [run, setRun] = useState<{ title: string; queue: string[]; topic?: string } | null>(null);
   useEffect(() => { if (!run) setCtx({ item: null, answered: false, inTest: false }); }, [run]);
-  const [topic, setTopic] = useState<{ l: Level; id: string } | null>(null);
+  const { param } = useApp();
+  const topic: { l: Level; id: string } | null = param && param.topic ? { l: param.l, id: param.topic } : null;
+  const setTopic = (x: { l: Level; id: string } | null) => go('learn', x ? { topic: x.id, l: x.l } : null);
   if (run) return <Runner title={run.title} queue={run.queue} topic={run.topic} mode="lesson" onExit={() => setRun(null)} />;
   if (topic) return <TopicHost level={topic.l} id={topic.id} onBack={() => { setTopic(null); window.scrollTo({ top: 0 }); }} onOpen={id => setTopic({ l: topic.l, id })} />;
   if (levels) return <LevelBrowser onBack={() => setLevels(false)} />;
@@ -2925,8 +2956,8 @@ function useLevelContent(l: Level) {
   useEffect(() => {
     let live = true; setErr(false);
     Promise.all([
-      !topicCache[l] && tl ? tl().then(m => { topicCache[l] = m.TOPICS; }) : null,
-      !lmockCache[l] && ml ? ml().then(m => { lmockCache[l] = m.MOCK; }) : null
+      !topicCache[l] && tl ? tl().then(m => { topicCache[l] = prepTopics(m.TOPICS); }) : null,
+      !lmockCache[l] && ml ? ml().then(m => { lmockCache[l] = prepMock(m.MOCK); }) : null
     ]).then(() => { if (live) setTick(x => x + 1); }, () => { if (live) setErr(true); });
     return () => { live = false; };
   }, [l]);
@@ -3035,9 +3066,16 @@ function pickTopicQuestions(t: Topic, seed: string): TQ[] {
 function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; onExit: () => void; onNext: () => void }) {
   const { me, d } = useApp();
   const attempts = (me.topics || {})[t.id] || [];
-  const qs = useMemo(() => pickTopicQuestions(t, `${me.id}:${t.id}:${attempts.length}`), [t.id]);
+  const { setCtx } = useApp();
+  const qs0 = useMemo(() => pickTopicQuestions(t, `${me.id}:${t.id}:${Date.now()}`), [t.id]);
+  const [noAudio, setNoAudio] = useState(false);
+  const qs = noAudio ? qs0.filter(q => q.skill !== 'listening') : qs0;
   const [ans, setAns] = useState<Record<string, any>>({});
   const [done, setDone] = useState<null | { score: number; max: number }>(null);
+  const started = !done && Object.keys(ans).length > 0;
+  useNavGuard(started, 'Leave this Topic Test? Your answers will not be saved.');
+  useEffect(() => { setCtx({ item: null, answered: false, inTest: !done }); return () => setCtx({ item: null, answered: false, inTest: false }); }, [!!done]);
+  const exit = () => { if (started && !window.confirm('Leave this Topic Test? Your answers will not be saved.')) return; setNavGuard(null); onExit(); };
   const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
   const hasR = qs.some(q => q.skill === 'reading'), hasL = qs.some(q => q.skill === 'listening');
   function submit() {
@@ -3046,7 +3084,8 @@ function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; 
     const score = qs.reduce((a, q) => a + (tqRight(q, ans[q.id]) ? pts(q) : 0), 0);
     const wrong = qs.filter(q => !tqRight(q, ans[q.id])).map(q => q.id);
     setDone({ score, max });
-    d({ type: 'topicSave', id: t.id, attempt: { t: Date.now(), score, max, wrong, qids: qs.map(q => q.id) } });
+    setNavGuard(null);
+    d({ type: 'topicSave', id: t.id, attempt: { t: Date.now(), score, max, wrong } });
     window.scrollTo({ top: 0 });
   }
   const p = done ? pct(done.score, done.max) : 0;
@@ -3059,7 +3098,7 @@ function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; 
         <div className="row">
           {!done && <span className="muted tiny num">{answered} / {qs.length} answered</span>}
           {!done && <Btn kind="p" className="btn-sm" onClick={submit}>Submit test</Btn>}
-          <Btn className="btn-sm" onClick={onExit}>{done ? 'Back to topic' : 'Exit'}</Btn>
+          <Btn className="btn-sm" onClick={exit}>{done ? 'Back to topic' : 'Exit'}</Btn>
         </div>
       </div>
       {done && (
@@ -3077,12 +3116,12 @@ function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; 
       {hasR && t.test.reading && (
         <div className="card flex flex-col gap-2"><h3 className="h3">Reading · {t.test.reading.title}</h3><div className="mock-text" style={{ whiteSpace: 'pre-line' }}>{t.test.reading.text}</div></div>
       )}
-      {hasL && t.test.listening && (
+      {(hasL || noAudio) && t.test.listening && (
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Listening · {t.test.listening.title}</h3>
           <p className="muted tiny">Listen to the recording (you can play it twice), then answer the listening questions. The transcript appears after you submit.</p>
-          <ListenPlayer key={t.id} script={t.test.listening.script} />
-          {done && <blockquote className="passage" style={{ whiteSpace: 'pre-line' }}>{t.test.listening.script.map(l => `${l.speaker}: ${l.text}`).join('\n')}</blockquote>}
+          {noAudio ? <p className="small">Audio is not available on this device, so the listening questions are not part of this test.</p> : <ListenPlayer key={t.id} script={t.test.listening.script} onUnavailable={() => setNoAudio(true)} />}
+          {(done || noAudio) && <blockquote className="passage" style={{ whiteSpace: 'pre-line' }}>{t.test.listening.script.map(l => `${l.speaker}: ${l.text}`).join('\n')}</blockquote>}
         </div>
       )}
       <div className="card flex flex-col gap-3">
@@ -3130,7 +3169,7 @@ function TopicView({ t, next, onBack, onOpen }: { t: Topic; next: Topic | null; 
         <div><h3 className="h3">Practice</h3><p className="muted tiny">Exercises with instant feedback. They are not scored.</p></div>
         {t.practice.map((q, i) => <PracticeQ key={q.id} q={q} n={i + 1} />)}
       </div>
-      {t.task && <TaskBox task={t.task} />}
+      {t.task && <TaskBox key={t.id} task={t.task} />}
       {toReview.length > 0 && (
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Mistakes to review · last Topic Test</h3>
@@ -3182,7 +3221,8 @@ function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
 }
 
 // ---------- Level Mock Tests (one exam format per CEFR level) ----------
-function lmVerdict(p: number, l: Level) { return p >= 75 ? `secure at ${l}` : p >= 60 ? `borderline ${l}` : `below ${l}`; }
+function MockClock({ minutes }: { minutes: number }) { const left = useCountdown(minutes); return <span className={'mock-timer num' + (left < 0 ? ' over' : '')}>{left < 0 ? `Time is up ${fmtClock(left)}` : fmtClock(left)}</span>; }
+function lmVerdict(p: number, l: Level) { return p >= 75 ? `performing at ${l}` : p >= 60 ? `borderline ${l}` : `not yet at ${l}`; }
 function LevelMockCards({ onOpen }: { onOpen: (l: Level) => void }) {
   const { me } = useApp();
   const last = (l: Level) => (me.levelMocks || []).filter((m: LevelMockAttempt) => m.level === l).slice(-1)[0];
@@ -3219,22 +3259,27 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
   const [self, setSelf] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState<LevelMockAttempt | null>(null);
   const startedAt = useRef(Date.now());
-  const left = useCountdown(m.minutes);
   const rec = useRecorder();
-  const qs = m.parts.flatMap(p => p.questions);
+  const { setCtx } = useApp();
+  const [noAudio, setNoAudio] = useState(false);
+  const parts = noAudio ? m.parts.filter(p => p.skill !== 'listening') : m.parts;
+  const qs = parts.flatMap(p => p.questions);
+  const live = stage === 'auto' || stage === 'writing' || stage === 'speaking';
+  useNavGuard(live, 'Leave this Mock Test? This attempt will not be saved.');
+  useEffect(() => { setCtx({ item: null, answered: false, inTest: live }); return () => setCtx({ item: null, answered: false, inTest: false }); }, [live]);
   const num: Record<string, number> = {}; qs.forEach((q, i) => num[q.id] = i + 1);
   const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
   const go = (s: typeof stage) => { setStage(s); window.scrollTo({ top: 0 }); };
   function wTask(w: LevelMock['writing'][number]): WritingTask { return { id: w.id, band: [m.level, m.level], title: w.title, prompt: w.prompt, minWords: w.minWords, maxWords: w.maxWords, keywords: w.keywords, genre: w.genre, minutes: w.minutes }; }
   function finish() {
     const skills: Record<string, [number, number]> = {};
-    m.parts.forEach(p => p.questions.forEach(q => { const b = skills[p.skill] || (skills[p.skill] = [0, 0]); b[1] += q.points || 1; if (tqRight(q, ans[q.id])) b[0] += q.points || 1; }));
+    parts.forEach(p => p.questions.forEach(q => { const b = skills[p.skill] || (skills[p.skill] = [0, 0]); b[1] += q.points || 1; if (tqRight(q, ans[q.id])) b[0] += q.points || 1; }));
     const score = Object.values(skills).reduce((a, b) => a + b[0], 0), max = Object.values(skills).reduce((a, b) => a + b[1], 0);
     const tp = pct(score, max), minSkill = Math.min(...Object.values(skills).map(([c, n]) => pct(c, n)));
     const verdict = tp >= 75 && minSkill >= 60 ? `performing at ${m.level}` : tp >= 60 ? `borderline ${m.level}` : `not yet at ${m.level}`;
     const writing = m.writing.map(w => ({ title: w.title, words: evals[w.id] ? evals[w.id].words : 0, est: evals[w.id] ? evals[w.id].estimate : null }));
-    const at: LevelMockAttempt = { id: '', level: m.level, t: Date.now(), seconds: Math.round((Date.now() - startedAt.current) / 1000), score, max, skills, writing, spoken: rec.clips.length, verdict };
-    setSaved(at);
+    const at: LevelMockAttempt = { id: '', level: m.level, t: Date.now(), seconds: Math.round((Date.now() - startedAt.current) / 1000), score, max, skills, writing, spoken: new Set(rec.clips.map(c => c.label)).size, verdict };
+    setSaved(at); setNavGuard(null);
     d({ type: 'levelMockSave', attempt: at });
     go('result');
   }
@@ -3242,9 +3287,9 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
     <div className="card flex items-center justify-between gap-3 flex-wrap mock-head">
       <div className="min-w-0"><b>{m.title}</b><div className="muted tiny">{m.level} Mock Test · practice exam by LEVEL UP, not an official exam</div></div>
       <div className="row">
-        {stage === 'auto' && <span className={'mock-timer num' + (left < 0 ? ' over' : '')}>{left < 0 ? `Time is up ${fmtClock(left)}` : fmtClock(left)}</span>}
+        {stage === 'auto' && <MockClock minutes={m.minutes} />}
         {stage === 'auto' && <span className="muted tiny num">{answered} / {qs.length} answered</span>}
-        <Btn className="btn-sm" onClick={() => { if (stage === 'result' || stage === 'intro' || window.confirm('Leave this Mock Test? This attempt will not be saved.')) onExit(); }}>Exit</Btn>
+        <Btn className="btn-sm" onClick={() => { if (stage === 'result' || stage === 'intro' || window.confirm('Leave this Mock Test? This attempt will not be saved.')) { setNavGuard(null); onExit(); } }}>Exit</Btn>
       </div>
     </div>
   );
@@ -3267,10 +3312,11 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
   if (stage === 'auto') return (
     <div className="flex flex-col gap-4 min-w-0">
       {head}
-      {m.parts.map(p => (
+      {noAudio && <p className="card small">Audio is not available on this device, so the Listening parts are left out of this attempt and Listening is reported as not assessed.</p>}
+      {parts.map(p => (
         <div key={p.id} className="card flex flex-col gap-4">
           <div><h3 className="h3">{p.title}</h3><p className="muted small">{p.instructions}</p></div>
-          {p.script && <ListenPlayer key={p.id} script={p.script} />}
+          {p.script && <ListenPlayer key={p.id} script={p.script} onUnavailable={() => setNoAudio(true)} />}
           {p.passage && <div className="mock-text" style={{ whiteSpace: 'pre-line' }}>{p.passage}</div>}
           <div className="flex flex-col gap-3">{p.questions.map(q => <QView key={q.id} q={q} n={num[q.id]} value={ans[q.id]} onChange={v => setAns(x => ({ ...x, [q.id]: v }))} reveal={false} />)}</div>
         </div>
@@ -3334,8 +3380,8 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
   const sk = Object.entries(at.skills);
   const strong = sk.filter(([, [c, n]]) => pct(c, n) >= 75).map(([k]) => SKILL_NAME[k as TSkill]);
   const weak = sk.filter(([, [c, n]]) => pct(c, n) < 60).map(([k]) => k);
-  const weakTopics = topics.filter(t => !((me.topics || {})[t.id] || []).some((x: TopicAttempt) => pct(x.score, x.max) >= 80))
-    .filter(t => !weak.length || weak.some(k => k === 'use' || (k === 'reading' && t.test.reading) || (k === 'listening' && t.test.listening))).slice(0, 4);
+  const weakTopics = !weak.length ? [] : topics.filter(t => !((me.topics || {})[t.id] || []).some((x: TopicAttempt) => pct(x.score, x.max) >= 80))
+    .filter(t => weak.some(k => k === 'use' || (k === 'reading' && t.test.reading) || (k === 'listening' && t.test.listening))).slice(0, 4);
   const selfYes = Object.values(self).filter(v => v === 2).length;
   return (
     <div className="flex flex-col gap-4 min-w-0">
@@ -3355,6 +3401,7 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
           {m.writing.map((w, i) => (
             <div key={w.id} className="crit-row"><div className="flex justify-between gap-2"><b className="small">{/^writing/i.test(w.title) ? w.title : `Writing · ${w.title}`}</b>{at.writing[i].est ? <CefrChip l={at.writing[i].est as string} /> : <span className="muted tiny">not submitted</span>}</div><div className="muted tiny">{at.writing[i].est ? `Automatic estimate, low confidence · ${at.writing[i].words} words. A teacher's review is more reliable.` : 'No text was submitted for feedback.'}</div></div>
           ))}
+          {!at.skills.listening && m.parts.some(p => p.skill === 'listening') && <div className="crit-row"><div className="flex justify-between gap-2"><b className="small">Listening</b><span className="muted tiny">not assessed</span></div><div className="muted tiny">Audio was not available on this device.</div></div>}
           <div className="crit-row"><div className="flex justify-between gap-2"><b className="small">Speaking</b><span className="muted tiny">not scored automatically</span></div><div className="muted tiny">{at.spoken} recording{at.spoken === 1 ? '' : 's'} made · self-check: {selfYes} of 5 criteria rated “Yes”. Pronunciation and fluency need a human listener.</div></div>
         </div>
       </div>
@@ -3367,13 +3414,13 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
         </div>
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Suggested review topics · {m.level}</h3>
-          {weakTopics.length ? <ul className="list small">{weakTopics.map(t => <li key={t.id}>{t.n}. {t.title}</li>)}</ul> : <p className="muted small">You have mastered the {m.level} topics that match your weak areas.</p>}
+          {weakTopics.length ? <ul className="list small">{weakTopics.map(t => <li key={t.id}>{t.n}. {t.title}</li>)}</ul> : <p className="muted small">{weak.length ? `You have already mastered the ${m.level} topics that match your weak areas.` : 'No skill was under 60%, so no review is needed. Try the next level or keep practising new topics.'}</p>}
           <p className="muted tiny">Open them in Learn → Topic course.</p>
         </div>
       </div>
       <div className="card flex flex-col gap-3">
         <h3 className="h3">Your answers</h3>
-        {m.parts.map(p => (
+        {parts.map(p => (
           <div key={p.id} className="flex flex-col gap-3">
             <b className="small">{p.title}</b>
             {p.script && <blockquote className="passage" style={{ whiteSpace: 'pre-line' }}>{p.script.map(l => `${l.speaker}: ${l.text}`).join('\n')}</blockquote>}
@@ -3996,7 +4043,7 @@ function Friends({ initial = 'friends' }: { initial?: string }) {
       await navigator.clipboard.writeText(url); setShared('Link copied: ' + url);
     } catch (e) { setShared('Copy this link: ' + url); }
   }
-  const status = (u: User) => `${u.online ? 'Online' : 'Offline'}${u.role === 'Student' ? ` · ${u.level}` : ` · ${ROLE_LABEL[u.role]}`}`;
+  const status = (u: User) => `${u.online ? 'Online' : 'Offline'}${u.role === 'Student' ? ` · ${u.placed ? u.level : 'not assessed'}` : ` · ${ROLE_LABEL[u.role]}`}`;
   const row = (u: User, actions: any, sub?: string) => (
     <div key={u.id} className="fr-row">
       <Avatar u={u} size={42} />
@@ -4374,7 +4421,7 @@ function Profile() {
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
           <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
-          <div className="row mt-1"><span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· joined the {LEVEL_TITLE[u.level]} cohort</span>}</div>
+          <div className="row mt-1"><span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· {u.placed ? `joined the ${LEVEL_TITLE[u.level]} cohort` : 'level not assessed yet'}</span>}</div>
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
         </div>
         {me.role === 'Student' && u.role === 'Teacher' && !own && <Btn kind="p" icon="mic" onClick={() => go('speaking', { teacher: u.id })}>Send Speaking</Btn>}
@@ -5563,11 +5610,16 @@ function App() {
   const dbx = useDbSync(s, skip);
   const [nav, setNav] = useState<{ tab: string; param: any }>(() => {
     const h = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : '';
-    return { tab: /^[a-z]+$/.test(h) ? h : 'home', param: null };
+    return parseHash(h) || { tab: 'home', param: null };
   });
   useEffect(() => {
     // browser Back/Forward move between LEVEL UP pages; unknown hashes (Clerk, skip link) are ignored
-    const onPop = () => { const h = location.hash.replace(/^#\/?/, ''); if (/^[a-z]+$/.test(h) && h !== 'main') setNav({ tab: h, param: null }); else if (!h) setNav({ tab: 'home', param: null }); };
+    let cur = location.hash;
+    const onPop = () => {
+      if (NAV_GUARD && !passGuard()) { history.pushState(null, '', cur); return; }
+      cur = location.hash;
+      const h = location.hash.replace(/^#\/?/, ''); const r = parseHash(h); if (r) setNav(r); else if (!h) setNav({ tab: 'home', param: null });
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -5583,7 +5635,7 @@ function App() {
     if (s.onboard === me.id) d({ type: 'onboardDone' });
     if (me.role === 'Student' && !me.placed && askedTest.current !== me.id) { askedTest.current = me.id; setAskTest(true); }
   }, [s.onboard, me && me.id]);
-  const go = useCallback((tab: string, param: any = null) => { setNav({ tab, param }); if (location.hash !== '#' + tab) history.pushState(null, '', '#' + tab); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav({ tab, param }); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} /> : null;
   if (!me) {
     return (

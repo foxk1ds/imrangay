@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs';
 import { norm } from '../src/assessment';
 import type { TQ, Topic, LevelMock } from '../src/topics/types';
+import { prepTopics, prepMock } from '../src/topics/prepare';
 
 const LV = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2'];
 const only = process.argv[2];
@@ -43,6 +44,12 @@ function checkQ(q: TQ, where: string, needReading: boolean, needListening: boole
   } else bad(w, 'unknown type ' + (q as any).type);
 }
 
+// what students actually see (after prepare.ts): tiles never pre-solved, correct option spread across positions
+function shownChecks(where: string, qs: TQ[]) {
+  for (const q of qs) if (q.type === 'order' && (q.answer as string[]).some(a => norm(a) === norm((q.words || []).join(' ')))) bad(where + ' ' + q.id, 'tiles shown already in the correct order');
+  const mc = qs.filter(q => q.type === 'mcq' && typeof q.answer === 'number');
+  if (mc.length >= 20) { const pos = [0, 0, 0, 0, 0, 0]; mc.forEach(q => pos[q.answer as number]++); const top = Math.max(...pos); if (top / mc.length > 0.45) bad(where, `correct option clustered: ${pos.slice(0, 4).join('/')}`); }
+}
 (async () => {
   let topics = 0, questions = 0, mocks = 0;
   const lines: string[] = [];
@@ -70,6 +77,7 @@ function checkQ(q: TQ, where: string, needReading: boolean, needListening: boole
         if (t.test?.reading && !t.test.questions.some(q => q.skill === 'reading')) bad(w, 'reading text but no reading question');
         nt++; nq += (t.practice || []).length + (t.test?.questions || []).length;
       });
+      if (Array.isArray(list)) shownChecks(l, prepTopics(list).flatMap(t => [...t.practice, ...t.test.questions]));
     }
     if (existsSync(mf)) {
       const mod = await import(mf.href); const m: LevelMock = mod.MOCK;
@@ -82,6 +90,7 @@ function checkQ(q: TQ, where: string, needReading: boolean, needListening: boole
         if (!m.writing.length) bad(m.id, 'no writing task');
         if (!m.speaking.length) bad(m.id, 'no speaking task');
         mocks++;
+        shownChecks(l + ' mock', prepMock(m).parts.flatMap(p => p.questions));
       }
     }
     topics += nt; questions += nq;
