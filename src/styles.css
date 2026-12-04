@@ -1509,3 +1509,9 @@ button.lb-row:hover { background: var(--surface2); }
 .book-cover-img::before { z-index: 1; }
 .book-cover-img::after { display: none; }
 .book-cover-img .book-cover-lvl { background: rgba(20, 28, 54, .82); color: #fff; font-size: .7rem; }
+
+/* Topic course and level Mock Tests */
+.topic-row { width: 100%; text-align: left; cursor: pointer; }
+.topic-row:hover { border-color: var(--coral, #F07868); }
+.order-line { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border: 1px dashed var(--line, rgba(0,0,0,.2)); border-radius: 10px; align-items: center; }
+.card-hl { border-color: var(--coral, #F07868); }

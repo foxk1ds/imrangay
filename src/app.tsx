@@ -5,6 +5,8 @@ import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, cr
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
+import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
+import { TOPIC_TEST_SIZE, SKILL_NAME } from './topics/types';
 import { LESSON_DEFS as LESSON_DEFS_1, READING_DEFS as READING_DEFS_1, LISTENING_DEFS as LISTENING_DEFS_1, WRITING_TASKS as WRITING_TASKS_1, SPEAKING_DEFS as SPEAKING_DEFS_1 } from './learnContent';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
@@ -291,6 +293,8 @@ interface TestState {
   v?: number; stage?: 'items' | 'writing'; audio?: boolean; startedAt?: number;
 }
 interface TestHistoryEntry { t: number; cefr: string; confidence: string; items: number; v: number }
+interface TopicAttempt { t: number; score: number; max: number; wrong: string[]; qids: string[] }
+interface LevelMockAttempt { id: string; level: Level; t: number; seconds: number; score: number; max: number; skills: Record<string, [number, number]>; writing: { title: string; words: number; est: string | null }[]; spoken: number; verdict: string }
 interface MockAttempt { id: string; examId: string; t: number; score: number | null; max: number | null; estimate: string | null; seconds: number; detail?: any }
 interface User {
   id: string; name: string; role: Role; level: Level; progress: number; placed: boolean;
@@ -303,6 +307,7 @@ interface User {
   email?: string; emailOk?: boolean; application?: Application | null;
   nick?: string; nickAt?: number; avatar?: Avatar | null; verified?: boolean; registered?: boolean;
   testHistory?: TestHistoryEntry[]; mocks?: MockAttempt[];
+  topics?: Record<string, TopicAttempt[]>; levelMocks?: LevelMockAttempt[];
   clerkId?: string;
   writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
   reading?: Record<string, { para: number; pct: number; t: number }>; bookmarks?: Record<string, number[]>;
@@ -864,6 +869,15 @@ function reducer(s: State, a: Action): State {
     case 'mockSave': {
       const at: MockAttempt = { ...a.attempt, id: uid('mk'), t: Date.now() };
       return ev(setU(s, { ...me, mocks: [...(me.mocks || []), at].slice(-30) }), 'Mock exam result saved', 'good');
+    }
+    case 'topicSave': { // Topic Tests record mastery of one topic; they never change the CEFR level
+      const list = [...((me.topics || {})[a.id] || []), a.attempt as TopicAttempt].slice(-10);
+      const u = gainXp({ ...me, topics: { ...(me.topics || {}), [a.id]: list } }, Math.min(20, a.attempt.score));
+      return ev(setU(s, u), 'Topic Test result saved', 'good');
+    }
+    case 'levelMockSave': { // Mock Tests are practice exams; they never change the CEFR level
+      const at: LevelMockAttempt = { ...a.attempt, id: uid('lm'), t: Date.now() };
+      return ev(setU(s, gainXp({ ...me, levelMocks: [...(me.levelMocks || []), at].slice(-30) }, Math.min(30, Math.round(at.score / 2)))), 'Mock Test result saved', 'good');
     }
     case 'testReset': return setU(s, { ...me, test: null });
     case 'testSeen': return me.test ? setU(s, { ...me, test: { ...me.test, seenAt: me.test.answers.length } }) : s;
@@ -1975,7 +1989,7 @@ function MockTest() {
   }, [running]);
   return (
     <div className="flex flex-col gap-5 min-w-0">
-      <Tabs value={tab} onChange={setTab} label="Tests" items={[['placement', running ? 'Placement test (in progress)' : 'Placement test'], ['mock', 'Mock exams']]} />
+      <Tabs value={tab} onChange={setTab} label="Tests" items={[['placement', running ? 'Placement test (in progress)' : 'Placement test'], ['mock', 'Mock Tests']]} />
       {tab === 'mock' ? <MockHub /> : <PlacementPanel onMock={() => setTab('mock')} />}
     </div>
   );
@@ -2170,6 +2184,7 @@ function PlacementResultView({ onMock }: { onMock: () => void }) {
               <div className="min-w-0"><h2 className="h1">{p.belowA1 ? 'Starting point: A1' : CEFR_TITLE[p.cefr]}</h2><p className="muted">{p.belowA1 ? 'A1 is not yet secure. The course starts with the A1 basics.' : CEFR_CAN_DO[p.cefr]}</p></div>
             </div>
             <p className="small"><b>Confidence: {confLabel}.</b> <span className="muted">{p.confidenceNote}</span></p>
+            <p className="small"><b>Recommended starting level: {p.belowA1 ? 'A1' : p.cefr}.</b> <span className="muted">Start the Topic course in Learn at this level.</span></p>
             {p.nearNext && CI(p.cefr) < 5 && <p className="small muted">You answered some {CEFR[CI(p.cefr) + 1]} questions correctly, so you may be close to the next level.</p>}
             <p className="muted small">Your level in LEVEL UP: <b>{me.level}</b>{LI(r.level) < LI(me.level) ? ' — the new estimate is below your current course level, so the course level was not lowered.' : '.'}</p>
             <span className="muted tiny">Estimate, not an official certificate · {p.items} questions answered</span>
@@ -2254,14 +2269,18 @@ function PlacementResultView({ onMock }: { onMock: () => void }) {
 function MockHub() {
   const { me } = useApp();
   const [open, setOpen] = useState<string | null>(null);
+  const [lvMock, setLvMock] = useState<Level | null>(null);
   const exam = MOCK_EXAMS.find(e => e.id === open);
+  if (lvMock) return <LevelMockHost level={lvMock} onExit={() => { setLvMock(null); window.scrollTo({ top: 0 }); }} />;
   if (exam) {
     const exit = () => { setOpen(null); window.scrollTo({ top: 0 }); };
     return exam.skill === 'writing' ? <MockWriting exam={exam} onExit={exit} /> : exam.skill === 'speaking' ? <MockSpeaking exam={exam} onExit={exit} /> : <MockQA exam={exam} onExit={exit} />;
   }
   const last = (id: string) => (me.mocks || []).filter(m => m.examId === id).slice(-1)[0];
   return (
-    <Page title="Mock exams" subtitle="IELTS-inspired practice for all four skills. These are practice tests written by LEVEL UP — not official IELTS exams — and scores are estimates.">
+    <Page title="Mock Tests" subtitle="Practice exams written by LEVEL UP. They are not official CEFR, Cambridge or IELTS exams, scores are estimates, and they never change your CEFR level.">
+      <LevelMockCards onOpen={l => { setLvMock(l); window.scrollTo({ top: 0 }); }} />
+      <Section title="Skill practice exams · IELTS-inspired" sub="Single-skill exams in an IELTS-like format for B1–C2 learners.">
       <div className="grid gap-4 md:grid-cols-2">
         {MOCK_EXAMS.map(e => {
           const l = last(e.id);
@@ -2276,6 +2295,7 @@ function MockHub() {
           );
         })}
       </div>
+      </Section>
     </Page>
   );
 }
@@ -2731,7 +2751,9 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const [levels, setLevels] = useState(false);
   const [run, setRun] = useState<{ title: string; queue: string[]; topic?: string } | null>(null);
   useEffect(() => { if (!run) setCtx({ item: null, answered: false, inTest: false }); }, [run]);
+  const [topic, setTopic] = useState<{ l: Level; id: string } | null>(null);
   if (run) return <Runner title={run.title} queue={run.queue} topic={run.topic} mode="lesson" onExit={() => setRun(null)} />;
+  if (topic) return <TopicHost level={topic.l} id={topic.id} onBack={() => { setTopic(null); window.scrollTo({ top: 0 }); }} onOpen={id => setTopic({ l: topic.l, id })} />;
   if (levels) return <LevelBrowser onBack={() => setLevels(false)} />;
   const cur = LI(me.level), n = need(me.level), nxt = LEVELS[cur + 1];
   const isOpen = (l: Level) => LI(l) <= cur;
@@ -2797,13 +2819,15 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
         </button>
         <button className="card learn-review" onClick={() => go('test', { mock: true })}>
           <Ic n="test" s={20} />
-          <span className="grow min-w-0"><b className="small">Mock exams</b><span className="muted tiny">Exam-style Reading, Listening, Writing and Speaking.</span></span>
+          <span className="grow min-w-0"><b className="small">Mock Tests</b><span className="muted tiny">A practice exam for each level, A1 to C2.</span></span>
           <Ic n="arrowR" s={16} />
         </button>
         {next
           ? <Btn kind="p" className="btn-lg btn-pill" onClick={() => start(next)}>Continue learning <Ic n="arrowR" s={16} /></Btn>
           : <Btn kind="p" className="btn-lg btn-pill" onClick={() => setLevels(true)}>Browse all levels <Ic n="arrowR" s={16} /></Btn>}
       </div>
+
+      <TopicCourse onOpen={(l, id) => { setTopic({ l, id }); window.scrollTo({ top: 0 }); }} />
 
       <div ref={panelRef} />
       {skill && <h2 className="h2">{SKILL_TABS.find(x => x[0] === skill)![1]}</h2>}
@@ -2885,6 +2909,482 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   );
 }
 
+
+// ---------- Topic course (A1–C2): study → practise → Topic Test. Level Mock Tests. ----------
+// Content lives in src/topics/<level>.ts and src/levelMocks/<level>.ts and is loaded per level on demand.
+// Topic Tests and Mock Tests never change the student's CEFR level: only the Placement Test sets it.
+const TOPIC_MODS = import.meta.glob<{ TOPICS: Topic[] }>('./topics/[abc][12].ts');
+const LMOCK_MODS = import.meta.glob<{ MOCK: LevelMock }>('./levelMocks/[abc][12].ts');
+const topicCache: Partial<Record<Level, Topic[]>> = {};
+const lmockCache: Partial<Record<Level, LevelMock>> = {};
+function useLevelContent(l: Level) {
+  const k = l.toLowerCase();
+  const tl = TOPIC_MODS[`./topics/${k}.ts`], ml = LMOCK_MODS[`./levelMocks/${k}.ts`];
+  const [, setTick] = useState(0);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true; setErr(false);
+    Promise.all([
+      !topicCache[l] && tl ? tl().then(m => { topicCache[l] = m.TOPICS; }) : null,
+      !lmockCache[l] && ml ? ml().then(m => { lmockCache[l] = m.MOCK; }) : null
+    ]).then(() => { if (live) setTick(x => x + 1); }, () => { if (live) setErr(true); });
+    return () => { live = false; };
+  }, [l]);
+  return { topics: topicCache[l] || null, mock: lmockCache[l] || null, hasTopics: !!tl, hasMock: !!ml, err };
+}
+const TQ_SKILL_ORDER: Record<string, number> = { vocab: 0, grammar: 1, use: 2, reading: 3, listening: 4 };
+function tqValueText(q: TQ, v: any): string | number | null {
+  if (q.type === 'order') return Array.isArray(v) && v.length ? v.map((i: number) => (q.words as string[])[i]).join(' ') : null;
+  return v === undefined ? null : v;
+}
+function tqRight(q: TQ, v: any) { return isCorrect(q, tqValueText(q, v)); }
+function tqAnswerText(q: TQ) {
+  if (typeof q.answer === 'number') return (q.options || [])[q.answer];
+  return q.answer[0];
+}
+function masteryOf(p: number) { return p >= 80 ? 'Mastered' : p >= 60 ? 'Nearly there' : 'Needs review'; }
+
+function QView({ q, n, value, onChange, reveal }: { q: TQ; n?: number; value: any; onChange: (v: any) => void; reveal: boolean }) {
+  const right = reveal ? tqRight(q, value) : null;
+  const words = q.words || [];
+  const picked: number[] = Array.isArray(value) ? value : [];
+  return (
+    <div className={'mq' + (reveal ? (right ? ' ok' : ' bad') : '')}>
+      <p className="small">{n ? <b className="num">{n}. </b> : null}{q.type === 'error' ? <span className="muted">Find the mistake · </span> : null}{q.q}</p>
+      {q.type === 'gap' && (
+        <input className="inp mq-inp" value={(value as string) || ''} disabled={reveal} onChange={e => onChange(e.target.value)} placeholder="your answer" aria-label={`Answer ${n || ''}`} autoComplete="off" spellCheck={false} />
+      )}
+      {(q.type === 'mcq' || q.type === 'error') && (
+        <div className="mq-opts" role="radiogroup" aria-label={`Question ${n || ''}`}>
+          {(q.options || []).map((o, i) => (
+            <button key={i} role="radio" aria-checked={value === i} disabled={reveal}
+              className={'opt mq-opt ' + (value === i ? 'sel ' : '') + (reveal && i === q.answer ? 'right' : reveal && value === i ? 'wrong' : '')}
+              onClick={() => onChange(i)}>{q.type === 'error' ? o : `${String.fromCharCode(65 + i)}. ${o}`}</button>
+          ))}
+        </div>
+      )}
+      {q.type === 'order' && (
+        <div className="flex flex-col gap-2">
+          <div className="order-line" aria-label="Your sentence">
+            {picked.length ? picked.map((i, k) => (
+              <button key={k} className="opt mq-opt sel" disabled={reveal} onClick={() => onChange(picked.filter((_, x) => x !== k))} aria-label={`Remove ${words[i]}`}>{words[i]}</button>
+            )) : <span className="muted tiny">Tap the words in the right order.</span>}
+          </div>
+          <div className="mq-opts">
+            {words.map((w, i) => picked.includes(i) ? null : (
+              <button key={i} className="opt mq-opt" disabled={reveal} onClick={() => onChange([...picked, i])}>{w}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {reveal && (
+        <p className="tiny mq-fb"><b>{right ? 'Correct.' : q.type === 'error' ? `The mistake is “${tqAnswerText(q)}”.` : `Answer: ${tqAnswerText(q)}.`}</b> {q.explain} <span className="muted">· {SKILL_NAME[q.skill]}</span></p>
+      )}
+    </div>
+  );
+}
+function PracticeQ({ q, n }: { q: TQ; n: number }) {
+  const [v, setV] = useState<any>(undefined);
+  const [shown, setShown] = useState(false);
+  const empty = v === undefined || v === '' || (Array.isArray(v) && !v.length);
+  return (
+    <div className="flex flex-col gap-1">
+      <QView q={q} n={n} value={v} onChange={setV} reveal={shown} />
+      <div className="row">{!shown ? <Btn className="btn-sm" disabled={empty} onClick={() => setShown(true)}>Check</Btn> : <Btn className="btn-sm" kind="ghost" onClick={() => { setV(undefined); setShown(false); }}>Try again</Btn>}</div>
+    </div>
+  );
+}
+function TaskBox({ task }: { task: NonNullable<Topic['task']> }) {
+  const [text, setText] = useState('');
+  const [ticks, setTicks] = useState<Record<number, boolean>>({});
+  const rec = useRecorder();
+  const words = wordsIn(text);
+  return (
+    <div className="card flex flex-col gap-3">
+      <h3 className="h3">{task.kind === 'writing' ? 'Practical task · Writing' : 'Practical task · Speaking'}</h3>
+      <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.prompt}</p>
+      {task.kind === 'writing' ? (
+        <>
+          <textarea className="inp" rows={6} value={text} onChange={e => setText(e.target.value)} aria-label="Your text" placeholder="Write here" />
+          <span className={'tiny num ' + (task.minWords && words >= task.minWords ? '' : 'muted')}>{words} words{task.minWords ? ` · aim for at least ${task.minWords}` : ''}</span>
+        </>
+      ) : rec.supported ? (
+        <div className="flex flex-col gap-2">
+          <div className="row">{rec.on ? <Btn kind="d" onClick={() => rec.stop()}>Stop recording</Btn> : <Btn icon="mic" onClick={() => rec.start('Answer')}>Record your answer</Btn>}</div>
+          {rec.err && <p className="tiny" role="alert">{rec.err}</p>}
+          {rec.clips.map((c, i) => <audio key={i} controls src={c.url} className="w-full" />)}
+        </div>
+      ) : <p className="muted small">Recording is not supported in this browser. Say your answer aloud, then use the checklist.</p>}
+      <div className="flex flex-col gap-1">
+        <b className="small">Check your answer yourself</b>
+        {task.checklist.map((c, i) => (
+          <label key={i} className="small flex gap-2 items-start"><input type="checkbox" checked={!!ticks[i]} onChange={e => setTicks(x => ({ ...x, [i]: e.target.checked }))} /> <span>{c}</span></label>
+        ))}
+        <span className="muted tiny">This task is self-checked and does not count towards the Topic Test score.</span>
+      </div>
+    </div>
+  );
+}
+function pickTopicQuestions(t: Topic, seed: string): TQ[] {
+  const pool = t.test.questions;
+  const sh = seededShuffle(pool, seed).items;
+  const must = [...sh.filter(q => q.skill === 'listening').slice(0, 3), ...sh.filter(q => q.skill === 'reading').slice(0, 3)];
+  const chosen = new Set([...must, ...sh.filter(q => !must.includes(q))].slice(0, Math.min(TOPIC_TEST_SIZE, pool.length)));
+  return pool.filter(q => chosen.has(q)).sort((a, b) => (TQ_SKILL_ORDER[a.skill] - TQ_SKILL_ORDER[b.skill]) || (a.difficulty - b.difficulty));
+}
+function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; onExit: () => void; onNext: () => void }) {
+  const { me, d } = useApp();
+  const attempts = (me.topics || {})[t.id] || [];
+  const qs = useMemo(() => pickTopicQuestions(t, `${me.id}:${t.id}:${attempts.length}`), [t.id]);
+  const [ans, setAns] = useState<Record<string, any>>({});
+  const [done, setDone] = useState<null | { score: number; max: number }>(null);
+  const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
+  const hasR = qs.some(q => q.skill === 'reading'), hasL = qs.some(q => q.skill === 'listening');
+  function submit() {
+    const pts = (q: TQ) => q.points || 1;
+    const max = qs.reduce((a, q) => a + pts(q), 0);
+    const score = qs.reduce((a, q) => a + (tqRight(q, ans[q.id]) ? pts(q) : 0), 0);
+    const wrong = qs.filter(q => !tqRight(q, ans[q.id])).map(q => q.id);
+    setDone({ score, max });
+    d({ type: 'topicSave', id: t.id, attempt: { t: Date.now(), score, max, wrong, qids: qs.map(q => q.id) } });
+    window.scrollTo({ top: 0 });
+  }
+  const p = done ? pct(done.score, done.max) : 0;
+  const bySkill: Record<string, [number, number]> = {};
+  if (done) qs.forEach(q => { const b = bySkill[q.skill] || (bySkill[q.skill] = [0, 0]); b[1]++; if (tqRight(q, ans[q.id])) b[0]++; });
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      <div className="card flex items-center justify-between gap-3 flex-wrap mock-head">
+        <div className="min-w-0"><b>Topic Test · {t.title}</b><div className="muted tiny">{t.level} · topic {t.n} · {qs.length} questions · checks what you studied in this topic</div></div>
+        <div className="row">
+          {!done && <span className="muted tiny num">{answered} / {qs.length} answered</span>}
+          {!done && <Btn kind="p" className="btn-sm" onClick={submit}>Submit test</Btn>}
+          <Btn className="btn-sm" onClick={onExit}>{done ? 'Back to topic' : 'Exit'}</Btn>
+        </div>
+      </div>
+      {done && (
+        <div className="card flex flex-col gap-3">
+          <div className="flex items-center gap-3 flex-wrap"><h2 className="h2">Score: {done.score} / {done.max} · {p}%</h2><span className="pill">{masteryOf(p)}</span></div>
+          <div className="grid gap-2 sm:grid-cols-2">{Object.entries(bySkill).map(([k, [c, n]]) => <div key={k} className="crit-row small flex justify-between"><span>{SKILL_NAME[k as TSkill]}</span><b className="num">{c} / {n}</b></div>)}</div>
+          <p className="small">{p >= 80 ? 'You have mastered this topic.' : p >= 60 ? 'Almost there. Review the mistakes below, then try again.' : 'Study the topic again — vocabulary, grammar and practice — then retake the test.'} <span className="muted">{qs.length - Object.values(bySkill).reduce((a, b) => a + b[0], 0)} mistakes to review.</span></p>
+          <p className="muted tiny">Topic Tests check this topic only. They do not change your CEFR level.</p>
+          <div className="row">
+            {p >= 80 && next ? <Btn kind="p" onClick={onNext}>Next topic: {next.title} <Ic n="arrowR" s={16} /></Btn> : <Btn kind="p" onClick={onExit}>Review the topic</Btn>}
+            <Btn onClick={onExit}>Back to topic</Btn>
+          </div>
+        </div>
+      )}
+      {hasR && t.test.reading && (
+        <div className="card flex flex-col gap-2"><h3 className="h3">Reading · {t.test.reading.title}</h3><div className="mock-text" style={{ whiteSpace: 'pre-line' }}>{t.test.reading.text}</div></div>
+      )}
+      {hasL && t.test.listening && (
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Listening · {t.test.listening.title}</h3>
+          <p className="muted tiny">Listen to the recording (you can play it twice), then answer the listening questions. The transcript appears after you submit.</p>
+          <ListenPlayer key={t.id} script={t.test.listening.script} />
+          {done && <blockquote className="passage" style={{ whiteSpace: 'pre-line' }}>{t.test.listening.script.map(l => `${l.speaker}: ${l.text}`).join('\n')}</blockquote>}
+        </div>
+      )}
+      <div className="card flex flex-col gap-3">
+        {qs.map((q, i) => <QView key={q.id} q={q} n={i + 1} value={ans[q.id]} onChange={v => setAns(x => ({ ...x, [q.id]: v }))} reveal={!!done} />)}
+      </div>
+      {!done && <div className="row"><Btn kind="p" onClick={submit}>Submit test</Btn><span className="muted tiny">Unanswered questions count as wrong.</span></div>}
+    </div>
+  );
+}
+function TopicView({ t, next, onBack, onOpen }: { t: Topic; next: Topic | null; onBack: () => void; onOpen: (id: string) => void }) {
+  const { me } = useApp();
+  const [mode, setMode] = useState<'study' | 'test'>('study');
+  useEffect(() => { setMode('study'); window.scrollTo({ top: 0 }); }, [t.id]);
+  const att = (me.topics || {})[t.id] || [];
+  const last = att[att.length - 1];
+  const best = att.reduce((a: number, x: TopicAttempt) => Math.max(a, pct(x.score, x.max)), 0);
+  if (mode === 'test') return <TopicTest key={t.id} t={t} next={next} onExit={() => { setMode('study'); window.scrollTo({ top: 0 }); }} onNext={() => next && onOpen(next.id)} />;
+  const pool = [...t.practice, ...t.test.questions];
+  const toReview = last ? last.wrong.map(id => pool.find(q => q.id === id)).filter(Boolean) as TQ[] : [];
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      <div><Btn className="btn-sm" kind="ghost" onClick={onBack}>← All topics</Btn></div>
+      <header className="card flex flex-col gap-2">
+        <div className="flex items-center gap-2 flex-wrap"><LvChip l={t.level} /><span className="muted tiny">Topic {t.n}</span>{att.length > 0 && <span className="pill">{masteryOf(best)} · best {best}%</span>}</div>
+        <h1 className="h1">{t.title}</h1>
+        <p className="muted">{t.objective}</p>
+        <div className="row"><Btn kind="p" onClick={() => setMode('test')}>Start Topic Test <Ic n="arrowR" s={16} /></Btn>{att.length > 0 && <span className="muted tiny">{att.length} attempt{att.length === 1 ? '' : 's'} · last {pct(last.score, last.max)}% {timeAgo(last.t)}</span>}</div>
+      </header>
+      <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Vocabulary</h3>
+          <ul className="list small">{t.vocab.map(v => <li key={v.w}><b>{v.w}</b> — <span className="muted">{v.m}</span></li>)}</ul>
+        </div>
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Grammar · {t.grammar.title}</h3>
+          <p className="small">{t.grammar.text}</p>
+          <ul className="list small">{t.grammar.ex.map(x => <li key={x}>{x}</li>)}</ul>
+        </div>
+      </div>
+      <div className="card flex flex-col gap-2">
+        <h3 className="h3">Examples</h3>
+        <ul className="list small">{t.examples.map(x => <li key={x}>{x}</li>)}</ul>
+      </div>
+      <div className="card flex flex-col gap-3">
+        <div><h3 className="h3">Practice</h3><p className="muted tiny">Exercises with instant feedback. They are not scored.</p></div>
+        {t.practice.map((q, i) => <PracticeQ key={q.id} q={q} n={i + 1} />)}
+      </div>
+      {t.task && <TaskBox task={t.task} />}
+      {toReview.length > 0 && (
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Mistakes to review · last Topic Test</h3>
+          <ul className="list small">{toReview.map(q => <li key={q.id}>{q.q} <span className="muted">— {q.type === 'error' ? `mistake: “${tqAnswerText(q)}”` : `answer: ${tqAnswerText(q)}`}. {q.explain}</span></li>)}</ul>
+        </div>
+      )}
+      <div className="row"><Btn kind="p" onClick={() => { setMode('test'); window.scrollTo({ top: 0 }); }}>Start Topic Test <Ic n="arrowR" s={16} /></Btn>{next && <Btn kind="ghost" onClick={() => onOpen(next.id)}>Next topic: {next.title}</Btn>}</div>
+    </div>
+  );
+}
+function TopicHost({ level, id, onBack, onOpen }: { level: Level; id: string; onBack: () => void; onOpen: (id: string) => void }) {
+  const { topics, err } = useLevelContent(level);
+  if (err) return <Empty title="Could not load this topic" text="Check your connection and try again." action={<Btn onClick={onBack}>Back</Btn>} />;
+  if (!topics) return <p className="muted small">Loading…</p>;
+  const i = topics.findIndex(x => x.id === id);
+  if (i < 0) return <Empty title="Topic not found" action={<Btn onClick={onBack}>Back</Btn>} />;
+  return <TopicView t={topics[i]} next={topics[i + 1] || null} onBack={onBack} onOpen={onOpen} />;
+}
+function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
+  const { me } = useApp();
+  const [lv, setLv] = useState<Level>(me.placed ? me.level : 'A1');
+  const { topics, hasTopics, err } = useLevelContent(lv);
+  const done = (id: string) => { const a = (me.topics || {})[id] || []; return a.length ? a.reduce((m: number, x: TopicAttempt) => Math.max(m, pct(x.score, x.max)), 0) : null; };
+  const mastered = (topics || []).filter(t => (done(t.id) || 0) >= 80).length;
+  return (
+    <Section title="Topic course" sub="Study one topic at a time, practise, then take its Topic Test. Topic Tests check what you studied — they do not change your CEFR level.">
+      <Tabs value={lv} onChange={v => setLv(v as Level)} label="Topic level" items={LEVELS.map(l => [l, me.placed && l === me.level ? `${l} · your level` : l] as [string, string])} />
+      {!hasTopics ? <p className="muted small">Topics for {lv} are not available yet.</p>
+        : err ? <p className="muted small">Could not load the topics. Check your connection.</p>
+        : !topics ? <p className="muted small">Loading…</p>
+        : (
+          <div className="flex flex-col gap-2">
+            <span className="muted tiny num">{LEVEL_TITLE[lv]} · {topics.length} topics · {mastered} mastered</span>
+            {topics.map(t => {
+              const b = done(t.id);
+              return (
+                <button key={t.id} className="lesson-row topic-row" onClick={() => onOpen(lv, t.id)}>
+                  <span className="num muted" style={{ minWidth: 22 }}>{t.n}</span>
+                  <span className="grow min-w-0 flex flex-col"><b className="small">{t.title}</b><span className="muted tiny">{t.objective}</span></span>
+                  <span className="muted tiny whitespace-nowrap">{b === null ? 'not started' : `${masteryOf(b)} · ${b}%`}</span>
+                  <Ic n="arrowR" s={16} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+    </Section>
+  );
+}
+
+// ---------- Level Mock Tests (one exam format per CEFR level) ----------
+function lmVerdict(p: number, l: Level) { return p >= 75 ? `secure at ${l}` : p >= 60 ? `borderline ${l}` : `below ${l}`; }
+function LevelMockCards({ onOpen }: { onOpen: (l: Level) => void }) {
+  const { me } = useApp();
+  const last = (l: Level) => (me.levelMocks || []).filter((m: LevelMockAttempt) => m.level === l).slice(-1)[0];
+  return (
+    <Section title="Mock Tests by level" sub="A full practice exam for each CEFR level: Use of English, Reading, Listening, Writing and Speaking. Choose the level you want to practise.">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {LEVELS.map(l => {
+          const a = last(l);
+          return (
+            <div key={l} className={'card flex flex-col gap-2' + (me.placed && l === me.level ? ' card-hl' : '')}>
+              <div className="flex items-center justify-between gap-2"><h3 className="h3">{l} Mock Test</h3><LvChip l={l} /></div>
+              <p className="muted small">{LEVEL_TITLE[l]}{me.placed && l === me.level ? ' · your level' : ''}</p>
+              {a && <p className="tiny">Last attempt {timeAgo(a.t)}: {a.score} / {a.max} · {a.verdict}</p>}
+              <div className="mt-auto pt-1"><Btn kind={me.placed && l === me.level ? 'p' : undefined} onClick={() => onOpen(l)}>{a ? 'Start Mock Test again' : 'Start Mock Test'}</Btn></div>
+            </div>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
+function LevelMockHost({ level, onExit }: { level: Level; onExit: () => void }) {
+  const { mock, topics, err } = useLevelContent(level);
+  if (err) return <Empty title="Could not load this Mock Test" text="Check your connection and try again." action={<Btn onClick={onExit}>Back</Btn>} />;
+  if (!mock) return <p className="muted small">Loading…</p>;
+  return <LevelMockRun m={mock} topics={topics || []} onExit={onExit} />;
+}
+function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; onExit: () => void }) {
+  const { d, me } = useApp();
+  const [stage, setStage] = useState<'intro' | 'auto' | 'writing' | 'speaking' | 'result'>('intro');
+  const [ans, setAns] = useState<Record<string, any>>({});
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [evals, setEvals] = useState<Record<string, WritingEval>>({});
+  const [self, setSelf] = useState<Record<string, number>>({});
+  const [saved, setSaved] = useState<LevelMockAttempt | null>(null);
+  const startedAt = useRef(Date.now());
+  const left = useCountdown(m.minutes);
+  const rec = useRecorder();
+  const qs = m.parts.flatMap(p => p.questions);
+  const num: Record<string, number> = {}; qs.forEach((q, i) => num[q.id] = i + 1);
+  const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
+  const go = (s: typeof stage) => { setStage(s); window.scrollTo({ top: 0 }); };
+  function wTask(w: LevelMock['writing'][number]): WritingTask { return { id: w.id, band: [m.level, m.level], title: w.title, prompt: w.prompt, minWords: w.minWords, maxWords: w.maxWords, keywords: w.keywords, genre: w.genre, minutes: w.minutes }; }
+  function finish() {
+    const skills: Record<string, [number, number]> = {};
+    m.parts.forEach(p => p.questions.forEach(q => { const b = skills[p.skill] || (skills[p.skill] = [0, 0]); b[1] += q.points || 1; if (tqRight(q, ans[q.id])) b[0] += q.points || 1; }));
+    const score = Object.values(skills).reduce((a, b) => a + b[0], 0), max = Object.values(skills).reduce((a, b) => a + b[1], 0);
+    const tp = pct(score, max), minSkill = Math.min(...Object.values(skills).map(([c, n]) => pct(c, n)));
+    const verdict = tp >= 75 && minSkill >= 60 ? `performing at ${m.level}` : tp >= 60 ? `borderline ${m.level}` : `not yet at ${m.level}`;
+    const writing = m.writing.map(w => ({ title: w.title, words: evals[w.id] ? evals[w.id].words : 0, est: evals[w.id] ? evals[w.id].estimate : null }));
+    const at: LevelMockAttempt = { id: '', level: m.level, t: Date.now(), seconds: Math.round((Date.now() - startedAt.current) / 1000), score, max, skills, writing, spoken: rec.clips.length, verdict };
+    setSaved(at);
+    d({ type: 'levelMockSave', attempt: at });
+    go('result');
+  }
+  const head = (
+    <div className="card flex items-center justify-between gap-3 flex-wrap mock-head">
+      <div className="min-w-0"><b>{m.title}</b><div className="muted tiny">{m.level} Mock Test · practice exam by LEVEL UP, not an official exam</div></div>
+      <div className="row">
+        {stage === 'auto' && <span className={'mock-timer num' + (left < 0 ? ' over' : '')}>{left < 0 ? `Time is up ${fmtClock(left)}` : fmtClock(left)}</span>}
+        {stage === 'auto' && <span className="muted tiny num">{answered} / {qs.length} answered</span>}
+        <Btn className="btn-sm" onClick={() => { if (stage === 'result' || stage === 'intro' || window.confirm('Leave this Mock Test? This attempt will not be saved.')) onExit(); }}>Exit</Btn>
+      </div>
+    </div>
+  );
+  if (stage === 'intro') return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {head}
+      <div className="card flex flex-col gap-3">
+        <h2 className="h2">{m.title}</h2>
+        <p className="small">{m.format}</p>
+        <ol className="list small">
+          <li>Use of English, Reading and Listening — automatically marked ({qs.length} questions, about {m.minutes} minutes).</li>
+          <li>Writing — {m.writing.map(w => `${w.title} (${w.minWords}–${w.maxWords} words)`).join('; ')}. Automatic feedback with low confidence.</li>
+          <li>Speaking — {m.speaking.length} parts. You record yourself and check your answer; speaking is not scored automatically.</li>
+        </ol>
+        <p className="muted tiny">The result shows how you performed on this {m.level} practice exam. It does not change your CEFR level and is not a CEFR certificate or an IELTS/Cambridge result.</p>
+        <div className="row"><Btn kind="p" onClick={() => { startedAt.current = Date.now(); go('auto'); }}>Begin the exam <Ic n="arrowR" s={16} /></Btn></div>
+      </div>
+    </div>
+  );
+  if (stage === 'auto') return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {head}
+      {m.parts.map(p => (
+        <div key={p.id} className="card flex flex-col gap-4">
+          <div><h3 className="h3">{p.title}</h3><p className="muted small">{p.instructions}</p></div>
+          {p.script && <ListenPlayer key={p.id} script={p.script} />}
+          {p.passage && <div className="mock-text" style={{ whiteSpace: 'pre-line' }}>{p.passage}</div>}
+          <div className="flex flex-col gap-3">{p.questions.map(q => <QView key={q.id} q={q} n={num[q.id]} value={ans[q.id]} onChange={v => setAns(x => ({ ...x, [q.id]: v }))} reveal={false} />)}</div>
+        </div>
+      ))}
+      <div className="row"><Btn kind="p" onClick={() => go('writing')}>Submit and go to Writing <Ic n="arrowR" s={16} /></Btn><span className="muted tiny">Unanswered questions count as wrong. You cannot change answers after this step.</span></div>
+    </div>
+  );
+  if (stage === 'writing') return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {head}
+      {m.writing.map(w => {
+        const tx = texts[w.id] || '', words = wordsIn(tx), r = evals[w.id];
+        return (
+          <div key={w.id} className="card flex flex-col gap-3">
+            <h3 className="h3">{/^writing/i.test(w.title) ? w.title : `Writing · ${w.title}`}</h3>
+            <p className="mock-text" style={{ whiteSpace: 'pre-line' }}>{w.prompt}</p>
+            <p className="muted tiny">{w.minWords}–{w.maxWords} words · about {w.minutes} minutes · assessed on: {w.criteria.join('; ')}</p>
+            <textarea className="inp" rows={10} value={tx} disabled={!!r} onChange={e => setTexts(x => ({ ...x, [w.id]: e.target.value }))} aria-label={`Answer: ${w.title}`} placeholder="Write your answer here" />
+            <div className="flex justify-between flex-wrap gap-2 items-center">
+              <span className={'tiny num ' + (words >= w.minWords ? '' : 'muted')}>{words} words</span>
+              {!r && <Btn disabled={words < 15} onClick={() => setEvals(x => ({ ...x, [w.id]: analyseWriting(tx, wTask(w)) }))}>Get feedback</Btn>}
+            </div>
+            {r && <><p className="small">{r.estimate ? <>Automatic estimate for this text: <b>{r.estimate}</b> (low confidence).</> : 'Not enough text to estimate a level.'}</p><WritingFeedback w={r} /></>}
+          </div>
+        );
+      })}
+      <div className="row"><Btn kind="p" onClick={() => go('speaking')}>Go to Speaking <Ic n="arrowR" s={16} /></Btn><span className="muted tiny">Tasks without feedback are reported as not submitted.</span></div>
+    </div>
+  );
+  if (stage === 'speaking') return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {head}
+      {m.speaking.map(sp => (
+        <div key={sp.id} className="card flex flex-col gap-3">
+          <h3 className="h3">{/^speaking/i.test(sp.title) ? sp.title : `Speaking · ${sp.title}`}</h3>
+          <p className="muted small">{sp.instructions} <span className="num">Prepare {sp.prepSeconds}s · speak about {sp.speakSeconds}s.</span></p>
+          <ul className="list small">{sp.prompts.map(x => <li key={x}>{x}</li>)}</ul>
+          {rec.supported ? (
+            <div className="row">{rec.on ? <Btn kind="d" onClick={() => rec.stop()}>Stop recording</Btn> : <Btn icon="mic" onClick={() => rec.start(sp.title)}>Record {sp.title}</Btn>}</div>
+          ) : <p className="muted small">Recording is not supported in this browser. Answer aloud and use the self-check below.</p>}
+          {rec.clips.filter(c => c.label === sp.title).map((c, i) => <audio key={i} controls src={c.url} className="w-full" />)}
+        </div>
+      ))}
+      {rec.err && <p className="tiny" role="alert">{rec.err}</p>}
+      <div className="card flex flex-col gap-2">
+        <h3 className="h3">Self-check</h3>
+        <p className="muted tiny">Listen to your recordings and rate yourself. This is self-assessment: it is shown in your result but is not a score.</p>
+        {['Fluency: I kept going without long pauses', 'Vocabulary: I used words that fit the topic and the level', 'Grammar: my sentences were mostly correct', 'Pronunciation: a listener could understand me easily', 'Coherence: I organised my ideas and gave reasons or examples'].map(c => (
+          <div key={c} className="flex items-center justify-between gap-2 flex-wrap small">
+            <span>{c}</span>
+            <span className="row">{['Not yet', 'Partly', 'Yes'].map((lab, i) => <button key={lab} className={'opt mq-opt' + (self[c] === i ? ' sel' : '')} onClick={() => setSelf(x => ({ ...x, [c]: i }))}>{lab}</button>)}</span>
+          </div>
+        ))}
+        <p className="muted tiny">For a real speaking score, send a recording to a teacher in Learn → Speaking.</p>
+      </div>
+      <div className="row"><Btn kind="p" onClick={finish}>Finish and see results</Btn></div>
+    </div>
+  );
+  // result
+  const at = saved as LevelMockAttempt;
+  const sk = Object.entries(at.skills);
+  const strong = sk.filter(([, [c, n]]) => pct(c, n) >= 75).map(([k]) => SKILL_NAME[k as TSkill]);
+  const weak = sk.filter(([, [c, n]]) => pct(c, n) < 60).map(([k]) => k);
+  const weakTopics = topics.filter(t => !((me.topics || {})[t.id] || []).some((x: TopicAttempt) => pct(x.score, x.max) >= 80))
+    .filter(t => !weak.length || weak.some(k => k === 'use' || (k === 'reading' && t.test.reading) || (k === 'listening' && t.test.listening))).slice(0, 4);
+  const selfYes = Object.values(self).filter(v => v === 2).length;
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      {head}
+      <div className="card flex flex-col gap-3">
+        <span className="muted tiny">{m.level} Mock Test · completed {fmtTime(at.t)} · {fmtClock(at.seconds)}</span>
+        <h2 className="h1">Score: {at.score} / {at.max} · {pct(at.score, at.max)}%</h2>
+        <p className="small"><b>Estimated performance: {at.verdict}.</b> <span className="muted">Rule: 75%+ overall with no skill under 60% = performing at the level; 60–74% = borderline; under 60% = not yet at the level.</span></p>
+        <p className="muted tiny">This is a LEVEL UP practice exam. It does not change your CEFR level ({me.placed ? me.level : 'not assessed yet'}) and is not a CEFR certificate or an official IELTS/Cambridge result.</p>
+      </div>
+      <div className="card flex flex-col gap-3">
+        <h3 className="h3">Skills</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {sk.map(([k, [c, n]]) => (
+            <div key={k} className="crit-row"><div className="flex justify-between gap-2"><b className="small">{SKILL_NAME[k as TSkill]}</b><span className="num small">{c} / {n} · {pct(c, n)}%</span></div><div className="muted tiny">{lmVerdict(pct(c, n), m.level)}</div></div>
+          ))}
+          {m.writing.map((w, i) => (
+            <div key={w.id} className="crit-row"><div className="flex justify-between gap-2"><b className="small">{/^writing/i.test(w.title) ? w.title : `Writing · ${w.title}`}</b>{at.writing[i].est ? <CefrChip l={at.writing[i].est as string} /> : <span className="muted tiny">not submitted</span>}</div><div className="muted tiny">{at.writing[i].est ? `Automatic estimate, low confidence · ${at.writing[i].words} words. A teacher's review is more reliable.` : 'No text was submitted for feedback.'}</div></div>
+          ))}
+          <div className="crit-row"><div className="flex justify-between gap-2"><b className="small">Speaking</b><span className="muted tiny">not scored automatically</span></div><div className="muted tiny">{at.spoken} recording{at.spoken === 1 ? '' : 's'} made · self-check: {selfYes} of 5 criteria rated “Yes”. Pronunciation and fluency need a human listener.</div></div>
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2 items-start">
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Strengths</h3>
+          {strong.length ? <ul className="list small">{strong.map(x => <li key={x}>{x}</li>)}</ul> : <p className="muted small">No skill reached 75% in this attempt.</p>}
+          <h3 className="h3 mt-2">Weak areas</h3>
+          {weak.length ? <ul className="list small">{weak.map(x => <li key={x}>{SKILL_NAME[x as TSkill]}</li>)}</ul> : <p className="muted small">No skill under 60%.</p>}
+        </div>
+        <div className="card flex flex-col gap-2">
+          <h3 className="h3">Suggested review topics · {m.level}</h3>
+          {weakTopics.length ? <ul className="list small">{weakTopics.map(t => <li key={t.id}>{t.n}. {t.title}</li>)}</ul> : <p className="muted small">You have mastered the {m.level} topics that match your weak areas.</p>}
+          <p className="muted tiny">Open them in Learn → Topic course.</p>
+        </div>
+      </div>
+      <div className="card flex flex-col gap-3">
+        <h3 className="h3">Your answers</h3>
+        {m.parts.map(p => (
+          <div key={p.id} className="flex flex-col gap-3">
+            <b className="small">{p.title}</b>
+            {p.script && <blockquote className="passage" style={{ whiteSpace: 'pre-line' }}>{p.script.map(l => `${l.speaker}: ${l.text}`).join('\n')}</blockquote>}
+            {p.questions.map(q => <QView key={q.id} q={q} n={num[q.id]} value={ans[q.id]} onChange={() => {}} reveal />)}
+          </div>
+        ))}
+      </div>
+      <div className="row"><Btn onClick={onExit}>Back to Mock Tests</Btn></div>
+    </div>
+  );
+}
 
 // ---------- Learn: writing practice with automatic four-criteria feedback ----------
 function WritingPractice() {
