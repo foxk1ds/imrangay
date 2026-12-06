@@ -13,9 +13,10 @@
     "typecheck": "tsc --noEmit",
     "test:content": "tsx scripts/check-content.ts",
     "test:topics": "tsx scripts/check-topics.ts",
+    "test:placement": "tsx scripts/check-placement.ts",
     "test:db": "node supabase/tests/rls.test.mjs",
     "db:seed": "tsx supabase/export-seed.ts",
-    "test": "npm run test:content && npm run test:topics && npm run test:db"
+    "test": "npm run test:content && npm run test:topics && npm run test:placement && npm run test:db"
   },
   "dependencies": {
     "@clerk/react": "^6.20.0",

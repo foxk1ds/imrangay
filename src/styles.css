@@ -1516,3 +1516,44 @@ button.lb-row:hover { background: var(--surface2); }
 .order-line { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border: 1px dashed var(--line, rgba(0,0,0,.2)); border-radius: 10px; align-items: center; }
 .card-hl { border-color: var(--coral, #F07868); }
 @media (max-width: 767px) { .mock-head { top: 62px; } }
+
+/* Bottom bar with more items than fit (staff roles on phones): a fade and an arrow show it scrolls.
+   data-more is set by Nav() only while the fixed bar overflows. */
+.nav[data-more="end"]::after, .nav[data-more="both"]::after,
+.nav[data-more="start"]::before, .nav[data-more="both"]::before {
+  content: '›'; position: sticky; z-index: 2; flex: none; align-self: stretch; width: 36px;
+  display: flex; align-items: center; font-size: 1.5rem; font-weight: 700; line-height: 1;
+  color: var(--chrome-ink); pointer-events: none;
+}
+.nav[data-more="end"]::after, .nav[data-more="both"]::after {
+  right: 0; margin-left: -36px; justify-content: flex-end; padding-right: 2px;
+  background: linear-gradient(90deg, transparent, var(--chrome-bg) 60%);
+}
+.nav[data-more="start"]::before, .nav[data-more="both"]::before {
+  content: '‹'; left: 0; margin-right: -36px; justify-content: flex-start; padding-left: 2px;
+  background: linear-gradient(270deg, transparent, var(--chrome-bg) 60%);
+}
+
+/* Users and roles table: one card per user on phones and tablets, so the Role selector is never clipped. */
+@media (max-width: 900px) {
+  .tbl.tbl-stack { min-width: 0; }
+  .tbl-stack thead { display: none; }
+  .tbl-stack, .tbl-stack tbody, .tbl-stack tr { display: block; width: 100%; }
+  .tbl-stack tr { padding: 10px 14px; border-top: 1px solid var(--line); }
+  .tbl-stack tr:first-child { border-top: 0; }
+  .tbl-stack td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 0; min-height: 36px; }
+  .tbl-stack td::before { content: attr(data-label); color: var(--muted); font-size: .75rem; font-weight: 600; flex: none; }
+  .tbl-stack td[data-label="Real name"]::before { content: none; }
+  .tbl-stack td .inp { min-width: 0 !important; width: auto; max-width: 62%; }
+  .tbl-stack tbody tr:hover td { background: none; }
+}
+
+/* Home "Your Library" card on phones and tablets (narrow card): keep the text on a solid panel
+   so it never runs over the photo, which fades in on the right. Desktop is unchanged. */
+@media (max-width: 1023px) {
+  .card.home-library {
+    background: linear-gradient(90deg, var(--panel-bg) 0, var(--panel-bg) 68%, transparent 88%),
+      url('/images/library-books.jpg') right center / auto 100% no-repeat, var(--panel-bg);
+  }
+  .card.home-library > span { max-width: 50%; }
+}
