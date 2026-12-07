@@ -24,7 +24,7 @@ const cases: [string, (l: number, k: number) => boolean, boolean][] = [
 for (const [name, fn, audio] of cases) {
   const { n, r } = run(fn, audio);
   if (n < RULES.minItems) issues.push(`${name}: ended after ${n} answers (minimum ${RULES.minItems})`);
-  if (n > RULES.maxItems) issues.push(`${name}: ${n} answers is over the maximum ${RULES.maxItems}`);
+  if (n > RULES.maxItemsHigh) issues.push(`${name}: ${n} answers is over the maximum ${RULES.maxItemsHigh}`);
   console.log(`  ${name}: ${n} answers → ${r.cefr} (${r.confidence})`);
 }
 // simulated learners at every level: never below the minimum, never above the maximum
@@ -33,7 +33,7 @@ for (let T = 0; T < 6; T++) {
   for (let k = 0; k < 60; k++) ns.push(run(l => rnd() < (l <= T ? 0.85 : l === T + 1 ? 0.4 : 0.15)).n);
   const lo = Math.min(...ns), hi = Math.max(...ns);
   if (lo < RULES.minItems) issues.push(`simulated ${CEFR[T]} learner ended after ${lo} answers`);
-  if (hi > RULES.maxItems) issues.push(`simulated ${CEFR[T]} learner used ${hi} answers`);
+  if (hi > RULES.maxItemsHigh) issues.push(`simulated ${CEFR[T]} learner used ${hi} answers`);
   console.log(`  simulated ${CEFR[T]}: ${lo}–${hi} answers`);
 }
 // a test that ends early (e.g. the learner's answers ran out) is reported with low confidence

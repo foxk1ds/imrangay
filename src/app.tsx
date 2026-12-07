@@ -2,7 +2,7 @@ import { SignIn, SignUp, useUser, useClerk, useSession } from '@clerk/react';
 import { CLOUD_ON, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
-import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds } from './assessment';
+import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
 import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
@@ -2260,7 +2260,7 @@ function PlacementIntro() {
   const { d, me } = useApp();
   const hist = me.testHistory || [];
   return (
-    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 18–35 questions (fewer when your level is clear, never fewer than 18), about 25–35 minutes.">
+    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 18–35 questions (up to 40 for advanced learners; never fewer than 18), about 25–40 minutes.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="card flex flex-col gap-4">
           {!me.placed && <div className="rulebox"><b>Initial assessment.</b> This diagnostic test sets your starting level, and Learn then opens the lessons for that level. You can leave and continue later — your answers are saved. Full IELTS-style mock exams are separate and stay available in Learn.</div>}
@@ -2338,7 +2338,7 @@ function PlacementRunner() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
       <div className="flex flex-col gap-4 min-w-0">
         <div className="card flex items-center justify-between gap-3 flex-wrap">
-          <div><b>Question {answers.length + 1}</b><span className="muted small"> · at most 35 questions</span></div>
+          <div><b>Question {answers.length + 1}</b><span className="muted small"> · at most {maxItemsFor(answers)} questions</span></div>
           <div className="row"><span className="muted tiny">Saved automatically</span><Btn className="btn-sm" icon="download" onClick={() => { d({ type: 'testSave' }); go('home'); }}>Save & exit</Btn></div>
         </div>
         <div className="card flex flex-col gap-4">
@@ -6059,7 +6059,7 @@ function App() {
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
           <p className="muted">{me.test && me.test.status === 'running'
             ? 'Your answers are saved. Pick up where you stopped, or come back to it later.'
-            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–35 minutes.'}</p>
+            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–40 minutes.'}</p>
           <div className="modal-actions">
             <Btn onClick={() => setAskTest(false)}>Later</Btn>
             <Btn kind="p" onClick={() => { if (!(me.test && me.test.status === 'running')) d({ type: 'testStart' }); setAskTest(false); go('test'); }}>{me.test && me.test.status === 'running' ? 'Continue now' : 'Start the test now'}</Btn>

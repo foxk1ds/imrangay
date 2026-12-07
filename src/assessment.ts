@@ -223,6 +223,33 @@ add({ id: 'p-C2-r5', level: 'C2', skill: 'reading', sub: 'precise interpretation
 
 export const BANK_BY_ID: Record<string, AItem> = Object.fromEntries(BANK.map(i => [i.id, i]));
 
+// ------------------------------------------------------------------ batch 3 (2026-12-07): A1/A2 were the smallest levels and C1/C2
+// ran out before a decision; each gains typed and multiple-choice grammar/vocabulary and (A1/A2) a short reading text.
+add({ id: 'p-A1-g5', level: 'A1', skill: 'grammar', sub: 'can for ability', difficulty: 1, type: 'mcq', q: 'My brother ___ swim. He is only two.', options: ["can't", "doesn't", "isn't", "don't"], answer: 0, explain: 'No ability → can\'t + verb.', criteria: 'Can / can\'t for ability' });
+add({ id: 'p-A1-g6', level: 'A1', skill: 'grammar', sub: 'past simple of be', difficulty: 3, type: 'gap', q: 'Type one word: Yesterday I ___ at home all day. (be)', answer: ['was'], explain: 'Past of be with I → was.', criteria: 'Produces was/were' });
+add({ id: 'p-A1-v5', level: 'A1', skill: 'vocab', sub: 'jobs', difficulty: 2, type: 'mcq', q: 'A ___ works in a hospital and helps sick people.', options: ['nurse', 'waiter', 'driver', 'teacher'], answer: 0, explain: 'Nurses work in hospitals.', criteria: 'Common jobs' });
+add({ id: 'p-A1-v6', level: 'A1', skill: 'vocab', sub: 'time', difficulty: 3, type: 'gap', q: 'Type one word: There are seven days in a ___.', answer: ['week'], explain: 'Seven days = one week.', criteria: 'Produces basic time words' });
+const A1P2 = 'This is my friend Tom. He is twenty-five and he lives in a small flat in the city centre. He works in a shop from Monday to Friday. At the weekend he plays football with his brother. He doesn\'t have a car; he goes to work by bus.';
+add({ id: 'p-A1-r3', level: 'A1', skill: 'reading', sub: 'specific information', difficulty: 1, type: 'mcq', passage: A1P2, group: 'A1P2', q: 'Where does Tom work?', options: ['In a shop', 'In a school', 'In a bank', 'At home'], answer: 0, explain: 'He works in a shop.', criteria: 'Finds a detail in a short description' });
+add({ id: 'p-A1-r4', level: 'A1', skill: 'reading', sub: 'detail', difficulty: 2, type: 'mcq', passage: A1P2, group: 'A1P2', q: 'How does Tom go to work?', options: ['By bus', 'By car', 'On foot', 'By bike'], answer: 0, explain: 'He doesn\'t have a car; he goes to work by bus.', criteria: 'Understands a simple negative and a detail' });
+add({ id: 'p-A2-g5', level: 'A2', skill: 'grammar', sub: 'comparatives', difficulty: 1, type: 'gap', q: 'Type the correct form: My new phone is ___ than my old one. (good)', answer: ['better'], explain: 'Irregular comparative: good → better.', criteria: 'Irregular comparatives' });
+add({ id: 'p-A2-g6', level: 'A2', skill: 'grammar', sub: 'present perfect + ever', difficulty: 3, type: 'mcq', q: '___ you ever been to London?', options: ['Have', 'Did', 'Were', 'Do'], answer: 0, explain: 'Life experience → present perfect: Have you ever been…?', criteria: 'Present perfect for experience' });
+add({ id: 'p-A2-v5', level: 'A2', skill: 'vocab', sub: 'travel', difficulty: 2, type: 'mcq', q: 'Our flight was ___, so we waited at the airport for three hours.', options: ['delayed', 'missed', 'booked', 'landed'], answer: 0, explain: 'A late flight is delayed.', criteria: 'Travel vocabulary' });
+add({ id: 'p-A2-v6', level: 'A2', skill: 'vocab', sub: 'collocations', difficulty: 3, type: 'gap', q: 'Type one word: Can you ___ me a favour and close the window?', answer: ['do'], explain: 'Collocation: do someone a favour.', criteria: 'Common verb + noun collocations' });
+const A2P2 = 'Dear Ms Lee, I am sorry, but I cannot come to the English class on Thursday. My grandmother is coming to visit us and I have to meet her at the station at six. Could you send me the homework by email? I will finish it before next Tuesday. Best wishes, Daniyar';
+add({ id: 'p-A2-r3', level: 'A2', skill: 'reading', sub: 'purpose', difficulty: 2, type: 'mcq', passage: A2P2, group: 'A2P2', q: 'Why is Daniyar writing?', options: ['To say he will miss a class', 'To ask for a new teacher', 'To invite Ms Lee to the station', 'To send his homework'], answer: 0, explain: 'I cannot come to the English class on Thursday.', criteria: 'Understands the purpose of a short email' });
+add({ id: 'p-A2-r4', level: 'A2', skill: 'reading', sub: 'detail', difficulty: 3, type: 'mcq', passage: A2P2, group: 'A2P2', q: 'What does Daniyar promise?', options: ['To do the homework before Tuesday', 'To come on Thursday', 'To call Ms Lee at six', 'To bring his grandmother'], answer: 0, explain: 'I will finish it before next Tuesday.', criteria: 'Identifies a promise' });
+add({ id: 'p-C1-g6', level: 'C1', skill: 'grammar', sub: 'mixed conditional', difficulty: 2, type: 'gap', q: 'Type the missing words: If I had taken that job in Berlin, I ___ in Germany now. (live)', answer: ['would be living', "'d be living", 'would live', "'d live"], explain: 'Past condition → present result: would (be) + verb.', criteria: 'Produces a mixed conditional' });
+add({ id: 'p-C1-g7', level: 'C1', skill: 'grammar', sub: 'cleft sentences', difficulty: 3, type: 'mcq', q: '___ really annoys me is the way he interrupts everyone.', options: ['What', 'That', 'Which', 'It'], answer: 0, explain: 'Pseudo-cleft: What + clause + is …', criteria: 'Pseudo-cleft for emphasis' });
+add({ id: 'p-C1-v5', level: 'C1', skill: 'vocab', sub: 'collocations', difficulty: 2, type: 'mcq', q: 'The new policy has come in for ___ criticism from teachers.', options: ['fierce', 'tough', 'loud', 'hard'], answer: 0, explain: 'Fixed collocation: fierce criticism.', criteria: 'Adjective + noun collocations' });
+add({ id: 'p-C1-v6', level: 'C1', skill: 'vocab', sub: 'word formation', difficulty: 3, type: 'gap', q: 'Type the correct form: The results were ___ ; nobody expected such a large rise. (precedent)', answer: ['unprecedented'], explain: 'Never seen before → unprecedented.', criteria: 'Prefix + suffix word formation' });
+add({ id: 'p-C2-g6', level: 'C2', skill: 'grammar', sub: 'subjunctive', difficulty: 2, type: 'mcq', q: 'The committee insisted that the report ___ published before the vote.', options: ['be', 'is', 'was', 'will be'], answer: 0, explain: 'Mandative subjunctive after insist that: bare infinitive be.', criteria: 'Mandative subjunctive' });
+add({ id: 'p-C2-g7', level: 'C2', skill: 'grammar', sub: 'inversion with conditionals', difficulty: 3, type: 'gap', q: 'Type one word: ___ the minister resign, the coalition would almost certainly collapse.', answer: ['should', 'were'], explain: 'Inverted conditional: Should the minister resign … (= If the minister resigned …). "Were … to resign" also inverts, but needs "to".', criteria: 'Inverted first/second conditional' });
+add({ id: 'p-C2-v6', level: 'C2', skill: 'vocab', sub: 'idiom', difficulty: 2, type: 'mcq', q: 'After months of talks, the two sides finally agreed to ___ and start afresh.', options: ['bury the hatchet', 'cut corners', 'break the ice', 'pull strings'], answer: 0, explain: 'Bury the hatchet = end a quarrel.', criteria: 'Idiomatic expressions' });
+add({ id: 'p-C2-v7', level: 'C2', skill: 'vocab', sub: 'precise vocabulary', difficulty: 3, type: 'mcq', q: 'Her account of events was so ___ that even sceptical listeners found it hard to doubt.', options: ['cogent', 'tenuous', 'cursory', 'facetious'], answer: 0, explain: 'Cogent = clear, logical and convincing.', criteria: 'Low-frequency evaluative adjectives' });
+add({ id: 'p-C2-v8', level: 'C2', skill: 'vocab', sub: 'word formation', difficulty: 3, type: 'gap', q: 'Type the correct form: The scandal did ___ damage to the firm\'s reputation. (repair)', answer: ['irreparable'], explain: 'Cannot be repaired → irreparable (note the stress shift and spelling).', criteria: 'Irregular word formation' });
+add({ id: 'p-C2-v9', level: 'C2', skill: 'vocab', sub: 'register', difficulty: 2, type: 'mcq', q: 'Which word best replaces "get rid of" in a formal report? "The council plans to ___ the outdated regulations."', options: ['rescind', 'ditch', 'scrap', 'dump'], answer: 0, explain: 'Rescind is the formal legal word for cancelling rules; the others are informal.', criteria: 'Selects formal register' });
+
 // ------------------------------------------------------------------ answers
 export function norm(s: string) {
   return s.toLowerCase().replace(/[’`]/g, "'").replace(/[.,!?;:"()]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -247,11 +274,13 @@ export type LevelStatus = 'pass' | 'fail' | 'open';
 export const RULES = {
   start: 1,          // begin with A2 questions
   minItems: 18,      // keep collecting boundary evidence until at least this many answers
-  maxItems: 35,      // hard stop (simulated learners: ~23 answers on average; 40 → 35 costs a little precision at C2 only)
+  maxItems: 35,      // hard stop for most learners (simulated: ~23 answers on average)
+  maxItemsHigh: 40,  // once B2 is confirmed, up to 40: separating C1 from C2 needs more evidence
   mastered: 0.75,    // P(correct, not guessed) for a learner who has mastered the level
   notMastered: 0.25, // P(correct, not guessed) for a learner who has not
   threshold: 2.0,    // SPRT decision threshold (about 12% nominal error each way)
-  margin: 0.8        // extra evidence beyond the threshold for "high" confidence
+  margin: 0.8,       // extra evidence beyond the threshold for "high" confidence
+  minPerLevel: 4     // no pass/fail on fewer answers at a level: two unlucky misses must not sink a strong learner
 };
 function guessRate(it: AItem) { return it.type === 'gap' ? 0 : 1 / ((it.options || []).length || 4); }
 export function itemLlr(it: AItem, correct: boolean) {
@@ -273,12 +302,13 @@ export function evidence(answers: PAns[]) {
   return ev;
 }
 export function levelStatus(e: LevelEvidence): LevelStatus {
+  if (e.n < RULES.minPerLevel) return 'open';
   if (e.llr <= -RULES.threshold) return 'fail';
   if (e.llr >= RULES.threshold) {
     // grammar-only success is not enough: other skills must agree
     // at least three answers from reading, listening or vocabulary must agree
     if (e.nOther >= 3 && e.llrOther > 0) return 'pass';
-    if (e.nOther >= 2 && e.llrOther < 0) return 'fail';
+    // other skills disagree: not a fail on its own (a few unlucky reading/listening misses), keep collecting
     return 'open';
   }
   return 'open';
@@ -291,6 +321,7 @@ export function bounds(answers: PAns[]) {
   const contradictions = st.filter((s, i) => s === 'fail' && i < floor).length;
   return { ev, st, floor, ceil, contradictions };
 }
+export function maxItemsFor(answers: PAns[]) { return bounds(answers).floor >= 3 ? RULES.maxItemsHigh : RULES.maxItems; }
 function scored(answers: PAns[]) { return answers.filter(a => !a.skipped).length; }
 function available(level: number, used: Set<string>, hasAudio: boolean) {
   return BANK.some(i => i.level === CEFR[level] && !used.has(i.id) && (hasAudio || i.skill !== 'listening'));
@@ -353,7 +384,8 @@ export function pickNextId(answers: PAns[], hasAudio = true): string | null {
 }
 export function isDone(answers: PAns[], hasAudio = true): boolean {
   const n = scored(answers);
-  if (n >= RULES.maxItems || answers.length >= RULES.maxItems + 8) return true;
+  const max = maxItemsFor(answers);
+  if (n >= max || answers.length >= max + 8) return true;
   const next = pickNextId(answers, hasAudio);
   if (next === null) return true;
   if (n < RULES.minItems) return false;
@@ -468,8 +500,14 @@ export function skillLevel(answers: PAns[], skill: ASkill): SkillResult {
   return { level, n, c, note: `${c} of ${n} correct${n < 5 ? '; limited evidence' : ''}.` };
 }
 export function computePlacement(answers: PAns[], writing: WritingEval | null): PlacementResult {
-  const { ev, floor, ceil, contradictions } = bounds(answers);
+  const b = bounds(answers);
+  const { ev, ceil, contradictions } = b;
   const n = scored(answers);
+  // The test can stop (question limit or bank) while the next level is still open but clearly going well.
+  // Then the next level is the better estimate, reported with low confidence.
+  const up = b.floor + 1 <= 5 ? ev[CEFR[b.floor + 1]] : null;
+  const leaning = !!up && b.floor + 1 < ceil && up.n >= 6 && up.llr > 0 && up.c / up.n >= 0.7;
+  const floor = leaning ? b.floor + 1 : b.floor;
   const belowA1 = floor === -1;
   const cefr = CEFR[Math.max(0, floor)];
   const byLevel = Object.fromEntries(CEFR.map(l => [l, [ev[l].c, ev[l].n]])) as Record<Cefr, [number, number]>;
@@ -481,6 +519,7 @@ export function computePlacement(answers: PAns[], writing: WritingEval | null): 
   if (boundary && !contradictions && Math.min(lowM, highM) >= RULES.margin) { confidence = 'high'; confidenceNote = `Your answers clearly separate ${floor >= 0 ? CEFR[floor] : 'pre-A1'} from ${ceil <= 5 ? CEFR[ceil] : 'the top of the scale'}.`; }
   else if (boundary && !contradictions) { confidence = 'medium'; confidenceNote = `The boundary between ${floor >= 0 ? CEFR[floor] : 'pre-A1'} and ${ceil <= 5 ? CEFR[ceil] : 'C2'} was found, but the evidence on one side is thin.`; }
   else { confidenceNote = contradictions ? 'Some answers contradict each other (a higher level passed, a lower level failed). A retake or a teacher check is advised.' : 'The test ended before the boundary between two levels was confirmed.'; }
+  if (leaning) { confidence = 'low'; confidenceNote = `Most of your ${cefr} answers were correct, but the test ended before ${cefr} was fully confirmed.`; }
   if (belowA1) confidenceNote = `${confidence === 'low' ? '' : 'The test is fairly sure that '}A1 is not yet secure, so A1 is your starting point rather than a confirmed level.`.replace(/^A1/, 'A1');
   // Too few answers (the question bank ran out) can never give more than a rough estimate.
   const shortTest = n < RULES.minItems;
