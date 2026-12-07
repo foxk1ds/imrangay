@@ -3,6 +3,7 @@
 // tiles never start in the correct order. Labelled option sets ("Writer A", "True/False/Not Given") keep their order.
 import { seededShuffle, norm } from '../assessment';
 import type { TQ, Topic, LevelMock } from './types';
+import { MOCK_TRIM } from '../levelMocks/trim';
 
 const LABELLED = /^(writer|speaker|text|extract|paragraph|person|reviewer|student|part|advert|notice|message)\s+[a-z0-9]\b/i;
 const keepOrder = (o: string[]) => o.every(x => LABELLED.test(x)) || o.every(x => /^(true|false|not given|yes|no|doesn't say)$/i.test(x));
@@ -25,6 +26,14 @@ export function prepQ(q: TQ): TQ {
 export function prepTopics(list: Topic[]): Topic[] {
   return list.map(t => ({ ...t, practice: t.practice.map(prepQ), test: { ...t.test, questions: t.test.questions.map(prepQ) } }));
 }
+export function trimMock(m: LevelMock): LevelMock {
+  const t = MOCK_TRIM[m.id]; if (!t) return m;
+  const drop = new Set(t.drop.map(x => `${m.id}-${x}`));
+  return { ...m, minutes: t.minutes,
+    parts: m.parts.map(p => ({ ...p, questions: p.questions.filter(q => !drop.has(q.id)) })).filter(p => p.questions.length),
+    writing: m.writing.filter(w => !(t.writing || []).includes(w.id)), speaking: m.speaking.filter(x => !(t.speaking || []).includes(x.id)) };
+}
 export function prepMock(m: LevelMock): LevelMock {
-  return { ...m, parts: m.parts.map(p => ({ ...p, questions: p.questions.map(prepQ) })) };
+  const s = trimMock(m);
+  return { ...s, parts: s.parts.map(p => ({ ...p, questions: p.questions.map(prepQ) })) };
 }

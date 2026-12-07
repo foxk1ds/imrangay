@@ -247,7 +247,7 @@ export type LevelStatus = 'pass' | 'fail' | 'open';
 export const RULES = {
   start: 1,          // begin with A2 questions
   minItems: 18,      // keep collecting boundary evidence until at least this many answers
-  maxItems: 40,      // hard stop
+  maxItems: 35,      // hard stop (simulated learners: ~23 answers on average; 40 → 35 costs a little precision at C2 only)
   mastered: 0.75,    // P(correct, not guessed) for a learner who has mastered the level
   notMastered: 0.25, // P(correct, not guessed) for a learner who has not
   threshold: 2.0,    // SPRT decision threshold (about 12% nominal error each way)

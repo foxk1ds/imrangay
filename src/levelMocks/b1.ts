@@ -13,7 +13,7 @@ export const MOCK: LevelMock = {
   id: 'mock-b1',
   level: 'B1',
   title: 'B1 Mock Test · Everyday independent English',
-  format: 'Five auto-marked parts on everyday topics – Use of English (multiple-choice cloze and open gaps), Reading (an informal article and matching short ads and reviews), Listening (a radio interview and a longer conversation, focusing on opinions and reasons) – plus a 100–140-word email or article and a three-part speaking test.',
+  format: 'Six auto-marked parts on everyday topics – Use of English (multiple-choice cloze and open gaps), Reading (an informal article and matching short ads and reviews), Listening (a radio interview and a longer conversation, focusing on opinions and reasons) – plus a 100–140-word email and a two-part speaking test.',
   minutes: 60,
   parts: [
     {

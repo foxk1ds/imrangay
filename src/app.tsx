@@ -7,7 +7,10 @@ import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkil
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
 import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
 import { TOPIC_TEST_SIZE, SKILL_NAME } from './topics/types';
-import { prepTopics, prepMock } from './topics/prepare';
+import { prepTopics, prepMock, prepQ } from './topics/prepare';
+import { AUTHENTIC } from './listening/authentic';
+import { scriptKey } from './listenKey';
+import type { AuthenticListening } from './listening/authentic';
 import { LESSON_DEFS as LESSON_DEFS_1, READING_DEFS as READING_DEFS_1, LISTENING_DEFS as LISTENING_DEFS_1, WRITING_TASKS as WRITING_TASKS_1, SPEAKING_DEFS as SPEAKING_DEFS_1 } from './learnContent';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
@@ -880,7 +883,7 @@ function reducer(s: State, a: Action): State {
       const best = prev.reduce((m: number, x: TopicAttempt) => Math.max(m, x.score), 0);
       const list = [...prev, a.attempt as TopicAttempt].slice(-10);
       const u = gainXp({ ...me, topics: { ...(me.topics || {}), [a.id]: list } }, Math.min(20, Math.max(0, a.attempt.score - best))); // XP only for improving the best score
-      return ev(setU(s, u), 'Topic Test result saved', 'good');
+      return ev(setU(s, u), a.label || 'Topic Test result saved', 'good');
     }
     case 'levelMockSave': { // Mock Tests are practice exams; they never change the CEFR level
       const at: LevelMockAttempt = { ...a.attempt, id: uid('lm'), t: Date.now() };
@@ -1958,10 +1961,66 @@ function useCountdown(minutes: number) {
 
 // Listening audio is read aloud by the browser's speech engine from original LEVEL UP
 // scripts, using British, American or Australian English voices when installed.
-function englishVoices(): SpeechSynthesisVoice[] {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang)) : [];
+// Novelty and low-quality system voices that sound robotic; never used for listening tasks.
+const NOVELTY_VOICE = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|ralph|fred|junior|kathy|grandma|grandpa|rocko|shelley|eddy|flo|reed|sandy)\b|compact|espeak/i;
+// Higher score = more natural: neural/online voices (Edge "Natural", Chrome "Google", Apple Premium/Enhanced) first.
+function voiceScore(v: SpeechSynthesisVoice) {
+  const n = v.name;
+  return (/natural|neural|online/i.test(n) ? 40 : 0) + (/premium/i.test(n) ? 35 : 0) + (/enhanced/i.test(n) ? 25 : 0) + (/^google/i.test(n) ? 20 : 0)
+    + (/siri/i.test(n) ? 15 : 0) + (v.localService ? 0 : 5) + (/^(daniel|samantha|karen|moira|serena|arthur|martha|catherine|gordon|aaron|nicky)\b/i.test(n) ? 8 : 0);
 }
-function ListenPlayer({ script, maxPlays = 2, onUnavailable }: { script: Line[]; maxPlays?: number; onUnavailable?: () => void }) {
+function englishVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const all = window.speechSynthesis.getVoices().filter(v => /^en([-_]|$)/i.test(v.lang));
+  const good = all.filter(v => !NOVELTY_VOICE.test(v.name));
+  return (good.length ? good : all).slice().sort((a, b) => voiceScore(b) - voiceScore(a));
+}
+// Pre-rendered listening audio: every script line is voiced in advance with Kokoro-82M (open neural TTS,
+// Apache-2.0) by scripts/listening-audio.mjs, so every learner hears the same natural voices. If the files for
+// a script are missing (new content not rendered yet) the player falls back to the browser's speech engine.
+const LISTEN_BASE = import.meta.env.BASE_URL + 'audio/listen/';
+function ListenPlayer(props: { script: Line[]; maxPlays?: number; onUnavailable?: () => void }) {
+  const { script, maxPlays = 2 } = props;
+  const key = useMemo(() => scriptKey(script), [script]);
+  const [mode, setMode] = useState<'check' | 'files' | 'tts'>('check');
+  const [plays, setPlays] = useState(0);
+  const [line, setLine] = useState(-1);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const gap = useRef<any>(null);
+  useEffect(() => {
+    const a = new Audio(); a.preload = 'auto'; audio.current = a;
+    const ok = () => setMode(m => m === 'check' ? 'files' : m), bad = () => setMode(m => m === 'check' ? 'tts' : m);
+    a.addEventListener('canplaythrough', ok, { once: true }); a.addEventListener('loadedmetadata', ok, { once: true }); a.addEventListener('error', bad, { once: true });
+    a.src = `${LISTEN_BASE}${key}-0.m4a`; a.load();
+    const t = setTimeout(bad, 8000);
+    return () => { clearTimeout(t); clearTimeout(gap.current); a.pause(); a.removeAttribute('src'); a.load(); audio.current = null; };
+  }, [key]);
+  function playFrom(i: number) {
+    const a = audio.current; if (!a) return;
+    if (i >= script.length) { setLine(-1); return; }
+    setLine(i);
+    a.onended = () => { gap.current = setTimeout(() => playFrom(i + 1), script[i + 1] && script[i + 1].speaker !== script[i].speaker ? 350 : 200); };
+    a.onerror = () => { setLine(-1); setMode('tts'); };
+    a.src = `${LISTEN_BASE}${key}-${i}.m4a`;
+    a.play().catch(() => setLine(-1));
+  }
+  if (mode === 'tts') return <TtsPlayer {...props} />;
+  const playing = line >= 0;
+  const speakers = Array.from(new Set(script.map(l => l.speaker)));
+  const accents = Array.from(new Set(script.map(l => l.accent)));
+  return (
+    <div className="listen-box">
+      <Btn kind={plays === 0 ? 'p' : 'g'} icon="play" disabled={mode === 'check' || playing || plays >= maxPlays}
+        onClick={() => { if (playing || plays >= maxPlays) return; setPlays(p => p + 1); playFrom(0); }}>
+        {mode === 'check' ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
+      </Btn>
+      <span className="muted tiny">
+        {playing ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · AI-generated voices, not human recordings{accents.includes('en-AU') ? ' (Australian parts use a British voice)' : ''}
+      </span>
+    </div>
+  );
+}
+function TtsPlayer({ script, maxPlays = 2, onUnavailable }: { script: Line[]; maxPlays?: number; onUnavailable?: () => void }) {
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(englishVoices());
   const [checked, setChecked] = useState(false);
@@ -2012,10 +2071,130 @@ function ListenPlayer({ script, maxPlays = 2, onUnavailable }: { script: Line[];
         {!checked ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
       </Btn>
       <span className="muted tiny">
-        {playing && line >= 0 ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · synthesised voices (your device's text-to-speech), not human recordings
+        {playing && line >= 0 ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · synthesised voices (the most natural voice installed on your device), not human recordings — real recordings are in Learn → Listening
       </span>
       {checked && missing.length > 0 && <span className="muted tiny">No {missing.map(a => ACCENT_NAME[a]).join(' / ')} voice is installed on this device, so another English voice is used.</span>}
     </div>
+  );
+}
+
+// ---------- Authentic listening (real recordings: VOA public-domain MP3s, BBC/TED via YouTube's official player) ----------
+let YT_API: Promise<any> | null = null;
+function loadYouTubeApi(): Promise<any> {
+  const w = window as any;
+  if (w.YT && w.YT.Player) return Promise.resolve(w.YT);
+  if (!YT_API) YT_API = new Promise((resolve, reject) => {
+    const prev = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => { if (typeof prev === 'function') prev(); resolve(w.YT); };
+    const sc = document.createElement('script'); sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true;
+    sc.onerror = () => { YT_API = null; reject(new Error('The YouTube player could not be loaded')); };
+    document.head.appendChild(sc);
+  });
+  return YT_API;
+}
+const YT_ERRORS: Record<number, string> = { 2: 'the video link is invalid', 5: 'this browser cannot play it', 100: 'the video was removed or made private', 101: 'the owner no longer allows it to be embedded', 150: 'the owner no longer allows it to be embedded' };
+function YouTubePlayer({ id, title, onState }: { id: string; title: string; onState: (ok: boolean, why?: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let player: any = null, done = false;
+    const fail = (why: string) => { if (!done) { done = true; onState(false, why); } };
+    const timer = setTimeout(() => fail('the YouTube player did not load (it may be blocked on this network or by a browser extension)'), 15000);
+    loadYouTubeApi().then(YT => {
+      if (!box.current) return;
+      const el = document.createElement('div'); box.current.appendChild(el);
+      player = new YT.Player(el, {
+        host: 'https://www.youtube-nocookie.com', videoId: id, width: '100%', height: '100%',
+        playerVars: { rel: 0, playsinline: 1, modestbranding: 1, cc_load_policy: 0 },
+        events: {
+          onReady: () => { clearTimeout(timer); if (!done) { done = true; onState(true); } try { player.getIframe().title = title; } catch (e) { /* ignore */ } },
+          onError: (e: any) => { clearTimeout(timer); done = false; fail(YT_ERRORS[e && e.data] || 'YouTube reported an error'); }
+        }
+      });
+    }).catch(e => { clearTimeout(timer); fail(String(e && e.message || e)); });
+    return () => { clearTimeout(timer); try { player && player.destroy(); } catch (e) { /* ignore */ } };
+  }, [id]);
+  return <div className="yt-frame" ref={box} />;
+}
+function AudioFilePlayer({ src, title, onState }: { src: string; title: string; onState: (ok: boolean, why?: string) => void }) {
+  const ref = useRef<HTMLAudioElement>(null);
+  const [rate, setRate] = useState(1);
+  useEffect(() => { if (ref.current) ref.current.playbackRate = rate; }, [rate]);
+  return (
+    <div className="flex flex-col gap-2">
+      <audio ref={ref} controls preload="metadata" src={src} aria-label={title} style={{ width: '100%' }}
+        onLoadedMetadata={() => onState(true)} onError={() => onState(false, 'the audio file could not be loaded from the publisher')} />
+      <div className="row"><span className="muted tiny">Speed</span>{[0.75, 1].map(r => <button key={r} type="button" className={'chip' + (rate === r ? ' on' : '')} aria-pressed={rate === r} onClick={() => setRate(r)}>{r === 1 ? 'normal' : r + '×'}</button>)}</div>
+    </div>
+  );
+}
+function RealMedia({ item, onState }: { item: AuthenticListening; onState: (ok: boolean, why?: string) => void }) {
+  return item.kind === 'audio' && item.src ? <AudioFilePlayer src={item.src} title={item.title} onState={onState} />
+    : item.youtubeId ? <YouTubePlayer id={item.youtubeId} title={`${item.title} — ${item.publisher}`} onState={onState} /> : null;
+}
+function RealListeningTask({ item, onBack }: { item: AuthenticListening; onBack: () => void }) {
+  const { me, d } = useApp();
+  const qs = useMemo(() => item.questions.map(prepQ), [item.id]);
+  const [media, setMedia] = useState<{ ok: boolean | null; why?: string }>({ ok: null });
+  const [ans, setAns] = useState<Record<string, any>>({});
+  const [done, setDone] = useState<null | { score: number; max: number }>(null);
+  const prev = (me.topics || {})[item.id] || [];
+  const started = !done && Object.keys(ans).length > 0;
+  useNavGuard(started, 'Leave this listening task? Your answers will not be saved.');
+  function submit() {
+    const score = qs.filter(q => tqRight(q, ans[q.id])).length, max = qs.length;
+    setDone({ score, max }); setNavGuard(null);
+    d({ type: 'topicSave', id: item.id, label: 'Listening result saved', attempt: { t: Date.now(), score, max, wrong: qs.filter(q => !tqRight(q, ans[q.id])).map(q => q.id) } });
+  }
+  return (
+    <div className="flex flex-col gap-4 min-w-0">
+      <div className="card flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0"><div className="row"><LvChip l={item.level as Level} /><b>{item.title}</b></div>
+            <div className="muted tiny mt-1">{item.publisher} · {item.series} · about {item.minutes} min</div></div>
+          <Btn className="btn-sm" onClick={() => { if (started && !window.confirm('Leave this listening task? Your answers will not be saved.')) return; setNavGuard(null); onBack(); }}>Back to recordings</Btn>
+        </div>
+        <p className="small">{item.before}</p>
+        <p className="muted tiny">Speakers: {item.speakers}. Real recording — you can pause and replay as often as you like.</p>
+        {media.ok === false
+          ? <div className="rulebox" role="alert"><b>This recording cannot be played right now:</b> {media.why}. The questions are hidden because they cannot be answered without the audio. You can listen on the <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">publisher’s page</a> or choose another recording.</div>
+          : <RealMedia item={item} onState={(ok, why) => setMedia({ ok, why })} />}
+        <p className="muted tiny">Source: <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer">{item.publisher}</a> · {item.licence}</p>
+      </div>
+      {media.ok !== false && (
+        <div className="card flex flex-col gap-3">
+          {done && <div className="flex items-center gap-3 flex-wrap"><h3 className="h3">Score: {done.score} / {done.max} · {pct(done.score, done.max)}%</h3><a className="small" href={item.transcriptUrl} target="_blank" rel="noopener noreferrer">Read the transcript</a></div>}
+          {qs.map((q, i) => <QView key={q.id} q={q} n={i + 1} value={ans[q.id]} onChange={v => setAns(x => ({ ...x, [q.id]: v }))} reveal={!!done} />)}
+          {!done ? <div className="row"><Btn kind="p" onClick={submit} disabled={!media.ok}>Check answers</Btn><span className="muted tiny">{media.ok ? 'Unanswered questions count as wrong.' : 'Waiting for the recording to load…'}</span></div>
+            : <div className="row"><Btn onClick={() => { setAns({}); setDone(null); }}>Try again</Btn><Btn onClick={onBack}>Back to recordings</Btn></div>}
+          {prev.length > 0 && !done && <p className="muted tiny">Best so far: {Math.max(...prev.map(x => pct(x.score, x.max)))}%</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+function RealListening() {
+  const { me } = useApp();
+  const [open, setOpen] = useState<string | null>(null);
+  const item = AUTHENTIC.find(x => x.id === open);
+  if (item) return <RealListeningTask item={item} onBack={() => setOpen(null)} />;
+  const mine = me.placed ? me.level : null;
+  return (
+    <Section title="Real recordings" sub="Human speakers from VOA Learning English, BBC Learning English and TED — one per level, with LEVEL UP questions.">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {AUTHENTIC.map(x => {
+          const att = (me.topics || {})[x.id] || []; const best = att.length ? Math.max(...att.map(a => pct(a.score, a.max))) : null;
+          return (
+            <div key={x.id} className="card flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2"><LvChip l={x.level as Level} />{mine === x.level && <span className="pill">your level</span>}{best !== null && <span className="pill graded">best {best}%</span>}</div>
+              <h3 className="h3">{x.title}</h3>
+              <p className="muted small">{x.publisher} · about {x.minutes} min · {x.questions.length} questions</p>
+              <p className="muted tiny">{x.speakers}</p>
+              <div className="mt-auto pt-1"><Btn kind={mine === x.level ? 'p' : 'g'} onClick={() => { setOpen(x.id); window.scrollTo({ top: 0 }); }}>{best !== null ? 'Listen again' : 'Start listening'}</Btn></div>
+            </div>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
@@ -2049,7 +2228,7 @@ function PlacementIntro() {
   const { d, me } = useApp();
   const hist = me.testHistory || [];
   return (
-    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 18–40 questions (fewer when your level is clear, never fewer than 18), about 25–40 minutes.">
+    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 18–35 questions (fewer when your level is clear, never fewer than 18), about 25–35 minutes.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="card flex flex-col gap-4">
           {!me.placed && <div className="rulebox"><b>Initial assessment.</b> This diagnostic test sets your starting level, and Learn then opens the lessons for that level. You can leave and continue later — your answers are saved. Full IELTS-style mock exams are separate and stay available in Learn.</div>}
@@ -2127,7 +2306,7 @@ function PlacementRunner() {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_280px] items-start">
       <div className="flex flex-col gap-4 min-w-0">
         <div className="card flex items-center justify-between gap-3 flex-wrap">
-          <div><b>Question {answers.length + 1}</b><span className="muted small"> · usually 20–35 questions</span></div>
+          <div><b>Question {answers.length + 1}</b><span className="muted small"> · at most 35 questions</span></div>
           <div className="row"><span className="muted tiny">Saved automatically</span><Btn className="btn-sm" icon="download" onClick={() => { d({ type: 'testSave' }); go('home'); }}>Save & exit</Btn></div>
         </div>
         <div className="card flex flex-col gap-4">
@@ -2925,7 +3104,8 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
 
       {skill === 'listening' && (
         <div className="flex flex-col gap-5">
-          <p className="muted small">Dialogues, interviews and talks with British, American and Australian voices. Each recording can be played up to three times per question; the transcript appears after you answer.</p>
+          <p className="muted small">Real recordings by human speakers for each level, plus practice dialogues read by your device's voices. Transcripts appear after you answer.</p>
+          <RealListening />
           <Section title="Listening lessons">
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{audio.filter(l => isOpen(l.level)).sort((a, b) => LI(b.level) - LI(a.level)).map(l => <LessonCard key={l.id} l={l} primary={l.level === me.level} onStart={() => start(l)} />)}</div>
             <div className="flex flex-col gap-2">{audio.filter(l => !isOpen(l.level)).map(l => <LockedRow key={l.id} title={l.title} level={l.level} sub={`opens at ${l.level}`} />)}</div>
@@ -3072,12 +3252,35 @@ function TaskBox({ task }: { task: NonNullable<Topic['task']> }) {
     </div>
   );
 }
+// Topic Test length by level: short enough for one sitting, long enough to cover the topic's skills.
+const TOPIC_TEST_LEN: Record<string, number> = { A1: 10, A2: 10, B1: 12, B2: 12, C1: 12, C2: 12 };
+const stemWords = (q: TQ) => new Set(norm(q.q.replace(/_+/g, ' ')).split(' ').filter(w => w.length > 3));
+function tqAnswer(q: TQ) { return norm(Array.isArray(q.answer) ? q.answer[0] : (q.options || [])[q.answer as number] || ''); }
+// two items are "the same check" when they share the correct answer and the same kind of task, or have almost the same stem
+function sameCheck(a: TQ, b: TQ) {
+  if (a.type === b.type && a.skill === b.skill && tqAnswer(a) && tqAnswer(a) === tqAnswer(b)) return true;
+  const A = stemWords(a), B = stemWords(b); if (A.size < 3 || B.size < 3) return false;
+  let both = 0; A.forEach(w => { if (B.has(w)) both++; });
+  return both / Math.min(A.size, B.size) >= 0.7;
+}
 function pickTopicQuestions(t: Topic, seed: string): TQ[] {
-  const pool = t.test.questions;
+  const pool = t.test.questions, size = Math.min(TOPIC_TEST_LEN[t.level] || TOPIC_TEST_SIZE, pool.length);
   const sh = seededShuffle(pool, seed).items;
-  const must = [...sh.filter(q => q.skill === 'listening').slice(0, 3), ...sh.filter(q => q.skill === 'reading').slice(0, 3)];
-  const chosen = new Set([...must, ...sh.filter(q => !must.includes(q))].slice(0, Math.min(TOPIC_TEST_SIZE, pool.length)));
-  return pool.filter(q => chosen.has(q)).sort((a, b) => (TQ_SKILL_ORDER[a.skill] - TQ_SKILL_ORDER[b.skill]) || (a.difficulty - b.difficulty));
+  const chosen: TQ[] = [];
+  const take = (q: TQ) => { if (chosen.length < size && !chosen.includes(q) && !chosen.some(c => sameCheck(c, q))) chosen.push(q); };
+  // listening and reading first (up to 3 each), then rotate through the other skills and question types
+  sh.filter(q => q.skill === 'listening').slice(0, 3).forEach(take);
+  sh.filter(q => q.skill === 'reading').slice(0, 3).forEach(take);
+  for (const sk of ['grammar', 'vocab', 'use'] as TSkill[]) { const q = sh.find(x => x.skill === sk && !chosen.includes(x) && !chosen.some(c => sameCheck(c, x))); if (q) take(q); } // every skill in the pool appears
+  const rest = sh.filter(q => !chosen.includes(q));
+  const used = (q: TQ) => chosen.filter(c => c.skill === q.skill).length * 2 + chosen.filter(c => c.type === q.type).length;
+  while (chosen.length < size) {
+    const cand = rest.filter(q => !chosen.includes(q) && !chosen.some(c => sameCheck(c, q))).sort((a, b) => used(a) - used(b));
+    if (!cand.length) break;
+    take(cand[0]);
+  }
+  for (const q of sh) { if (chosen.length >= size) break; if (!chosen.includes(q)) chosen.push(q); } // pool too small for full variety
+  return pool.filter(q => chosen.includes(q)).sort((a, b) => (TQ_SKILL_ORDER[a.skill] - TQ_SKILL_ORDER[b.skill]) || (a.difficulty - b.difficulty));
 }
 function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; onExit: () => void; onNext: () => void }) {
   const { me, d } = useApp();
@@ -5704,7 +5907,7 @@ function App() {
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
           <p className="muted">{me.test && me.test.status === 'running'
             ? 'Your answers are saved. Pick up where you stopped, or come back to it later.'
-            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–40 minutes.'}</p>
+            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–35 minutes.'}</p>
           <div className="modal-actions">
             <Btn onClick={() => setAskTest(false)}>Later</Btn>
             <Btn kind="p" onClick={() => { if (!(me.test && me.test.status === 'running')) d({ type: 'testStart' }); setAskTest(false); go('test'); }}>{me.test && me.test.status === 'running' ? 'Continue now' : 'Start the test now'}</Btn>

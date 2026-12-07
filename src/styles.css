@@ -1517,6 +1517,10 @@ button.lb-row:hover { background: var(--surface2); }
 .card-hl { border-color: var(--coral, #F07868); }
 @media (max-width: 767px) { .mock-head { top: 62px; } }
 
+/* Authentic listening: YouTube's official player at 16:9 */
+.yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--navy); }
+.yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
 /* Bottom bar with more items than fit (staff roles on phones): a fade and an arrow show it scrolls.
    data-more is set by Nav() only while the fixed bar overflows. */
 .nav[data-more="end"]::after, .nav[data-more="both"]::after,
