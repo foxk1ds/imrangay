@@ -129,6 +129,16 @@ ok('assigned teacher can read the attached recording', (await as('authenticated'
 ok('unassigned user cannot read it', (await as('authenticated', T2, `select * from storage.objects where bucket_id = 'recordings'`)).rows.length === 0);
 ok('anon cannot read recordings', !!(await as('anon', null, `select * from storage.objects`)).error);
 
+console.log('\nstorage: a student cannot borrow the teacher path to read someone else\'s recording');
+await su(`insert into storage.objects (bucket_id, name) values ('recordings', $1)`, [`${B}/private-bob.webm`]);
+ok('student cannot name themself as teacher', !!(await as('authenticated', A, `insert into speaking_submissions (profile_id, teacher_id, prompt, status) values ($1, $1, 'x', 'pending')`, [pA])).error);
+ok('student cannot assign a non-teacher as teacher', !!(await as('authenticated', A, `insert into speaking_submissions (profile_id, teacher_id, prompt, status) values ($1, $2, 'x', 'pending')`, [pA, pB])).error);
+ok('student cannot attach another student\'s recording', !!(await as('authenticated', A, `insert into speaking_submissions (profile_id, teacher_id, prompt, status, recording_bucket, recording_path) values ($1, $2, 'x', 'pending', 'recordings', $3)`, [pA, pT, `${B}/private-bob.webm`])).error);
+ok('student cannot re-point an existing submission at another student\'s recording', (await as('authenticated', A, `update speaking_submissions set recording_path = $1 where profile_id = $2 and status <> 'graded' returning id`, [`${B}/private-bob.webm`, pA])).count === 0);
+ok('the self-assign attack no longer reveals the file', (await as('authenticated', A, `select name from storage.objects where name = $1`, [`${B}/private-bob.webm`])).rows.length === 0);
+ok('assigned teacher still reads the attached recording', (await as('authenticated', T, `select * from storage.objects where bucket_id = 'recordings' and name like $1`, [`${A}/%`])).rows.length === 1);
+ok('assigned teacher cannot read files outside the student\'s folder', (await as('authenticated', T, `select * from storage.objects where name = $1`, [`${B}/private-bob.webm`])).rows.length === 0);
+
 console.log('\ncoverage: every table in public has RLS enabled');
 const noRls = (await su(`select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`)).rows;
 ok('no public table without RLS', noRls.length === 0, JSON.stringify(noRls));
