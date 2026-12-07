@@ -12,31 +12,30 @@ if (process.argv[4] === 'reverse') scripts.reverse();
 const TMP = `${outDir}/.tmp-${process.pid}.wav`;
 const FEMALE = new Set('aigerim dana aruzhan aisha lina mia asel megan jess chloe grace fiona siobhan margaret mum lisa priya emma lucy hannah zoe ana nina maya lena kate ella carmen lily leah amira karen sofia julia helen woman girl ms'.split(' '));
 const MALE = new Set('josh mark oliver ben tom sam boy mr man marcus raj pedro son jack leo marco chris ravi daniel bill owen dev dan liam'.split(' '));
-const V = { // best-rated Kokoro voices per accent and gender; Australian lines use British voices (Kokoro has no Australian voice)
-  GB: { f: ['bf_isabella', 'bf_alice', 'bf_lily', 'bf_emma'], m: ['bm_george', 'bm_fable', 'bm_daniel', 'bm_lewis'] },
-  US: { f: ['af_bella', 'af_heart', 'af_nicole', 'af_sarah'], m: ['am_michael', 'am_fenrir', 'am_puck', 'am_eric'] },
-};
+// British English only (Kokoro's en-GB voices). Kokoro has no regional UK (Scottish, Welsh, Northern) voices.
+const V = { f: ['bf_isabella', 'bf_alice', 'bf_lily', 'bf_emma'], m: ['bm_george', 'bm_fable', 'bm_daniel', 'bm_lewis'] };
+// speaking rate rises with the level: clear and slower at A1, natural-fast at C2
+const SPEED = { A1: 0.85, A2: 0.9, B1: 0.95, B2: 1.0, C1: 1.05, C2: 1.15 };
 function gender(name) { const w = name.toLowerCase().replace(/[^a-z ]/g, '').split(' ')[0]; return FEMALE.has(w) ? 'f' : MALE.has(w) ? 'm' : null; }
 function assign(lines) { // one distinct voice per speaker in a script
   const speakers = [...new Set(lines.map(l => l.speaker))], used = new Set(), map = {};
   let lastG = null; const g0 = {};
   for (const s of speakers) { let g = gender(s); if (!g) g = lastG === 'f' ? 'm' : 'f'; g0[s] = g; lastG = g; }
   for (const s of speakers) {
-    const acc = lines.find(l => l.speaker === s).accent === 'en-US' ? 'US' : 'GB';
-    const pool = V[acc][g0[s]]; map[s] = pool.find(v => !used.has(v)) || pool[0]; used.add(map[s]);
+    const pool = V[g0[s]]; map[s] = pool.find(v => !used.has(v)) || pool[0]; used.add(map[s]);
   }
   return map;
 }
-export { assign, V };
+export { assign, V, SPEED };
 if (process.argv[4] === 'plan') { const { writeFileSync } = await import('node:fs'); const plan = {}; for (const { key, lines } of scripts) { const m = assign(lines); lines.forEach((l, i) => plan[`${key}-${i}.m4a`] = m[l.speaker]); } writeFileSync(process.argv[5], JSON.stringify(plan)); process.exit(0); }
 const tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' });
 let n = 0, total = scripts.reduce((s, x) => s + x.lines.length, 0);
-for (const { key, lines } of scripts) {
+for (const { key, lines, level } of scripts) {
   const map = assign(lines);
   for (let i = 0; i < lines.length; i++) {
     n++; const out = `${outDir}/${key}-${i}.m4a`;
     if (existsSync(out)) continue;
-    const a = await tts.generate(lines[i].text, { voice: map[lines[i].speaker], speed: 0.95 });
+    const a = await tts.generate(lines[i].text, { voice: map[lines[i].speaker], speed: SPEED[level] || 1 });
     const wav = TMP; await a.save(wav);
     execFileSync('afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '40000', wav, out]); unlinkSync(wav);
     if (n % 25 === 0) console.log(n, '/', total);

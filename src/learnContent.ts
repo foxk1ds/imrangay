@@ -373,9 +373,9 @@ export const READING_DEFS: ReadingDef[] = [
 export const LISTENING_DEFS: ListeningDef[] = [
   { level: 'A1', title: 'At the café', script: [
       { speaker: 'Waiter', accent: 'en-GB', text: 'Hello! What would you like?' },
-      { speaker: 'Customer', accent: 'en-US', text: 'Can I have a tea and a cheese sandwich, please?' },
+      { speaker: 'Customer', accent: 'en-GB', text: 'Can I have a tea and a cheese sandwich, please?' },
       { speaker: 'Waiter', accent: 'en-GB', text: 'Of course. Milk in your tea?' },
-      { speaker: 'Customer', accent: 'en-US', text: 'No, thank you. How much is that?' },
+      { speaker: 'Customer', accent: 'en-GB', text: 'No, thank you. How much is that?' },
       { speaker: 'Waiter', accent: 'en-GB', text: 'That\'s four pounds fifty.' }],
     rows: [
       ['m', 'What does the customer want to drink?', ['Tea', 'Coffee', 'Water', 'Juice'], '"Can I have a tea…"'],
@@ -383,9 +383,9 @@ export const LISTENING_DEFS: ListeningDef[] = [
       ['m', 'Does the customer want milk?', ['No', 'Yes', 'A little', 'We don\'t know'], '"No, thank you."'],
       ['m', 'How much does it cost?', ['£4.50', '£5.40', '£4.15', '£14.50'], '"That\'s four pounds fifty."']] },
   { level: 'A1', title: 'Meeting a new classmate', script: [
-      { speaker: 'Sam', accent: 'en-AU', text: 'Hi, I\'m Sam. Are you new here?' },
+      { speaker: 'Sam', accent: 'en-GB', text: 'Hi, I\'m Sam. Are you new here?' },
       { speaker: 'Lina', accent: 'en-GB', text: 'Yes, I am. I\'m Lina. I\'m from Turkey.' },
-      { speaker: 'Sam', accent: 'en-AU', text: 'Nice to meet you, Lina. How old are you?' },
+      { speaker: 'Sam', accent: 'en-GB', text: 'Nice to meet you, Lina. How old are you?' },
       { speaker: 'Lina', accent: 'en-GB', text: 'I\'m sixteen. I live near the station with my parents and my little brother.' }],
     rows: [
       ['m', 'Where is Lina from?', ['Turkey', 'Australia', 'England', 'Spain'], '"I\'m from Turkey."'],
@@ -393,21 +393,21 @@ export const LISTENING_DEFS: ListeningDef[] = [
       ['m', 'Where does Lina live?', ['Near the station', 'Near the school', 'In the city centre', 'Near the park'], '"I live near the station"'],
       ['m', 'Who does she live with?', ['Her parents and brother', 'Her sister', 'Her friends', 'Her grandmother'], '"with my parents and my little brother"']] },
   { level: 'A2', title: 'Booking a hotel room', script: [
-      { speaker: 'Receptionist', accent: 'en-US', text: 'Good afternoon, Hotel Riverside. How can I help?' },
+      { speaker: 'Receptionist', accent: 'en-GB', text: 'Good afternoon, Hotel Riverside. How can I help?' },
       { speaker: 'Guest', accent: 'en-GB', text: 'Hi, I\'d like to book a double room for three nights, from the twelfth of June.' },
-      { speaker: 'Receptionist', accent: 'en-US', text: 'Let me check. Yes, we have a room with a river view for ninety-five dollars a night, breakfast included.' },
+      { speaker: 'Receptionist', accent: 'en-GB', text: 'Let me check. Yes, we have a room with a river view for ninety-five pounds a night, breakfast included.' },
       { speaker: 'Guest', accent: 'en-GB', text: 'Great. Is there parking?' },
-      { speaker: 'Receptionist', accent: 'en-US', text: 'Yes, it\'s free for guests, but you need to tell us your car number when you arrive.' }],
+      { speaker: 'Receptionist', accent: 'en-GB', text: 'Yes, it\'s free for guests, but you need to tell us your car number when you arrive.' }],
     rows: [
       ['m', 'How many nights does the guest want?', ['Three', 'Two', 'Twelve', 'Five'], '"for three nights"'],
       ['m', 'When does the stay start?', ['12 June', '3 June', '20 June', '12 July'], '"from the twelfth of June"'],
-      ['m', 'How much is the room per night?', ['$95', '$59', '$90', '$195'], '"ninety-five dollars a night"'],
+      ['m', 'How much is the room per night?', ['£95', '£59', '£90', '£195'], '"ninety-five pounds a night"'],
       ['m', 'What must the guest do about parking?', ['Give the car number on arrival', 'Pay extra', 'Book it online', 'Park in the street'], '"you need to tell us your car number when you arrive"']] },
   { level: 'A2', title: 'Weekend plans', script: [
-      { speaker: 'Ben', accent: 'en-AU', text: 'Are you doing anything this weekend?' },
-      { speaker: 'Mia', accent: 'en-US', text: 'On Saturday I\'m going to help my aunt move house. She\'s moving to a flat near the river.' },
-      { speaker: 'Ben', accent: 'en-AU', text: 'And Sunday? There\'s a football match at three.' },
-      { speaker: 'Mia', accent: 'en-US', text: 'I\'d love to come, but I have an exam on Monday, so I need to study. Maybe next time.' }],
+      { speaker: 'Ben', accent: 'en-GB', text: 'Are you doing anything this weekend?' },
+      { speaker: 'Mia', accent: 'en-GB', text: 'On Saturday I\'m going to help my aunt move house. She\'s moving to a flat near the river.' },
+      { speaker: 'Ben', accent: 'en-GB', text: 'And Sunday? There\'s a football match at three.' },
+      { speaker: 'Mia', accent: 'en-GB', text: 'I\'d love to come, but I have an exam on Monday, so I need to study. Maybe next time.' }],
     rows: [
       ['m', 'What is Mia doing on Saturday?', ['Helping her aunt move', 'Playing football', 'Studying', 'Visiting the river'], '"help my aunt move house"'],
       ['m', 'What time is the football match?', ['3:00', '1:00', '2:30', '4:00'], '"at three"'],
@@ -415,31 +415,31 @@ export const LISTENING_DEFS: ListeningDef[] = [
       ['m', 'Where is the aunt\'s new flat?', ['Near the river', 'Near the stadium', 'In the city centre', 'Near Mia\'s school'], '"a flat near the river"']] },
   { level: 'B1', title: 'A podcast about sleep', script: [
       { speaker: 'Host', accent: 'en-GB', text: 'Today we\'re talking about sleep with Dr Harris. Doctor, how much sleep do teenagers really need?' },
-      { speaker: 'Dr Harris', accent: 'en-US', text: 'Most teenagers need between eight and ten hours, but surveys show many get fewer than seven.' },
+      { speaker: 'Dr Harris', accent: 'en-GB', text: 'Most teenagers need between eight and ten hours, but surveys show many get fewer than seven.' },
       { speaker: 'Host', accent: 'en-GB', text: 'Why is that?' },
-      { speaker: 'Dr Harris', accent: 'en-US', text: 'Partly biology — their body clock shifts later — and partly phones. The light from screens tells the brain it\'s still daytime.' },
+      { speaker: 'Dr Harris', accent: 'en-GB', text: 'Partly biology — their body clock shifts later — and partly phones. The light from screens tells the brain it\'s still daytime.' },
       { speaker: 'Host', accent: 'en-GB', text: 'So what\'s your advice?' },
-      { speaker: 'Dr Harris', accent: 'en-US', text: 'Keep phones out of the bedroom, and try to get up at the same time every day, even at weekends.' }],
+      { speaker: 'Dr Harris', accent: 'en-GB', text: 'Keep phones out of the bedroom, and try to get up at the same time every day, even at weekends.' }],
     rows: [
       ['m', 'How much sleep do most teenagers need?', ['8–10 hours', 'Fewer than 7 hours', '6–8 hours', '10–12 hours'], '"between eight and ten hours"'],
       ['m', 'According to Dr Harris, what does screen light do?', ['It makes the brain think it is still day.', 'It helps teenagers relax.', 'It damages the eyes.', 'It wakes people up early.'], '"tells the brain it\'s still daytime"'],
       ['m', 'What is one biological reason for poor sleep?', ['The body clock shifts later.', 'Teenagers eat too late.', 'They exercise too much.', 'Their rooms are too warm.'], '"their body clock shifts later"'],
       ['m', 'What is Dr Harris\'s advice about weekends?', ['Get up at the same time as on weekdays.', 'Sleep as long as possible.', 'Go to bed later.', 'Use your phone less in the morning.'], '"get up at the same time every day, even at weekends"']] },
   { level: 'B1', title: 'Choosing a course', script: [
-      { speaker: 'Adviser', accent: 'en-AU', text: 'So, you\'re interested in our evening courses. What are you looking for?' },
+      { speaker: 'Adviser', accent: 'en-GB', text: 'So, you\'re interested in our evening courses. What are you looking for?' },
       { speaker: 'Student', accent: 'en-GB', text: 'Something practical. I was thinking about photography, but I\'ve heard it\'s quite expensive.' },
-      { speaker: 'Adviser', accent: 'en-AU', text: 'It is, because you need your own camera. Have you considered graphic design? We provide the computers, and it\'s useful for finding work.' },
+      { speaker: 'Adviser', accent: 'en-GB', text: 'It is, because you need your own camera. Have you considered graphic design? We provide the computers, and it\'s useful for finding work.' },
       { speaker: 'Student', accent: 'en-GB', text: 'That sounds better, actually. When does it start?' },
-      { speaker: 'Adviser', accent: 'en-AU', text: 'The next group starts on the fifth of October, on Wednesday evenings.' }],
+      { speaker: 'Adviser', accent: 'en-GB', text: 'The next group starts on the fifth of October, on Wednesday evenings.' }],
     rows: [
       ['m', 'Why is photography expensive?', ['You need your own camera.', 'The teacher is famous.', 'It lasts a year.', 'It includes trips.'], '"because you need your own camera"'],
       ['m', 'What does the adviser suggest instead?', ['Graphic design', 'Painting', 'Web development', 'Cooking'], '"Have you considered graphic design?"'],
       ['m', 'What is one advantage of that course?', ['The college provides computers.', 'It is free.', 'It is in the morning.', 'It is online.'], '"We provide the computers"'],
       ['m', 'When are the classes?', ['Wednesday evenings from 5 October', 'Mondays from 5 October', 'Wednesday mornings', 'Weekends from 15 October'], '"the fifth of October, on Wednesday evenings"']] },
   { level: 'B2', title: 'Radio interview: urban beekeeping', script: [
-      { speaker: 'Presenter', accent: 'en-US', text: 'Urban beekeeping has become fashionable. Is that good news for bees?' },
+      { speaker: 'Presenter', accent: 'en-GB', text: 'Urban beekeeping has become fashionable. Is that good news for bees?' },
       { speaker: 'Expert', accent: 'en-GB', text: 'Not necessarily. Honeybees are managed animals, a bit like chickens. The species that are really in trouble are wild bees, and too many hives in one area can mean honeybees compete with them for flowers.' },
-      { speaker: 'Presenter', accent: 'en-US', text: 'So what should people who want to help do?' },
+      { speaker: 'Presenter', accent: 'en-GB', text: 'So what should people who want to help do?' },
       { speaker: 'Expert', accent: 'en-GB', text: 'Plant things. A window box full of flowering herbs does more for wild pollinators than a hive on the roof. And cut the grass less often — dandelions are a valuable food source in spring.' }],
     rows: [
       ['m', 'What is the expert\'s view of urban beekeeping?', ['It does not necessarily help bees in trouble.', 'It is the best way to save bees.', 'It should be banned.', 'It only helps wild bees.'], '"Not necessarily."'],
@@ -448,18 +448,18 @@ export const LISTENING_DEFS: ListeningDef[] = [
       ['m', 'Why should people cut the grass less often?', ['Dandelions provide food in spring.', 'It saves water.', 'Bees nest in long grass.', 'It is cheaper.'], '"dandelions are a valuable food source in spring"']] },
   { level: 'B2', title: 'Discussing a group project', script: [
       { speaker: 'Asel', accent: 'en-GB', text: 'I\'ve looked at the survey results, and I don\'t think they support our original argument.' },
-      { speaker: 'Tom', accent: 'en-AU', text: 'Really? I thought most people said they\'d pay more for sustainable products.' },
+      { speaker: 'Tom', accent: 'en-GB', text: 'Really? I thought most people said they\'d pay more for sustainable products.' },
       { speaker: 'Asel', accent: 'en-GB', text: 'They said that, yes, but when we asked what they actually bought last month, hardly anyone had chosen the greener option.' },
-      { speaker: 'Tom', accent: 'en-AU', text: 'So there\'s a gap between what people say and what they do. That\'s actually more interesting. Let\'s make that our main point.' }],
+      { speaker: 'Tom', accent: 'en-GB', text: 'So there\'s a gap between what people say and what they do. That\'s actually more interesting. Let\'s make that our main point.' }],
     rows: [
       ['m', 'What problem does Asel notice?', ['The results don\'t support their argument.', 'The survey was too small.', 'Tom lost the data.', 'The deadline is tomorrow.'], '"I don\'t think they support our original argument."'],
       ['m', 'What did most people say in the survey?', ['They would pay more for sustainable products.', 'They never buy green products.', 'Green products are too cheap.', 'They don\'t care about sustainability.'], '"most people said they\'d pay more"'],
       ['m', 'What did people actually do?', ['Hardly anyone chose the greener option.', 'Most chose the greener option.', 'Everyone paid more.', 'They didn\'t shop.'], '"hardly anyone had chosen the greener option"'],
       ['m', 'What do they decide?', ['To focus on the gap between words and actions', 'To repeat the survey', 'To change the topic', 'To ask the tutor for help'], '"Let\'s make that our main point."']] },
   { level: 'C1', title: 'Lecture extract: misinformation', script: [
-      { speaker: 'Lecturer', accent: 'en-US', text: 'One counter-intuitive finding is that simply correcting a false claim can, in some circumstances, make people remember the claim better. Repeating the myth, even to debunk it, increases its familiarity, and familiarity is easily mistaken for truth.' },
-      { speaker: 'Lecturer', accent: 'en-US', text: 'That is why many researchers now recommend leading with the facts rather than the myth, and offering an alternative explanation to fill the gap the myth leaves behind. A bare "that\'s not true" leaves people with a hole in their understanding, and they tend to fill it with the original story.' },
-      { speaker: 'Lecturer', accent: 'en-US', text: 'There is also growing interest in what is called "prebunking" — warning people in advance about the techniques used to mislead, rather than waiting to correct individual falsehoods.' }],
+      { speaker: 'Lecturer', accent: 'en-GB', text: 'One counter-intuitive finding is that simply correcting a false claim can, in some circumstances, make people remember the claim better. Repeating the myth, even to debunk it, increases its familiarity, and familiarity is easily mistaken for truth.' },
+      { speaker: 'Lecturer', accent: 'en-GB', text: 'That is why many researchers now recommend leading with the facts rather than the myth, and offering an alternative explanation to fill the gap the myth leaves behind. A bare "that\'s not true" leaves people with a hole in their understanding, and they tend to fill it with the original story.' },
+      { speaker: 'Lecturer', accent: 'en-GB', text: 'There is also growing interest in what is called "prebunking" — warning people in advance about the techniques used to mislead, rather than waiting to correct individual falsehoods.' }],
     rows: [
       ['m', 'Why can correcting a false claim backfire?', ['Repetition makes the myth more familiar.', 'People dislike being corrected.', 'Corrections are usually wrong.', 'Facts are hard to remember.'], '"familiarity is easily mistaken for truth"'],
       ['m', 'What do researchers recommend putting first?', ['The facts', 'The myth', 'A warning about the speaker', 'A question'], '"leading with the facts rather than the myth"'],
@@ -467,9 +467,9 @@ export const LISTENING_DEFS: ListeningDef[] = [
       ['m', '"Prebunking" means…', ['warning people about misleading techniques in advance', 'correcting myths after they spread', 'banning false claims', 'repeating facts many times'], '"warning people in advance about the techniques used to mislead"']] },
   { level: 'C1', title: 'Debate: should museums return artefacts?', script: [
       { speaker: 'Speaker A', accent: 'en-GB', text: 'Many of these objects were taken during colonial rule, often without anything resembling consent. Keeping them sends a clear message about whose heritage matters.' },
-      { speaker: 'Speaker B', accent: 'en-AU', text: 'I don\'t dispute the history. My concern is practical: some institutions asking for objects back don\'t yet have the facilities to conserve them safely.' },
+      { speaker: 'Speaker B', accent: 'en-GB', text: 'I don\'t dispute the history. My concern is practical: some institutions asking for objects back don\'t yet have the facilities to conserve them safely.' },
       { speaker: 'Speaker A', accent: 'en-GB', text: 'That argument has been used for decades to justify doing nothing. Besides, many of those countries now have world-class museums.' },
-      { speaker: 'Speaker B', accent: 'en-AU', text: 'Fair point. Perhaps long-term loans or shared ownership could be a starting point, rather than an all-or-nothing decision.' }],
+      { speaker: 'Speaker B', accent: 'en-GB', text: 'Fair point. Perhaps long-term loans or shared ownership could be a starting point, rather than an all-or-nothing decision.' }],
     rows: [
       ['m', 'What is Speaker A\'s main argument?', ['Objects taken without consent should be returned.', 'Museums should charge more.', 'All museums are unsafe.', 'Loans are the best solution.'], '"taken… without anything resembling consent"'],
       ['m', 'What is Speaker B\'s initial concern?', ['Some places cannot yet conserve the objects safely.', 'The history is false.', 'Visitors will stop coming.', 'The objects are too valuable.'], '"don\'t yet have the facilities to conserve them safely"'],

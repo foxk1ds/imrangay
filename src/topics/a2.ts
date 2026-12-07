@@ -47,11 +47,11 @@ export const TOPICS: Topic[] = [
         title: 'Back from holiday',
         script: [
           { speaker: 'Emma', accent: 'en-GB', text: 'Hi Tom! How was your holiday in Greece?' },
-          { speaker: 'Tom', accent: 'en-US', text: 'Great, thanks. We were there for ten days. We spent four days in Athens and then took a boat to an island.' },
+          { speaker: 'Tom', accent: 'en-GB', text: 'Great, thanks. We were there for ten days. We spent four days in Athens and then took a boat to an island.' },
           { speaker: 'Emma', accent: 'en-GB', text: 'Lovely! Was the weather good?' },
-          { speaker: 'Tom', accent: 'en-US', text: 'Very hot! It rained once, on the last day. And I lost my sunglasses on the boat.' },
+          { speaker: 'Tom', accent: 'en-GB', text: 'Very hot! It rained once, on the last day. And I lost my sunglasses on the boat.' },
           { speaker: 'Emma', accent: 'en-GB', text: 'Oh no! Did you buy any souvenirs?' },
-          { speaker: 'Tom', accent: 'en-US', text: 'Just some olive oil for my parents.' },
+          { speaker: 'Tom', accent: 'en-GB', text: 'Just some olive oil for my parents.' },
         ],
       },
       questions: [
@@ -117,11 +117,11 @@ export const TOPICS: Topic[] = [
         title: 'At the check-in desk',
         script: [
           { speaker: 'Agent', accent: 'en-GB', text: 'Good morning. Where are you flying today?' },
-          { speaker: 'Passenger', accent: 'en-AU', text: "To Lisbon. Here's my passport." },
+          { speaker: 'Passenger', accent: 'en-GB', text: "To Lisbon. Here's my passport." },
           { speaker: 'Agent', accent: 'en-GB', text: 'Thank you. Are you checking in any bags?' },
-          { speaker: 'Passenger', accent: 'en-AU', text: 'Yes, just this suitcase. Can I have a window seat, please?' },
+          { speaker: 'Passenger', accent: 'en-GB', text: 'Yes, just this suitcase. Can I have a window seat, please?' },
           { speaker: 'Agent', accent: 'en-GB', text: "Sorry, there are only aisle seats left. Here's your boarding pass. Boarding starts at ten past ten at Gate 14." },
-          { speaker: 'Passenger', accent: 'en-AU', text: "That's fine. Thanks very much." },
+          { speaker: 'Passenger', accent: 'en-GB', text: "That's fine. Thanks very much." },
         ],
       },
       questions: [
@@ -188,11 +188,11 @@ export const TOPICS: Topic[] = [
         title: 'Booking a room by phone',
         script: [
           { speaker: 'Receptionist', accent: 'en-GB', text: 'Hillside Hotel, good afternoon.' },
-          { speaker: 'Caller', accent: 'en-US', text: "Hi. I'd like to book a room for this Friday and Saturday, please." },
+          { speaker: 'Caller', accent: 'en-GB', text: "Hi. I'd like to book a room for this Friday and Saturday, please." },
           { speaker: 'Receptionist', accent: 'en-GB', text: 'Of course. A single or a double?' },
-          { speaker: 'Caller', accent: 'en-US', text: 'A double, please. Is breakfast included?' },
+          { speaker: 'Caller', accent: 'en-GB', text: 'A double, please. Is breakfast included?' },
           { speaker: 'Receptionist', accent: 'en-GB', text: 'Yes, it is. The room is eighty-five pounds a night.' },
-          { speaker: 'Caller', accent: 'en-US', text: 'Great. Could I have a room with a sea view?' },
+          { speaker: 'Caller', accent: 'en-GB', text: 'Great. Could I have a room with a sea view?' },
           { speaker: 'Receptionist', accent: 'en-GB', text: "I'm sorry, those are all booked. But we have a quiet room at the back." },
         ],
       },
@@ -261,11 +261,11 @@ export const TOPICS: Topic[] = [
         title: 'Ordering lunch',
         script: [
           { speaker: 'Waiter', accent: 'en-GB', text: 'Hi there. Are you ready to order?' },
-          { speaker: 'Customer', accent: 'en-AU', text: "Yes, I think so. I'd like the tomato soup to start, please. And then the fish." },
+          { speaker: 'Customer', accent: 'en-GB', text: "Yes, I think so. I'd like the tomato soup to start, please. And then the fish." },
           { speaker: 'Waiter', accent: 'en-GB', text: "Sorry, we haven't got any fish left today." },
-          { speaker: 'Customer', accent: 'en-AU', text: "Oh, OK. Then I'll have the curry. Is it very spicy?" },
+          { speaker: 'Customer', accent: 'en-GB', text: "Oh, OK. Then I'll have the curry. Is it very spicy?" },
           { speaker: 'Waiter', accent: 'en-GB', text: 'Just a little. And to drink?' },
-          { speaker: 'Customer', accent: 'en-AU', text: 'Just some tap water, please. Not much ice.' },
+          { speaker: 'Customer', accent: 'en-GB', text: 'Just some tap water, please. Not much ice.' },
         ],
       },
       questions: [
@@ -330,13 +330,13 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'At the ticket office',
         script: [
-          { speaker: 'Customer', accent: 'en-US', text: 'Hi. A ticket to Brighton, please.' },
+          { speaker: 'Customer', accent: 'en-GB', text: 'Hi. A ticket to Brighton, please.' },
           { speaker: 'Clerk', accent: 'en-GB', text: 'Single or return?' },
-          { speaker: 'Customer', accent: 'en-US', text: "Return, please. I'm coming back this evening." },
+          { speaker: 'Customer', accent: 'en-GB', text: "Return, please. I'm coming back this evening." },
           { speaker: 'Clerk', accent: 'en-GB', text: "That's twenty-four pounds fifty. The next train is at 10.20 from platform 6, but you have to change at Croydon." },
-          { speaker: 'Customer', accent: 'en-US', text: 'Is there a direct train?' },
+          { speaker: 'Customer', accent: 'en-GB', text: 'Is there a direct train?' },
           { speaker: 'Clerk', accent: 'en-GB', text: 'Yes, at 10.45, from platform 2.' },
-          { speaker: 'Customer', accent: 'en-US', text: "I'll take that one, then." },
+          { speaker: 'Customer', accent: 'en-GB', text: "I'll take that one, then." },
         ],
       },
       questions: [
@@ -401,13 +401,13 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Returning a jumper',
         script: [
-          { speaker: 'Customer', accent: 'en-AU', text: "Hi. I bought this jumper here last week, but it's too small for my son." },
+          { speaker: 'Customer', accent: 'en-GB', text: "Hi. I bought this jumper here last week, but it's too small for my son." },
           { speaker: 'Assistant', accent: 'en-GB', text: 'Do you have the receipt?' },
-          { speaker: 'Customer', accent: 'en-AU', text: 'Yes, here it is.' },
+          { speaker: 'Customer', accent: 'en-GB', text: 'Yes, here it is.' },
           { speaker: 'Assistant', accent: 'en-GB', text: 'Would you like a bigger size or your money back?' },
-          { speaker: 'Customer', accent: 'en-AU', text: 'A bigger size, please. A medium.' },
+          { speaker: 'Customer', accent: 'en-GB', text: 'A bigger size, please. A medium.' },
           { speaker: 'Assistant', accent: 'en-GB', text: "I'm sorry, we haven't got any mediums in blue. We've got one in green." },
-          { speaker: 'Customer', accent: 'en-AU', text: "Hmm, green's fine. He likes green." },
+          { speaker: 'Customer', accent: 'en-GB', text: "Hmm, green's fine. He likes green." },
         ],
       },
       questions: [
@@ -469,11 +469,11 @@ export const TOPICS: Topic[] = [
         title: 'Calling the doctor’s surgery',
         script: [
           { speaker: 'Receptionist', accent: 'en-GB', text: 'Good morning, Park Lane Surgery.' },
-          { speaker: 'Patient', accent: 'en-US', text: "Hello. I'd like an appointment with a doctor, please. I've had a bad cough for a week." },
+          { speaker: 'Patient', accent: 'en-GB', text: "Hello. I'd like an appointment with a doctor, please. I've had a bad cough for a week." },
           { speaker: 'Receptionist', accent: 'en-GB', text: 'Have you got a temperature?' },
-          { speaker: 'Patient', accent: 'en-US', text: 'No, but my chest hurts a bit when I cough.' },
+          { speaker: 'Patient', accent: 'en-GB', text: 'No, but my chest hurts a bit when I cough.' },
           { speaker: 'Receptionist', accent: 'en-GB', text: 'The doctor can see you tomorrow at 9.40. Or today at 5.15 with the nurse.' },
-          { speaker: 'Patient', accent: 'en-US', text: "Tomorrow's better. I'm at work until six today." },
+          { speaker: 'Patient', accent: 'en-GB', text: "Tomorrow's better. I'm at work until six today." },
         ],
       },
       questions: [
@@ -539,11 +539,11 @@ export const TOPICS: Topic[] = [
         title: 'Planning a picnic',
         script: [
           { speaker: 'Lucy', accent: 'en-GB', text: 'Shall we have a picnic in the park tomorrow?' },
-          { speaker: 'Ben', accent: 'en-AU', text: "Hmm, I checked the forecast. It'll be windy and cold in the morning." },
+          { speaker: 'Ben', accent: 'en-GB', text: "Hmm, I checked the forecast. It'll be windy and cold in the morning." },
           { speaker: 'Lucy', accent: 'en-GB', text: 'What about the afternoon?' },
-          { speaker: 'Ben', accent: 'en-AU', text: 'Better. Sunny, about twenty degrees.' },
+          { speaker: 'Ben', accent: 'en-GB', text: 'Better. Sunny, about twenty degrees.' },
           { speaker: 'Lucy', accent: 'en-GB', text: "OK, let's go at two. I'll make some sandwiches." },
-          { speaker: 'Ben', accent: 'en-AU', text: "Great. I'll bring a blanket and some drinks." },
+          { speaker: 'Ben', accent: 'en-GB', text: "Great. I'll bring a blanket and some drinks." },
         ],
       },
       questions: [
@@ -663,11 +663,11 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Old friends meet',
         script: [
-          { speaker: 'Jack', accent: 'en-US', text: 'Hi Priya! Are you still working at the bookshop?' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'Hi Priya! Are you still working at the bookshop?' },
           { speaker: 'Priya', accent: 'en-GB', text: "No, I left in June. Now I work at a hotel. I'm a receptionist." },
-          { speaker: 'Jack', accent: 'en-US', text: 'Do you like it?' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'Do you like it?' },
           { speaker: 'Priya', accent: 'en-GB', text: "Yes, the people are nice. But I work shifts – this week I'm working nights." },
-          { speaker: 'Jack', accent: 'en-US', text: "That's hard! I'm looking for a part-time job at the moment. Are they looking for people?" },
+          { speaker: 'Jack', accent: 'en-GB', text: "That's hard! I'm looking for a part-time job at the moment. Are they looking for people?" },
           { speaker: 'Priya', accent: 'en-GB', text: "Yes, they need a waiter in the restaurant. I'll send you the details." },
         ],
       },
@@ -729,12 +729,12 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'After the match',
         script: [
-          { speaker: 'Mia', accent: 'en-AU', text: 'How was the football match on Saturday?' },
-          { speaker: 'Leo', accent: 'en-US', text: 'Not great. We lost three–two.' },
-          { speaker: 'Mia', accent: 'en-AU', text: 'Oh no! Did you score?' },
-          { speaker: 'Leo', accent: 'en-US', text: 'Yes, I scored our first goal. But our goalkeeper was ill, so a new player played in goal, and he played quite badly.' },
-          { speaker: 'Mia', accent: 'en-AU', text: "Poor him. When's the next match?" },
-          { speaker: 'Leo', accent: 'en-US', text: 'Next Sunday. Our coach says we have to practise harder this week.' },
+          { speaker: 'Mia', accent: 'en-GB', text: 'How was the football match on Saturday?' },
+          { speaker: 'Leo', accent: 'en-GB', text: 'Not great. We lost three–two.' },
+          { speaker: 'Mia', accent: 'en-GB', text: 'Oh no! Did you score?' },
+          { speaker: 'Leo', accent: 'en-GB', text: 'Yes, I scored our first goal. But our goalkeeper was ill, so a new player played in goal, and he played quite badly.' },
+          { speaker: 'Mia', accent: 'en-GB', text: "Poor him. When's the next match?" },
+          { speaker: 'Leo', accent: 'en-GB', text: 'Next Sunday. Our coach says we have to practise harder this week.' },
         ],
       },
       questions: [
@@ -920,11 +920,11 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Have you ever…?',
         script: [
-          { speaker: 'Zoe', accent: 'en-US', text: 'Have you ever been to Japan, Marco?' },
+          { speaker: 'Zoe', accent: 'en-GB', text: 'Have you ever been to Japan, Marco?' },
           { speaker: 'Marco', accent: 'en-GB', text: 'Yes, I have – twice. The first time was in 2019.' },
-          { speaker: 'Zoe', accent: 'en-US', text: 'Wow. Did you try sushi there?' },
+          { speaker: 'Zoe', accent: 'en-GB', text: 'Wow. Did you try sushi there?' },
           { speaker: 'Marco', accent: 'en-GB', text: "Of course! But I've never eaten raw octopus. I didn't want to try it!" },
-          { speaker: 'Zoe', accent: 'en-US', text: "I've never been to Asia. But I've climbed Mount Kilimanjaro." },
+          { speaker: 'Zoe', accent: 'en-GB', text: "I've never been to Asia. But I've climbed Mount Kilimanjaro." },
           { speaker: 'Marco', accent: 'en-GB', text: "Really? That's amazing!" },
         ],
       },
@@ -1049,11 +1049,11 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Choosing a bike',
         script: [
-          { speaker: 'Assistant', accent: 'en-US', text: 'So, which bike are you interested in?' },
+          { speaker: 'Assistant', accent: 'en-GB', text: 'So, which bike are you interested in?' },
           { speaker: 'Customer', accent: 'en-GB', text: "I'm not sure. What's the difference between the red one and the black one?" },
-          { speaker: 'Assistant', accent: 'en-US', text: "The red one is lighter, so it's better for hills. But it's more expensive – six hundred pounds." },
+          { speaker: 'Assistant', accent: 'en-GB', text: "The red one is lighter, so it's better for hills. But it's more expensive – six hundred pounds." },
           { speaker: 'Customer', accent: 'en-GB', text: 'And the black one?' },
-          { speaker: 'Assistant', accent: 'en-US', text: "It's four hundred. It's heavier, but it's more comfortable for long rides." },
+          { speaker: 'Assistant', accent: 'en-GB', text: "It's four hundred. It's heavier, but it's more comfortable for long rides." },
           { speaker: 'Customer', accent: 'en-GB', text: "I ride to work every day, and it's flat. I think I'll take the black one." },
         ],
       },
@@ -1115,12 +1115,12 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Arranging a film night',
         script: [
-          { speaker: 'Ana', accent: 'en-AU', text: 'Hi Chris! Would you like to go to the cinema on Thursday?' },
-          { speaker: 'Chris', accent: 'en-US', text: "Sorry, I can't on Thursday. I'm playing football after work." },
-          { speaker: 'Ana', accent: 'en-AU', text: 'What about Friday?' },
-          { speaker: 'Chris', accent: 'en-US', text: "I'm having dinner with my parents on Friday. Are you free on Saturday?" },
-          { speaker: 'Ana', accent: 'en-AU', text: "Yes! Let's see the 7.30 film. Why don't we meet at the café next to the cinema at seven?" },
-          { speaker: 'Chris', accent: 'en-US', text: 'Sounds great. See you then!' },
+          { speaker: 'Ana', accent: 'en-GB', text: 'Hi Chris! Would you like to go to the cinema on Thursday?' },
+          { speaker: 'Chris', accent: 'en-GB', text: "Sorry, I can't on Thursday. I'm playing football after work." },
+          { speaker: 'Ana', accent: 'en-GB', text: 'What about Friday?' },
+          { speaker: 'Chris', accent: 'en-GB', text: "I'm having dinner with my parents on Friday. Are you free on Saturday?" },
+          { speaker: 'Ana', accent: 'en-GB', text: "Yes! Let's see the 7.30 film. Why don't we meet at the café next to the cinema at seven?" },
+          { speaker: 'Chris', accent: 'en-GB', text: 'Sounds great. See you then!' },
         ],
       },
       questions: [
@@ -1182,9 +1182,9 @@ export const TOPICS: Topic[] = [
         title: 'Water on the floor',
         script: [
           { speaker: 'Nina', accent: 'en-GB', text: "Oh no, the washing machine isn't working again. There's water all over the floor!" },
-          { speaker: 'Sam', accent: 'en-AU', text: "Not again! I think there's a leak at the back." },
+          { speaker: 'Sam', accent: 'en-GB', text: "Not again! I think there's a leak at the back." },
           { speaker: 'Nina', accent: 'en-GB', text: 'Should we call the landlord?' },
-          { speaker: 'Sam', accent: 'en-AU', text: "Yes. If he doesn't answer, I'll call a plumber. My friend knows a good one." },
+          { speaker: 'Sam', accent: 'en-GB', text: "Yes. If he doesn't answer, I'll call a plumber. My friend knows a good one." },
           { speaker: 'Nina', accent: 'en-GB', text: "OK. I'll clean the floor. And I'll take our clothes to the launderette on Park Street." },
         ],
       },

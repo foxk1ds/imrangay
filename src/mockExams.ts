@@ -102,22 +102,22 @@ export const GT_READING: MockExam = {
 // ------------------------------------------------------------------ Listening
 export const LISTENING_TEST: MockExam = {
   id: 'li1', skill: 'listening', module: 'Both', title: 'Listening · Three recordings', target: ['B1', 'C1'], minutes: 25,
-  summary: 'A phone booking (form completion), a short talk (multiple choice) and a discussion between two students (matching and multiple choice). British, American and Australian voices. 12 questions.',
+  summary: 'A phone booking (form completion), a short talk (multiple choice) and a discussion between two students (matching and multiple choice). British English voices. 12 questions.',
   bands: [{ min: 11, level: 'C1' }, { min: 8, level: 'B2' }, { min: 5, level: 'B1' }, { min: 0, level: 'below' }],
   sections: [
     {
       id: 'li1-s1', title: 'Part 1 · Booking a course', instructions: 'Listen to a phone call and complete the form. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.',
       script: [
         { speaker: 'Receptionist', accent: 'en-GB', text: 'Good morning, Northgate Language School. How can I help?' },
-        { speaker: 'Caller', accent: 'en-AU', text: "Hi. I'd like to book a place on the evening English course, the intermediate one." },
+        { speaker: 'Caller', accent: 'en-GB', text: "Hi. I'd like to book a place on the evening English course, the intermediate one." },
         { speaker: 'Receptionist', accent: 'en-GB', text: 'Of course. Can I take your surname, please?' },
-        { speaker: 'Caller', accent: 'en-AU', text: "It's Kaliyeva. That's K, A, L, I, Y, E, V, A." },
+        { speaker: 'Caller', accent: 'en-GB', text: "It's Kaliyeva. That's K, A, L, I, Y, E, V, A." },
         { speaker: 'Receptionist', accent: 'en-GB', text: 'Thank you. The intermediate group meets on Mondays and Wednesdays. The next course starts on the fourteenth of October.' },
-        { speaker: 'Caller', accent: 'en-AU', text: "Great. And the price? The website said two hundred and twenty pounds, but that was last year's page, I think." },
+        { speaker: 'Caller', accent: 'en-GB', text: "Great. And the price? The website said two hundred and twenty pounds, but that was last year's page, I think." },
         { speaker: 'Receptionist', accent: 'en-GB', text: "That's right, it's now two hundred and forty, including all books." },
-        { speaker: 'Caller', accent: 'en-AU', text: "Fine. Oh, and I'd prefer to be contacted by text message rather than email, if that's possible." },
+        { speaker: 'Caller', accent: 'en-GB', text: "Fine. Oh, and I'd prefer to be contacted by text message rather than email, if that's possible." },
         { speaker: 'Receptionist', accent: 'en-GB', text: "No problem. We'll send the confirmation by text. And finally, how did you hear about us?" },
-        { speaker: 'Caller', accent: 'en-AU', text: 'A colleague recommended you.' }
+        { speaker: 'Caller', accent: 'en-GB', text: 'A colleague recommended you.' }
       ],
       questions: [
         { id: 'li1-1', type: 'gap', q: 'Surname: ______', answer: ['kaliyeva'], explain: 'Spelled K-A-L-I-Y-E-V-A.', sub: 'form completion (spelling)', words: 1 },
@@ -130,10 +130,10 @@ export const LISTENING_TEST: MockExam = {
     {
       id: 'li1-s2', title: 'Part 2 · A talk about a community garden', instructions: 'Listen to a talk and choose the correct answer.',
       script: [
-        { speaker: 'Coordinator', accent: 'en-US', text: "Thanks for coming to the first volunteers' meeting for the Eastside Community Garden. Let me explain how things work." },
-        { speaker: 'Coordinator', accent: 'en-US', text: 'The garden started three years ago on land that used to be a car park. The city still owns the land, but we have a ten-year agreement to use it, so the project is secure for now.' },
-        { speaker: 'Coordinator', accent: 'en-US', text: "Volunteers usually work on Saturday mornings. You don't need any gardening experience. What we really need this season is people who can help with carpentry, because the raised beds built in the first year are starting to rot." },
-        { speaker: 'Coordinator', accent: 'en-US', text: 'Most of the vegetables go to the food bank on Hill Street, although volunteers can take some home at the end of each session. And please, no pesticides of any kind. If you see pests, report them to me rather than dealing with them yourself.' }
+        { speaker: 'Coordinator', accent: 'en-GB', text: "Thanks for coming to the first volunteers' meeting for the Eastside Community Garden. Let me explain how things work." },
+        { speaker: 'Coordinator', accent: 'en-GB', text: 'The garden started three years ago on land that used to be a car park. The city still owns the land, but we have a ten-year agreement to use it, so the project is secure for now.' },
+        { speaker: 'Coordinator', accent: 'en-GB', text: "Volunteers usually work on Saturday mornings. You don't need any gardening experience. What we really need this season is people who can help with carpentry, because the raised beds built in the first year are starting to rot." },
+        { speaker: 'Coordinator', accent: 'en-GB', text: 'Most of the vegetables go to the food bank on Hill Street, although volunteers can take some home at the end of each session. And please, no pesticides of any kind. If you see pests, report them to me rather than dealing with them yourself.' }
       ],
       questions: [
         { id: 'li1-6', type: 'mcq', q: 'What does the speaker say about the land?', options: ['The garden can use it under a long-term agreement.', 'The volunteers bought it three years ago.', 'It will become a car park again next year.', 'Its future is uncertain.'], answer: 0, explain: 'The city owns it; there is a ten-year agreement.', sub: 'specific information' },
@@ -145,11 +145,11 @@ export const LISTENING_TEST: MockExam = {
       id: 'li1-s3', title: 'Part 3 · Two students plan a presentation', instructions: 'Listen to two students discussing their project and answer the questions.',
       script: [
         { speaker: 'Aruzhan', accent: 'en-GB', text: "So, for the presentation on urban heat, I think we should start with the satellite maps. They're really striking." },
-        { speaker: 'Ben', accent: 'en-US', text: "They are, but if we open with them, people won't know what they're looking at. I'd rather begin with a simple question — why is the city centre three degrees warmer than the suburbs?" },
+        { speaker: 'Ben', accent: 'en-GB', text: "They are, but if we open with them, people won't know what they're looking at. I'd rather begin with a simple question — why is the city centre three degrees warmer than the suburbs?" },
         { speaker: 'Aruzhan', accent: 'en-GB', text: "Fair enough. Then the maps can answer it. What about the survey data? I'm not sure it adds much." },
-        { speaker: 'Ben', accent: 'en-US', text: "I disagree. The survey shows that people in the hottest areas are the least able to afford air conditioning. That's the social angle the tutor asked for." },
+        { speaker: 'Ben', accent: 'en-GB', text: "I disagree. The survey shows that people in the hottest areas are the least able to afford air conditioning. That's the social angle the tutor asked for." },
         { speaker: 'Aruzhan', accent: 'en-GB', text: "Hmm, you're right, I'd forgotten that. OK, it stays. And the tree-planting case study?" },
-        { speaker: 'Ben', accent: 'en-US', text: "That's our strongest evidence, so let's save it for the end, as the solution." },
+        { speaker: 'Ben', accent: 'en-GB', text: "That's our strongest evidence, so let's save it for the end, as the solution." },
         { speaker: 'Aruzhan', accent: 'en-GB', text: "Agreed. Although we should admit the trees take about fifteen years to make a real difference." }
       ],
       questions: [
@@ -251,19 +251,19 @@ export const ACADEMIC_READING_2: MockExam = {
 // ------------------------------------------------------------------ Advanced Listening (four parts)
 export const LISTENING_TEST_2: MockExam = {
   id: 'li2', skill: 'listening', module: 'Both', title: 'Listening · Advanced (four parts)', target: ['B2', 'C2'], minutes: 30,
-  summary: 'Four recordings that get harder: a form, a talk with note completion, a tutorial discussion and an academic lecture. British, American and Australian synthesised voices. 16 questions.',
+  summary: 'Four recordings that get harder: a form, a talk with note completion, a tutorial discussion and an academic lecture. British English synthesised voices. 16 questions.',
   bands: [{ min: 15, level: 'C2' }, { min: 12, level: 'C1' }, { min: 9, level: 'B2' }, { min: 6, level: 'B1' }, { min: 0, level: 'below' }],
   sections: [
     { id: 'li2-s1', title: 'Part 1 · Reporting a problem', instructions: 'Complete the form. Write NO MORE THAN TWO WORDS AND/OR A NUMBER for each answer.',
       script: [
         { speaker: 'Agent', accent: 'en-GB', text: 'Riverside Housing, maintenance line. How can I help?' },
-        { speaker: 'Tenant', accent: 'en-US', text: 'Hi, I\'d like to report a leak. Water\'s coming through the kitchen ceiling — I think it\'s from the flat upstairs.' },
+        { speaker: 'Tenant', accent: 'en-GB', text: 'Hi, I\'d like to report a leak. Water\'s coming through the kitchen ceiling — I think it\'s from the flat upstairs.' },
         { speaker: 'Agent', accent: 'en-GB', text: 'I\'m sorry to hear that. What\'s the address?' },
-        { speaker: 'Tenant', accent: 'en-US', text: 'Flat twelve, Harbour Court. That\'s H-A-R-B-O-U-R.' },
+        { speaker: 'Tenant', accent: 'en-GB', text: 'Flat twelve, Harbour Court. That\'s H-A-R-B-O-U-R.' },
         { speaker: 'Agent', accent: 'en-GB', text: 'And is the water near any electrical sockets or lights?' },
-        { speaker: 'Tenant', accent: 'en-US', text: 'It\'s dripping right next to the light fitting, actually. I\'ve switched the electricity off at the fuse box to be safe.' },
+        { speaker: 'Tenant', accent: 'en-GB', text: 'It\'s dripping right next to the light fitting, actually. I\'ve switched the electricity off at the fuse box to be safe.' },
         { speaker: 'Agent', accent: 'en-GB', text: 'That was the right thing to do. Because it\'s near electrics, we treat that as urgent, so an engineer will be with you within four hours. Can I take a contact number?' },
-        { speaker: 'Tenant', accent: 'en-US', text: 'Sure, it\'s oh-seven-seven-oh-oh, nine-one-three, four-two-eight.' },
+        { speaker: 'Tenant', accent: 'en-GB', text: 'Sure, it\'s oh-seven-seven-oh-oh, nine-one-three, four-two-eight.' },
         { speaker: 'Agent', accent: 'en-GB', text: 'Thank you. Your reference number is L as in London, four-five-nine-two. Please keep a bucket under the leak and take photos for your insurance.' }],
       questions: [
         { id: 'li2-1', type: 'gap', q: 'Problem: water leaking through the kitchen ______.', answer: ['ceiling'], explain: '"Water\'s coming through the kitchen ceiling."', sub: 'form completion', words: 2 },
@@ -273,11 +273,11 @@ export const LISTENING_TEST_2: MockExam = {
       ] },
     { id: 'li2-s2', title: 'Part 2 · A guided walk', instructions: 'Complete the notes. Write ONE WORD for each answer.',
       script: [
-        { speaker: 'Ranger', accent: 'en-AU', text: 'Morning, everyone. Today\'s walk follows the old railway line for about six kilometres, so it\'s flat, but the surface can be muddy after rain, so watch your footing.' },
-        { speaker: 'Ranger', accent: 'en-AU', text: 'Our first stop is the viaduct, built in the eighteen-sixties. It\'s now home to a colony of bats, which is why we ask you not to use torches if you pass it in the evening.' },
-        { speaker: 'Ranger', accent: 'en-AU', text: 'After that we\'ll reach the wetland. It was created deliberately about fifteen years ago to reduce flooding in the village downstream, and it\'s turned out to be a magnet for wading birds.' },
-        { speaker: 'Ranger', accent: 'en-AU', text: 'Lunch is at the old station building, which volunteers have restored as a café. Please don\'t feed the ducks there — bread is actually quite harmful to them.' },
-        { speaker: 'Ranger', accent: 'en-AU', text: 'The bus back leaves from the station at three fifteen. If you miss it, the next one isn\'t until six.' }],
+        { speaker: 'Ranger', accent: 'en-GB', text: 'Morning, everyone. Today\'s walk follows the old railway line for about six kilometres, so it\'s flat, but the surface can be muddy after rain, so watch your footing.' },
+        { speaker: 'Ranger', accent: 'en-GB', text: 'Our first stop is the viaduct, built in the eighteen-sixties. It\'s now home to a colony of bats, which is why we ask you not to use torches if you pass it in the evening.' },
+        { speaker: 'Ranger', accent: 'en-GB', text: 'After that we\'ll reach the wetland. It was created deliberately about fifteen years ago to reduce flooding in the village downstream, and it\'s turned out to be a magnet for wading birds.' },
+        { speaker: 'Ranger', accent: 'en-GB', text: 'Lunch is at the old station building, which volunteers have restored as a café. Please don\'t feed the ducks there — bread is actually quite harmful to them.' },
+        { speaker: 'Ranger', accent: 'en-GB', text: 'The bus back leaves from the station at three fifteen. If you miss it, the next one isn\'t until six.' }],
       questions: [
         { id: 'li2-5', type: 'gap', q: 'The path can be ______ after rain.', answer: ['muddy'], explain: '"the surface can be muddy after rain".', sub: 'note completion', words: 1 },
         { id: 'li2-6', type: 'gap', q: 'Visitors should not use torches near the viaduct because of the ______.', answer: ['bats'], explain: '"home to a colony of bats".', sub: 'note completion', words: 1 },
@@ -287,12 +287,12 @@ export const LISTENING_TEST_2: MockExam = {
     { id: 'li2-s3', title: 'Part 3 · Tutorial discussion', instructions: 'Choose the correct answer.',
       script: [
         { speaker: 'Tutor', accent: 'en-GB', text: 'So, your project on bilingual signage. How is the survey going?' },
-        { speaker: 'Aisha', accent: 'en-US', text: 'Slower than we hoped. We planned two hundred responses, but we\'ve got about ninety. People stop for the first question and then lose interest.' },
-        { speaker: 'Tom', accent: 'en-AU', text: 'I think the survey\'s simply too long. Twenty questions on a street corner is a lot.' },
+        { speaker: 'Aisha', accent: 'en-GB', text: 'Slower than we hoped. We planned two hundred responses, but we\'ve got about ninety. People stop for the first question and then lose interest.' },
+        { speaker: 'Tom', accent: 'en-GB', text: 'I think the survey\'s simply too long. Twenty questions on a street corner is a lot.' },
         { speaker: 'Tutor', accent: 'en-GB', text: 'Possibly. But be careful about cutting questions just to raise the numbers. Ninety thoughtful responses may be worth more than two hundred rushed ones. What does the data show so far?' },
-        { speaker: 'Aisha', accent: 'en-US', text: 'Interestingly, older residents are more positive about bilingual signs than we expected. We assumed it would be the other way round.' },
+        { speaker: 'Aisha', accent: 'en-GB', text: 'Interestingly, older residents are more positive about bilingual signs than we expected. We assumed it would be the other way round.' },
         { speaker: 'Tutor', accent: 'en-GB', text: 'That\'s worth highlighting — an unexpected result is often the most interesting part of a report. Just make sure the age groups are large enough to compare.' },
-        { speaker: 'Tom', accent: 'en-AU', text: 'So we should report it, but with a caveat about sample size?' },
+        { speaker: 'Tom', accent: 'en-GB', text: 'So we should report it, but with a caveat about sample size?' },
         { speaker: 'Tutor', accent: 'en-GB', text: 'Exactly. And I\'d like a draft of the methods section by Friday.' }],
       questions: [
         { id: 'li2-9', type: 'mcq', q: 'What problem do the students have with the survey?', options: ['Many people do not complete it.', 'They chose the wrong location.', 'The questions are too difficult to translate.', 'Their tutor rejected it.'], answer: 0, explain: '"People stop for the first question and then lose interest."', sub: 'detail' },
@@ -302,11 +302,11 @@ export const LISTENING_TEST_2: MockExam = {
       ] },
     { id: 'li2-s4', title: 'Part 4 · Lecture: the economics of attention', instructions: 'Complete the sentences. Write ONE WORD for each answer.',
       script: [
-        { speaker: 'Lecturer', accent: 'en-US', text: 'Economists traditionally study how societies allocate scarce resources. The argument I want to explore today is that, in a world of abundant information, the scarce resource is no longer information itself but attention.' },
-        { speaker: 'Lecturer', accent: 'en-US', text: 'This idea is older than the internet. Back in the nineteen-seventies, the economist Herbert Simon observed that a wealth of information creates a poverty of attention. What has changed is the scale at which attention is now measured, packaged and sold.' },
-        { speaker: 'Lecturer', accent: 'en-US', text: 'Consider the metric that many platforms optimise: engagement. Engagement is easy to count — clicks, minutes, shares — but it is a proxy, and a poor one, for whether users actually benefit. Content that provokes outrage, for example, tends to generate more engagement than content that informs.' },
-        { speaker: 'Lecturer', accent: 'en-US', text: 'Some researchers therefore argue for alternative metrics, such as whether users report that time spent was worthwhile. These are harder to measure and, crucially, harder to monetise, which explains much of the industry\'s reluctance to adopt them.' },
-        { speaker: 'Lecturer', accent: 'en-US', text: 'Next week, we\'ll look at regulation, and whether attention can be protected in the way we protect, say, personal data.' }],
+        { speaker: 'Lecturer', accent: 'en-GB', text: 'Economists traditionally study how societies allocate scarce resources. The argument I want to explore today is that, in a world of abundant information, the scarce resource is no longer information itself but attention.' },
+        { speaker: 'Lecturer', accent: 'en-GB', text: 'This idea is older than the internet. Back in the nineteen-seventies, the economist Herbert Simon observed that a wealth of information creates a poverty of attention. What has changed is the scale at which attention is now measured, packaged and sold.' },
+        { speaker: 'Lecturer', accent: 'en-GB', text: 'Consider the metric that many platforms optimise: engagement. Engagement is easy to count — clicks, minutes, shares — but it is a proxy, and a poor one, for whether users actually benefit. Content that provokes outrage, for example, tends to generate more engagement than content that informs.' },
+        { speaker: 'Lecturer', accent: 'en-GB', text: 'Some researchers therefore argue for alternative metrics, such as whether users report that time spent was worthwhile. These are harder to measure and, crucially, harder to monetise, which explains much of the industry\'s reluctance to adopt them.' },
+        { speaker: 'Lecturer', accent: 'en-GB', text: 'Next week, we\'ll look at regulation, and whether attention can be protected in the way we protect, say, personal data.' }],
       questions: [
         { id: 'li2-13', type: 'gap', q: 'The lecturer argues that the scarce resource today is ______.', answer: ['attention'], explain: '"the scarce resource is… attention".', sub: 'sentence completion', words: 1 },
         { id: 'li2-14', type: 'gap', q: 'Engagement is described as a poor ______ for whether users benefit.', answer: ['proxy'], explain: '"it is a proxy, and a poor one".', sub: 'sentence completion', words: 1 },
@@ -351,6 +351,14 @@ MOCK_EXAMS.forEach(e => (e.sections || []).forEach(sec => sec.questions.forEach(
   q.answer = order.indexOf(q.answer); q.options = items;
 })));
 export const SPEAKING_CRITERIA = ['Fluency and Coherence', 'Lexical Resource', 'Grammatical Range and Accuracy', 'Pronunciation'];
+// What each criterion means. Pronunciation is about being understood, not about sounding British:
+// LEVEL UP models British English, but any clear accent (Kazakh, Russian, American ...) is fine.
+export const SPEAKING_HINT: Record<string, string> = {
+  'Fluency and Coherence': 'Keep going without long pauses; ideas follow on logically.',
+  'Lexical Resource': 'Words fit the topic and the level; you can rephrase when a word is missing.',
+  'Grammatical Range and Accuracy': 'A mix of simple and complex sentences, mostly correct.',
+  'Pronunciation': 'A listener understands you easily: clear sounds, word and sentence stress, natural intonation. Your accent does not need to be British.'
+};
 export function questionsOf(e: MockExam) { return (e.sections || []).flatMap(s => s.questions); }
 export function bandFor(e: MockExam, score: number): Cefr | 'below' | null {
   if (!e.bands) return null;

@@ -34,7 +34,8 @@ export const CEFR_CAN_DO: Record<Cefr, string> = {
 export type ASkill = 'grammar' | 'vocab' | 'reading' | 'listening';
 export const ASKILL_LABEL: Record<ASkill, string> = { grammar: 'Grammar', vocab: 'Vocabulary', reading: 'Reading', listening: 'Listening' };
 
-export interface Line { speaker: string; accent: 'en-GB' | 'en-US' | 'en-AU'; text: string }
+// LEVEL UP teaches British English: every listening line is voiced in British English (see docs/BRITISH_ENGLISH_STANDARD.md).
+export interface Line { speaker: string; accent: 'en-GB'; text: string }
 export interface AItem {
   id: string; level: Cefr; skill: ASkill; sub: string;
   difficulty: 1 | 2 | 3;                       // within the level: 1 lower, 3 upper boundary
@@ -97,11 +98,11 @@ const A2P = 'SWIMMING POOL — NEW OPENING HOURS. From 1 March the pool opens at
 add({ id: 'p-A2-r1', level: 'A2', skill: 'reading', sub: 'main change', difficulty: 2, type: 'mcq', passage: A2P, group: 'A2P', q: 'What changes on 1 March?', options: ['The pool opens earlier on weekdays.', 'The pool closes on Tuesday mornings.', 'Children can swim alone.', 'The pool opens later at weekends.'], answer: 0, explain: 'It opens at 7:00, one hour earlier than before.', criteria: 'Understands the purpose of a notice' });
 add({ id: 'p-A2-r2', level: 'A2', skill: 'reading', sub: 'combining information', difficulty: 3, type: 'mcq', passage: A2P, group: 'A2P', q: 'A ten-year-old girl wants to swim on Tuesday afternoon. What is true?', options: ['She cannot swim then — the pool is closed.', 'She can swim alone.', 'She can swim if an adult comes with her.', 'She must wait until 9:00.'], answer: 0, explain: 'The pool is closed every Tuesday afternoon, whoever comes with her.', criteria: 'Combines two pieces of information' });
 const A2L: Line[] = [
-  { speaker: 'Josh', accent: 'en-AU', text: "Hi, it's Josh. I'm calling about the bike you're selling online." },
+  { speaker: 'Josh', accent: 'en-GB', text: "Hi, it's Josh. I'm calling about the bike you're selling online." },
   { speaker: 'Seller', accent: 'en-GB', text: "Oh, yes. It's still available." },
-  { speaker: 'Josh', accent: 'en-AU', text: 'Great. Is it OK if I come and look at it on Saturday morning?' },
+  { speaker: 'Josh', accent: 'en-GB', text: 'Great. Is it OK if I come and look at it on Saturday morning?' },
   { speaker: 'Seller', accent: 'en-GB', text: 'Saturday morning is difficult, I work until one. How about the afternoon, around three?' },
-  { speaker: 'Josh', accent: 'en-AU', text: "Three is perfect. What's the address?" },
+  { speaker: 'Josh', accent: 'en-GB', text: "Three is perfect. What's the address?" },
   { speaker: 'Seller', accent: 'en-GB', text: 'Forty-two Hill Road.' }
 ];
 add({ id: 'p-A2-l1', level: 'A2', skill: 'listening', sub: 'arrangements', difficulty: 2, type: 'mcq', script: A2L, group: 'A2L', q: 'When will Josh look at the bike?', options: ['Saturday at 3 pm', 'Saturday morning', 'Saturday at 1 pm', 'Sunday afternoon'], answer: 0, explain: 'The seller suggests three in the afternoon and Josh agrees.', criteria: 'Follows a change of plan' });
@@ -118,9 +119,9 @@ const B1P = 'Volunteering abroad has become popular among students, but not ever
 add({ id: 'p-B1-r1', level: 'B1', skill: 'reading', sub: 'main idea', difficulty: 2, type: 'mcq', passage: B1P, group: 'B1P', q: "What is the writer's main point?", options: ['Volunteers should choose programmes carefully.', 'Volunteering abroad is always a waste of money.', 'Students should only volunteer in their own country.', 'Short trips are the most useful kind of volunteering.'], answer: 0, explain: 'The text warns that not every programme is worthwhile and gives advice on choosing.', criteria: 'Identifies the main idea' });
 add({ id: 'p-B1-r2', level: 'B1', skill: 'reading', sub: 'vocabulary in context', difficulty: 2, type: 'mcq', passage: B1P, group: 'B1P', q: 'In the text, "worthwhile" is closest in meaning to:', options: ['useful enough to justify the effort', 'very expensive', 'easy to find', 'popular with students'], answer: 0, explain: 'Worthwhile = worth the time, money or effort.', criteria: 'Vocabulary in context' });
 const B1L: Line[] = [
-  { speaker: 'Guide', accent: 'en-US', text: 'Welcome to the City Museum. Before you start, a few things. The café on the ground floor is open until four, but the museum itself stays open until six.' },
-  { speaker: 'Guide', accent: 'en-US', text: 'Photography is allowed in most rooms, except the special exhibition on the second floor, where flash can damage the paintings.' },
-  { speaker: 'Guide', accent: 'en-US', text: "And if you'd like a guided tour, tours start every hour from the main entrance. The next one is at two thirty." }
+  { speaker: 'Guide', accent: 'en-GB', text: 'Welcome to the City Museum. Before you start, a few things. The café on the ground floor is open until four, but the museum itself stays open until six.' },
+  { speaker: 'Guide', accent: 'en-GB', text: 'Photography is allowed in most rooms, except the special exhibition on the second floor, where flash can damage the paintings.' },
+  { speaker: 'Guide', accent: 'en-GB', text: "And if you'd like a guided tour, tours start every hour from the main entrance. The next one is at two thirty." }
 ];
 add({ id: 'p-B1-l1', level: 'B1', skill: 'listening', sub: 'specific information', difficulty: 2, type: 'mcq', script: B1L, group: 'B1L', q: 'Where is photography not allowed?', options: ['In the special exhibition on the second floor', 'In the café', 'Anywhere in the museum', 'On the ground floor'], answer: 0, explain: 'Photography is allowed except in the special exhibition on the second floor.', criteria: 'Understands an exception' });
 add({ id: 'p-B1-l2', level: 'B1', skill: 'listening', sub: 'note completion', difficulty: 3, type: 'gap', script: B1L, group: 'B1L', q: 'Complete the note: Next guided tour at ___', answer: ['2:30', '2.30', '230', 'two thirty', 'half past two', '14:30', '1430', '2:30 pm', '2.30 pm', '2:30pm'], explain: 'The next one is at two thirty.', criteria: 'Notes a time from a monologue' });
@@ -138,11 +139,11 @@ add({ id: 'p-B2-r2', level: 'B2', skill: 'reading', sub: 'true / false / not giv
 add({ id: 'p-B2-r3', level: 'B2', skill: 'reading', sub: 'true / false / not given', difficulty: 3, type: 'tfng', passage: B2P, group: 'B2P', q: 'The city plans to stop free public transport in the near future.', options: TFNG, answer: 2, explain: 'The text says nothing about future plans.', criteria: 'Recognises missing information' });
 const B2L: Line[] = [
   { speaker: 'Aigerim', accent: 'en-GB', text: 'Have you seen the proposal to move the team to a four-day week?' },
-  { speaker: 'Mark', accent: 'en-US', text: "I have. On paper it sounds great, but I'm not convinced it would work for us." },
+  { speaker: 'Mark', accent: 'en-GB', text: "I have. On paper it sounds great, but I'm not convinced it would work for us." },
   { speaker: 'Aigerim', accent: 'en-GB', text: 'Why not? The trial at the Almaty office went well.' },
-  { speaker: 'Mark', accent: 'en-US', text: "It did, but they don't deal with clients in other time zones. If we're all off on Fridays, our partners in London lose a whole day of contact." },
+  { speaker: 'Mark', accent: 'en-GB', text: "It did, but they don't deal with clients in other time zones. If we're all off on Fridays, our partners in London lose a whole day of contact." },
   { speaker: 'Aigerim', accent: 'en-GB', text: 'We could stagger it, so half the team takes Monday off instead.' },
-  { speaker: 'Mark', accent: 'en-US', text: "That might work, as long as we don't end up with longer meetings to make up for it." }
+  { speaker: 'Mark', accent: 'en-GB', text: "That might work, as long as we don't end up with longer meetings to make up for it." }
 ];
 add({ id: 'p-B2-l1', level: 'B2', skill: 'listening', sub: 'main concern', difficulty: 2, type: 'mcq', script: B2L, group: 'B2L', q: "What is Mark's main concern about the four-day week?", options: ['Partners abroad would lose a day of contact.', 'The trial in Almaty failed.', 'Staff would earn less money.', 'Meetings would become shorter.'], answer: 0, explain: 'Partners in London would lose a whole day of contact.', criteria: 'Identifies a speaker’s reason' });
 add({ id: 'p-B2-l2', level: 'B2', skill: 'listening', sub: 'attitude', difficulty: 3, type: 'mcq', script: B2L, group: 'B2L', q: "How does Mark react to the idea of staggering the days off?", options: ['He is cautiously positive, with a condition.', 'He is completely enthusiastic.', 'He rejects it immediately.', 'He shows no interest.'], answer: 0, explain: '"That might work, as long as…" signals cautious agreement with a condition.', criteria: 'Infers attitude from language' });
@@ -159,9 +160,9 @@ add({ id: 'p-C1-r1', level: 'C1', skill: 'reading', sub: 'writer’s attitude', 
 add({ id: 'p-C1-r2', level: 'C1', skill: 'reading', sub: 'implicit meaning', difficulty: 3, type: 'mcq', passage: C1P, group: 'C1P', q: 'The phrase "as evenly as bakeries" suggests that the writer thinks:', options: ['jobs are much harder to spread out than everyday shops', 'bakeries are badly distributed in cities', 'most people work in shops', 'commuting to bakeries is a serious problem'], answer: 0, explain: 'The comparison implies the assumption about jobs is unrealistic.', criteria: 'Interprets figurative comparison' });
 add({ id: 'p-C1-r3', level: 'C1', skill: 'reading', sub: 'true / false / not given', difficulty: 2, type: 'tfng', passage: C1P, group: 'C1P', q: 'According to the writer, the concept could work for everyday shopping.', options: TFNG, answer: 0, explain: '"It may well succeed for daily errands."', criteria: 'Matches paraphrase to text' });
 const C1L: Line[] = [
-  { speaker: 'Lecturer', accent: 'en-AU', text: 'So, why do so many language learners plateau at an intermediate level? One common explanation is that they simply stop being challenged. But I would argue the problem is subtler than that.' },
-  { speaker: 'Lecturer', accent: 'en-AU', text: 'At lower levels, almost every lesson produces visible progress. You learn the past tense, and suddenly you can tell stories. Beyond that point, gains are spread across thousands of words and expressions, each of which you might meet only a few times a year.' },
-  { speaker: 'Lecturer', accent: 'en-AU', text: "Progress doesn't stop; it simply becomes invisible, and learners mistake invisibility for stagnation. That's why I encourage students to keep a record of what they read and listen to, rather than judging themselves by how fluent they feel on a given day." }
+  { speaker: 'Lecturer', accent: 'en-GB', text: 'So, why do so many language learners plateau at an intermediate level? One common explanation is that they simply stop being challenged. But I would argue the problem is subtler than that.' },
+  { speaker: 'Lecturer', accent: 'en-GB', text: 'At lower levels, almost every lesson produces visible progress. You learn the past tense, and suddenly you can tell stories. Beyond that point, gains are spread across thousands of words and expressions, each of which you might meet only a few times a year.' },
+  { speaker: 'Lecturer', accent: 'en-GB', text: "Progress doesn't stop; it simply becomes invisible, and learners mistake invisibility for stagnation. That's why I encourage students to keep a record of what they read and listen to, rather than judging themselves by how fluent they feel on a given day." }
 ];
 add({ id: 'p-C1-l1', level: 'C1', skill: 'listening', sub: 'speaker’s argument', difficulty: 2, type: 'mcq', script: C1L, group: 'C1L', q: 'According to the speaker, why do learners believe they have stopped improving?', options: ['Their progress becomes harder to notice.', 'They are no longer challenged by teachers.', 'They stop studying grammar.', 'They forget the vocabulary they learned.'], answer: 0, explain: 'She rejects the "not challenged" explanation: progress becomes invisible.', criteria: 'Separates the speaker’s view from a rejected view' });
 add({ id: 'p-C1-l2', level: 'C1', skill: 'listening', sub: 'recommendation', difficulty: 2, type: 'mcq', script: C1L, group: 'C1L', q: 'What does the speaker recommend?', options: ['Keeping a record of what they read and listen to', 'Judging progress by how fluent they feel', 'Studying the past tense again', 'Taking a break from learning'], answer: 0, explain: '"Keep a record of what they read and listen to."', criteria: 'Identifies a recommendation in a lecture' });
@@ -178,11 +179,11 @@ add({ id: 'p-C2-r1', level: 'C2', skill: 'reading', sub: 'author’s purpose', d
 add({ id: 'p-C2-r2', level: 'C2', skill: 'reading', sub: 'tone', difficulty: 3, type: 'mcq', passage: C2P, group: 'C2P', q: 'The remark that these devices threaten "no one except, perhaps, their owners\' savings" is intended to be:', options: ['ironic', 'literal', 'sympathetic', 'neutral'], answer: 0, explain: 'It mocks the claim of disruption by pointing to price instead.', criteria: 'Recognises irony' });
 add({ id: 'p-C2-r3', level: 'C2', skill: 'reading', sub: 'true / false / not given', difficulty: 3, type: 'tfng', passage: C2P, group: 'C2P', q: 'According to the text, investors usually lose money on products described as disruptive.', options: TFNG, answer: 2, explain: 'The text discusses how investors think, not whether they lose money.', criteria: 'Avoids over-inference' });
 const C2L: Line[] = [
-  { speaker: 'Dana', accent: 'en-US', text: 'So the review panel finally published its findings on the merger.' },
+  { speaker: 'Dana', accent: 'en-GB', text: 'So the review panel finally published its findings on the merger.' },
   { speaker: 'Oliver', accent: 'en-GB', text: '"Broadly supportive, subject to conditions." Which, if you\'ve read as many of these as I have, means they would have blocked it if they could.' },
-  { speaker: 'Dana', accent: 'en-US', text: "That seems a bit cynical. The conditions are fairly modest, aren't they?" },
+  { speaker: 'Dana', accent: 'en-GB', text: "That seems a bit cynical. The conditions are fairly modest, aren't they?" },
   { speaker: 'Oliver', accent: 'en-GB', text: "Modest on paper. But requiring them to keep every regional office open for ten years, in a business that's moving entirely online? That's not a condition, that's a deterrent." },
-  { speaker: 'Dana', accent: 'en-US', text: 'Unless they were planning to keep the offices anyway.' },
+  { speaker: 'Dana', accent: 'en-GB', text: 'Unless they were planning to keep the offices anyway.' },
   { speaker: 'Oliver', accent: 'en-GB', text: "Which, judging by their own investor presentations, they weren't." }
 ];
 add({ id: 'p-C2-l1', level: 'C2', skill: 'listening', sub: 'implied meaning', difficulty: 3, type: 'mcq', script: C2L, group: 'C2L', q: "What does Oliver imply about the panel's phrase \"broadly supportive, subject to conditions\"?", options: ['The panel actually disapproved of the merger.', 'The panel strongly approved of the merger.', 'The panel had not read the proposal.', 'The conditions are irrelevant to the decision.'], answer: 0, explain: '"They would have blocked it if they could."', criteria: 'Understands implied meaning' });
@@ -254,11 +255,24 @@ add({ id: 'p-C2-v9', level: 'C2', skill: 'vocab', sub: 'register', difficulty: 2
 export function norm(s: string) {
   return s.toLowerCase().replace(/[’`]/g, "'").replace(/[.,!?;:"()]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+// British spelling is the standard taught, but a valid American spelling of the right word is never marked wrong
+// in a typed answer (colour/color, organise/organize, centre/center, travelled/traveled ...).
+const US_OR = /\b(col|fav|hon|hum|lab|neighb|behavi|flav|rum|harb|vap|od|arm|endeav|vig|rig|savi|sav|glam|clam|splend|tum|val|parl|ard|cand|rance)or(s|ed|ing|ite|ites|able|ful|hood|ly)?\b/g;
+const US_ER = /\b(cent|theat|met|lit|fib|somb|spect|calib|lust|sab|manoeuv|manoeu|meag|reconnoit)er(s|ed)?\b/g;
+const US_LL = /\b(trave|cance|labe|mode|fue|signa|tota|quarre|marve|dia|channe|counse|equa|jewe|leve|pane|pedd|shove|tunne|grove|duel|libe|rive)l(ed|ing|er|ers)\b/g;
+const US_WORDS: Record<string, string> = { gray: 'grey', defense: 'defence', offense: 'offence', mom: 'mum', aluminum: 'aluminium', pajamas: 'pyjamas', plow: 'plough', mustache: 'moustache', skeptical: 'sceptical', catalog: 'catalogue', dialog: 'dialogue', enroll: 'enrol', fulfill: 'fulfil', skillful: 'skilful', judgment: 'judgement', analog: 'analogue' };
+export function ukSpelling(s: string) {
+  return s.replace(US_OR, (_m, a, b) => a + 'our' + (b || ''))
+    .replace(US_ER, (_m, a, b) => a + 're' + (b ? (b === 'ed' ? 'd' : b) : ''))
+    .replace(US_LL, (_m, a, b) => a + 'll' + b)
+    .replace(/\b(\w{3,}?)(iz|yz)(e|es|ed|ing|ation|ations|er|ers)\b/g, (m, a, z, e) => /^(s|pr|se|cap|bapt)$/.test(a) || /(^|[^a-z])(size|prize|seize|capsize|baptize)/.test(m) ? m : a + (z === 'iz' ? 'is' : 'ys') + e)
+    .replace(/\b[a-z]+\b/g, w => US_WORDS[w] || w);
+}
 export function isCorrect(item: { type: string; answer: number | string[] }, value: number | string | null): boolean {
   if (value === null || value === undefined || value === '') return false;
   if (typeof item.answer === 'number') return value === item.answer;
-  const v = norm(String(value));
-  return item.answer.some(a => norm(a) === v);
+  const v = norm(String(value)), vUk = ukSpelling(v);
+  return item.answer.some(a => { const n = norm(a); return n === v || ukSpelling(n) === vUk; });
 }
 
 // ------------------------------------------------------------------ adaptive engine

@@ -70,11 +70,11 @@ export const MOCK: LevelMock = {
       instructions: 'Listen to a phone call to a language school. Choose or write the correct answer.',
       script: [
         { speaker: 'Receptionist', accent: 'en-GB', text: 'Hello, City Language School. Can I help you?' },
-        { speaker: 'Man', accent: 'en-US', text: "Yes, I'd like to join an English class. My name's Karl Jensen." },
+        { speaker: 'Man', accent: 'en-GB', text: "Yes, I'd like to join an English class. My name's Karl Jensen." },
         { speaker: 'Receptionist', accent: 'en-GB', text: 'How do you spell your surname?' },
-        { speaker: 'Man', accent: 'en-US', text: 'J-E-N-S-E-N.' },
+        { speaker: 'Man', accent: 'en-GB', text: 'J-E-N-S-E-N.' },
         { speaker: 'Receptionist', accent: 'en-GB', text: 'And your phone number?' },
-        { speaker: 'Man', accent: 'en-US', text: "It's oh seven seven, four six two, eight nine one." },
+        { speaker: 'Man', accent: 'en-GB', text: "It's oh seven seven, four six two, eight nine one." },
         { speaker: 'Receptionist', accent: 'en-GB', text: 'Thank you. The classes are on Tuesday and Thursday evenings.' }
       ],
       questions: ids('p4', [
@@ -90,13 +90,13 @@ export const MOCK: LevelMock = {
       title: 'Part 5 · Listening: times and prices',
       instructions: 'Listen to two short conversations. Choose the correct answer.',
       script: [
-        { speaker: 'Woman', accent: 'en-AU', text: 'Excuse me, what time is the next train to Brighton?' },
+        { speaker: 'Woman', accent: 'en-GB', text: 'Excuse me, what time is the next train to Brighton?' },
         { speaker: 'Man', accent: 'en-GB', text: 'At twenty to eleven, from platform three.' },
-        { speaker: 'Woman', accent: 'en-AU', text: 'And how much is a ticket?' },
+        { speaker: 'Woman', accent: 'en-GB', text: 'And how much is a ticket?' },
         { speaker: 'Man', accent: 'en-GB', text: 'Twelve pounds forty, one way.' },
-        { speaker: 'Girl', accent: 'en-US', text: 'What time does the film start tonight?' },
+        { speaker: 'Girl', accent: 'en-GB', text: 'What time does the film start tonight?' },
         { speaker: 'Friend', accent: 'en-GB', text: 'At quarter past eight. The tickets are seven pounds each.' },
-        { speaker: 'Girl', accent: 'en-US', text: "Great. Let's meet at the cinema at eight." }
+        { speaker: 'Girl', accent: 'en-GB', text: "Great. Let's meet at the cinema at eight." }
       ],
       questions: ids('p5', [
         mc('listening', 'What time is the next train to Brighton?', ['10:20', '10:40', '11:20', '11:40'], 1, 'Twenty to eleven = 10:40.', 2),

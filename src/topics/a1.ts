@@ -19,7 +19,7 @@ const od = (skill: TSkill, words: string[], answer: string[], explain: string, d
 const er = (skill: TSkill, q: string, options: string[], answer: number, explain: string, difficulty: D = 2): Q => ({ skill, type: 'error', q, options, answer, explain, difficulty });
 const V = (...items: string[]) => items.map(s => { const [w, m] = s.split('|'); return { w, m }; });
 const L = (speaker: string, accent: Line['accent'], text: string): Line => ({ speaker, accent, text });
-const GB = 'en-GB', US = 'en-US', AU = 'en-AU';
+const GB = 'en-GB', US = 'en-GB', AU = 'en-GB';
 
 const DRAFTS: Draft[] = [
   // 1 ─────────────────────────────────────────────

@@ -57,26 +57,26 @@ export const TOPICS: Topic[] = [
         title: 'Back from Canada',
         script: [
           { speaker: 'Maya', accent: 'en-GB', text: "Tom! I haven't seen you for ages. Where have you been?" },
-          { speaker: 'Tom', accent: 'en-US', text: "I've just come back from Canada. I spent ten days in Vancouver and then took the train up into the mountains." },
+          { speaker: 'Tom', accent: 'en-GB', text: "I've just come back from Canada. I spent ten days in Vancouver and then took the train up into the mountains." },
           { speaker: 'Maya', accent: 'en-GB', text: 'Lucky you! Did everything go smoothly?' },
-          { speaker: 'Tom', accent: 'en-US', text: "Not at the start. My flight left five hours late, so I lost my first night at the hotel. I'd already paid for it, too." },
+          { speaker: 'Tom', accent: 'en-GB', text: "Not at the start. My flight left five hours late, so I lost my first night at the hotel. I'd already paid for it, too." },
           { speaker: 'Maya', accent: 'en-GB', text: 'Oh, that is annoying. And the train?' },
-          { speaker: 'Tom', accent: 'en-US', text: "The train was the highlight. I didn't read my book once, because I couldn't stop looking out of the window. Lakes, forests, snow on the mountains…" },
+          { speaker: 'Tom', accent: 'en-GB', text: "The train was the highlight. I didn't read my book once, because I couldn't stop looking out of the window. Lakes, forests, snow on the mountains…" },
           { speaker: 'Maya', accent: 'en-GB', text: 'Had you been to Canada before?' },
-          { speaker: 'Tom', accent: 'en-US', text: "No, never. I'd love to go back when it's cold, though, and try skiing." },
+          { speaker: 'Tom', accent: 'en-GB', text: "No, never. I'd love to go back when it's cold, though, and try skiing." },
           { speaker: 'Maya', accent: 'en-GB', text: 'Did you bring me a present?' },
-          { speaker: 'Tom', accent: 'en-US', text: "Sorry! I only bought some maple syrup for my mum. There was no room left in my bag." }
+          { speaker: 'Tom', accent: 'en-GB', text: "Sorry! I only bought some maple syrup for my mum. There was no room left in my bag." }
         ]
       },
       questions: [
-        mcq('b1-travel-t1', 'reading', 1, 'Why did the writer choose Ljubljana for a first solo trip?', ['A friend lived there.', 'It was safe and easy to walk around.', 'The flights were very cheap.', 'It was quiet in the spring.'], 1, 'The writer says it is small, safe and easy to explore on foot.'),
-        mcq('b1-travel-t2', 'reading', 2, 'Why was booking the guesthouse early a good idea?', ['It was cheaper online.', 'It was next to the old bridge.', 'The city was more crowded than expected.', 'The writer wanted a family room.'], 2, 'The city was much busier than I expected.'),
+        mcq('b1-travel-t1', 'reading', 1, 'Why did the writer choose Ljubljana for a first solo trip?', ["A friend lived there.","It was safe and easy to walk around.","The flights there were cheaper than to other cities.","It was quiet in the spring."], 1, 'The writer says it is small, safe and easy to explore on foot.'),
+        mcq('b1-travel-t2', 'reading', 2, 'Why was booking the guesthouse early a good idea?', ["It was cheaper online.","It was next to the old bridge.","The city was more crowded than expected.","The writer wanted a room in a family-run guesthouse."], 2, 'The city was much busier than I expected.'),
         mcq('b1-travel-t3', 'reading', 2, 'What did the writer enjoy most about the trip?', ['the free guided tour', 'the guidebooks', 'meeting the woman at the bridge', 'the food'], 3, 'The best part, though, was the food.'),
-        mcq('b1-travel-t4', 'reading', 3, 'What advice does the writer give to people who have never travelled alone?', ['Begin with a short trip that is not far away.', 'Always join a guided tour.', 'Take a large suitcase to be safe.', 'Choose a big capital city.'], 0, 'Start with a short trip somewhere close to home.'),
-        mcq('b1-travel-t5', 'listening', 2, 'What problem did Tom have at the beginning of his holiday?', ['His luggage went missing.', 'His late flight meant he missed a night he had paid for.', 'The hotel had no free rooms.', 'The train was cancelled.'], 1, 'His flight left five hours late, so he lost his first night at the hotel, which he had already paid for.'),
-        mcq('b1-travel-t6', 'listening', 2, 'Why did Tom not read his book on the train?', ['He was too tired.', 'He left it at the hotel.', 'He was busy watching the scenery.', 'The train was too noisy.'], 2, 'He could not stop looking out of the window at the lakes, forests and mountains.'),
+        mcq('b1-travel-t4', 'reading', 3, 'What advice does the writer give to people who have never travelled alone?', ["Begin with a short trip that is not far away.","Join a free guided tour on the first day.","Book a room in a big hotel in advance.","Choose a large capital city with lots to do."], 0, 'Start with a short trip somewhere close to home.'),
+        mcq('b1-travel-t5', 'listening', 2, 'What problem did Tom have at the beginning of his holiday?', ["His luggage went missing on the way to Vancouver.","His late flight meant he lost a night he had paid for.","The hotel had given his room to another guest.","The train to the mountains was five hours late."], 1, 'His flight left five hours late, so he lost his first night at the hotel, which he had already paid for.'),
+        mcq('b1-travel-t6', 'listening', 2, 'Why did Tom not read his book on the train?', ["He was too tired after his long flight.","He had left it at the hotel in Vancouver.","He was busy watching the scenery.","He was talking to people on the train."], 2, 'He could not stop looking out of the window at the lakes, forests and mountains.'),
         gap('b1-travel-t7', 'listening', 2, 'Tom would like to return to Canada in the ___ to go skiing.', ['winter', 'wintertime'], 'He says he would love to go back when it is cold and try skiing, so in winter.'),
-        mcq('b1-travel-t8', 'listening', 1, "Why didn't Tom buy Maya a present?", ['He had no space in his luggage.', 'Everything was too expensive.', 'He forgot about her.', 'The shops were closed.'], 0, 'There was no room left in my bag.'),
+        mcq('b1-travel-t8', 'listening', 1, "Why didn't Tom buy Maya a present?", ["He had no space in his luggage.","Everything in the shops was far too expensive.","He forgot about her.","The shops were closed."], 0, 'There was no room left in my bag.'),
         gap('b1-travel-t9', 'grammar', 1, 'I ___ (never / try) Japanese food. Is it good?', ["have never tried", "'ve never tried"], 'Life experience with never: present perfect, have never tried.'),
         gap('b1-travel-t10', 'grammar', 2, 'When ___ you get back from Greece? – On Tuesday.', ['did'], 'A question about a specific finished time (when) uses the past simple: When did you get back?'),
         ord('b1-travel-t11', 'grammar', 2, 'Put the words in order to make a question.', ['Have', 'you', 'ever', 'got lost', 'abroad'], ['Have you ever got lost abroad'], 'Present perfect question: Have + subject + ever + past participle.'),
@@ -139,20 +139,20 @@ export const TOPICS: Topic[] = [
         title: 'Asking for more time',
         script: [
           { speaker: 'Lena', accent: 'en-GB', text: "Excuse me, have you got a minute? It's about the history essay." },
-          { speaker: 'Tutor', accent: 'en-AU', text: "Of course, Lena. What's the problem?" },
+          { speaker: 'Tutor', accent: 'en-GB', text: "Of course, Lena. What's the problem?" },
           { speaker: 'Lena', accent: 'en-GB', text: "I've had a bad flu this week, and I don't think I can finish it by Friday. Could I possibly have a bit longer?" },
-          { speaker: 'Tutor', accent: 'en-AU', text: "Normally essays have to be in on time, but if you've been ill, I can give you until next Wednesday. You'll need to bring me a note from your doctor, though." },
+          { speaker: 'Tutor', accent: 'en-GB', text: "Normally essays have to be in on time, but if you've been ill, I can give you until next Wednesday. You'll need to bring me a note from your doctor, though." },
           { speaker: 'Lena', accent: 'en-GB', text: "That's fine, I've got one. Do I have to include a list of the books I used?" },
-          { speaker: 'Tutor', accent: 'en-AU', text: "Yes, you must list all your sources. But it doesn't have to be typed. A neat handwritten page is OK." },
+          { speaker: 'Tutor', accent: 'en-GB', text: "Yes, you must list all your sources. But it doesn't have to be typed. A neat handwritten page is OK." },
           { speaker: 'Lena', accent: 'en-GB', text: 'Great. And should I keep it under two thousand words?' },
-          { speaker: 'Tutor', accent: 'en-AU', text: "Yes, try not to go over. A longer essay isn't always a better one." }
+          { speaker: 'Tutor', accent: 'en-GB', text: "Yes, try not to go over. A longer essay isn't always a better one." }
         ]
       },
       questions: [
-        mcq('b1-education-t1', 'reading', 1, 'What did the writer expect the online course to be like at first?', ['difficult and stressful', 'easy, because the schedule was flexible', 'boring, because there were no teachers', 'expensive but useful'], 1, 'The writer thought it would be easy because there were no classes and no timetable.'),
-        mcq('b1-education-t2', 'reading', 2, 'What happened with the first assignment?', ['The writer handed it in late and lost marks.', 'The writer forgot to do it completely.', 'The writer got a very good grade.', 'The tutor gave the writer more time.'], 0, 'I handed it in two days after the deadline and lost marks.'),
+        mcq('b1-education-t1', 'reading', 1, 'What did the writer expect the online course to be like at first?', ["difficult and stressful","easy, because the schedule was flexible","boring, because there were no teachers or classes to attend","expensive but useful"], 1, 'The writer thought it would be easy because there were no classes and no timetable.'),
+        mcq('b1-education-t2', 'reading', 2, 'What happened with the first assignment?', ["The writer handed it in late and lost marks.","The writer forgot about it completely and never handed it in.","The writer got a very good grade.","The tutor gave the writer more time."], 0, 'I handed it in two days after the deadline and lost marks.'),
         mcq('b1-education-t3', 'reading', 2, 'Which change helped the writer stop feeling lonely?', ['studying at a desk', 'watching the videos twice', 'joining the course forum', 'studying every evening'], 2, 'After joining the forum, the writer says: Suddenly I didn\'t feel alone.'),
-        mcq('b1-education-t4', 'reading', 3, "What is the writer's main message?", ['Online courses are not as good as classes.', 'You should study every single day.', 'Photography is hard to learn online.', 'A regular routine matters more than studying daily.'], 3, "You don't have to study every day, but you must have a routine."),
+        mcq('b1-education-t4', 'reading', 3, "What is the writer's main message?", ["Online courses are not as good as classes.","You should study every single day, even for a short time.","Photography is hard to learn online.","A regular routine matters more than studying daily."], 3, "You don't have to study every day, but you must have a routine."),
         mcq('b1-education-t5', 'listening', 1, 'Why does Lena need more time for her essay?', ['She has been ill.', 'She lost her notes.', 'She has too many other essays.', 'She was on holiday.'], 0, 'She has had a bad flu this week.'),
         gap('b1-education-t6', 'listening', 1, 'Lena can now hand in the essay next ___.', ['Wednesday', 'Wed'], 'The tutor gives her until next Wednesday.'),
         mcq('b1-education-t7', 'listening', 2, 'What does Lena need to give the tutor?', ['a typed list of sources', 'a letter from her parents', 'a medical note', 'a first draft'], 2, 'You will need to bring me a note from your doctor.'),
@@ -214,22 +214,22 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'At the careers office',
         script: [
-          { speaker: 'Adviser', accent: 'en-US', text: 'So, Sam, what are you going to do after you finish school this summer?' },
+          { speaker: 'Adviser', accent: 'en-GB', text: 'So, Sam, what are you going to do after you finish school this summer?' },
           { speaker: 'Sam', accent: 'en-GB', text: "I'm not sure yet. Numbers have always been my thing, so I might study engineering, but my parents want me to get a job first and save some money." },
-          { speaker: 'Adviser', accent: 'en-US', text: 'Have you got any work experience?' },
+          { speaker: 'Adviser', accent: 'en-GB', text: 'Have you got any work experience?' },
           { speaker: 'Sam', accent: 'en-GB', text: 'A bit. Last year I worked on Saturdays in a bicycle shop. Mostly repairs. I loved working out why something was broken.' },
-          { speaker: 'Adviser', accent: 'en-US', text: "That's useful. Actually, an engineering company in town is offering paid summer placements. I think you'd have a good chance." },
+          { speaker: 'Adviser', accent: 'en-GB', text: "That's useful. Actually, an engineering company in town is offering paid summer placements. I think you'd have a good chance." },
           { speaker: 'Sam', accent: 'en-GB', text: 'Paid? Then my parents will be happy too! How do I apply?' },
-          { speaker: 'Adviser', accent: 'en-US', text: 'Send them a CV and a short letter. The closing date is the fifteenth of May, so there are three weeks left.' },
+          { speaker: 'Adviser', accent: 'en-GB', text: 'Send them a CV and a short letter. The closing date is the fifteenth of May, so there are three weeks left.' },
           { speaker: 'Sam', accent: 'en-GB', text: "OK, I'll do my CV this weekend. And I'm seeing my maths teacher on Monday, so I'll ask her to write me a reference." }
         ]
       },
       questions: [
         mcq('b1-careers-t1', 'listening', 1, 'Which school subject is Sam best at?', ['science', 'maths', 'design', 'English'], 1, 'He says numbers have always been his thing, and he is getting a reference from his maths teacher.'),
-        mcq('b1-careers-t2', 'listening', 2, 'What did Sam enjoy most about his Saturday job?', ['selling bikes to customers', 'riding the bikes', 'finding out what was wrong with things', 'working with his friends'], 2, 'He loved working out why something was broken.'),
+        mcq('b1-careers-t2', 'listening', 2, 'What did Sam enjoy most about his Saturday job?', ["selling bikes to the customers","riding the bikes he had repaired","finding out what was wrong with things","doing the maths for the shop's accounts"], 2, 'He loved working out why something was broken.'),
         mcq('b1-careers-t3', 'listening', 2, 'Why will the placement please Sam\'s parents?', ['It is close to home.', 'Sam will earn money.', 'It leads to a degree.', 'It is only in the mornings.'], 1, 'The placements are paid, and his parents want him to save money.'),
         gap('b1-careers-t4', 'listening', 1, 'Applications must arrive by the fifteenth of ___.', ['May'], 'The closing date is the fifteenth of May.'),
-        mcq('b1-careers-t5', 'listening', 3, 'What has Sam already arranged?', ['a meeting with his maths teacher', 'a job interview at the company', 'a visit to a university', 'a weekend job'], 0, "I'm seeing my maths teacher on Monday – a fixed arrangement (present continuous)."),
+        mcq('b1-careers-t5', 'listening', 3, 'What has Sam already arranged?', ["a meeting with his maths teacher","an interview at the engineering company","a visit to a university","a weekend job"], 0, "I'm seeing my maths teacher on Monday – a fixed arrangement (present continuous)."),
         gap('b1-careers-t6', 'grammar', 2, "We ___ (have) a team meeting at three o'clock this afternoon.", ["are having", "'re having"], 'A fixed arrangement at a fixed time: present continuous.'),
         mcq('b1-careers-t7', 'grammar', 2, "She's sent her CV to twenty companies. She ___ find a job soon, I'm sure.", ['is finding', 'will', 'finds', 'is going'], 1, 'A prediction based on opinion (I\'m sure): will.'),
         mcq('b1-careers-t8', 'grammar', 3, "Look at the queue outside the office! We ___ be late for the interview.", ["'re going to", "'ll", "'re being", 'are'], 0, 'A prediction based on evidence you can see now: going to.'),
@@ -293,11 +293,11 @@ export const TOPICS: Topic[] = [
         text: "Six months ago, my family made a decision: no phones on Sundays. It started after my daughter's teacher told us that children's screen time had doubled in two years. We realised that we all relied on our devices far too much. Even at dinner, someone was always checking an app.\n\nThe rules are simple. On Saturday night, all phones are put in a basket in the kitchen, and they are not taken out until Monday morning. The laptop can be used for homework, but games and social media are not allowed.\n\nThe first few Sundays were hard. My son kept asking what time it was, because he never wears a watch. My husband was worried that he would miss important emails from work. But slowly things changed. We started cooking together, going for long walks and playing board games that hadn't been opened for years.\n\nOf course, it isn't perfect. Last month my sister's car broke down and she couldn't reach us for hours, so now we check messages once, at lunchtime. Still, I think it is the best rule we have ever made."
       },
       questions: [
-        mcq('b1-technology-t1', 'reading', 2, 'What made the family start phone-free Sundays?', ['a news report about phones', "something the daughter's teacher said", 'a problem at the husband\'s work', 'a very high phone bill'], 1, "The teacher told them children's screen time had doubled in two years."),
-        mcq('b1-technology-t2', 'reading', 1, 'What can the children use on Sundays?', ['social media', 'video games', 'the laptop for schoolwork', 'their phones after lunch'], 2, 'The laptop can be used for homework.'),
+        mcq('b1-technology-t1', 'reading', 2, 'What made the family start phone-free Sundays?', ["a report on the news about children and phones","something the daughter's teacher said","a problem at the husband's work","a very high phone bill"], 1, "The teacher told them children's screen time had doubled in two years."),
+        mcq('b1-technology-t2', 'reading', 1, 'What can the children use on Sundays?', ["social media","video games","the laptop for schoolwork","their phones for one hour in the evening"], 2, 'The laptop can be used for homework.'),
         mcq('b1-technology-t3', 'reading', 2, 'What did the family change after the problem with the writer\'s sister?', ['They stopped the phone-free days.', 'They now check messages once a day.', 'They bought the son a watch.', 'They keep one phone switched on all day.'], 1, 'Now we check messages once, at lunchtime.'),
-        mcq('b1-technology-t4', 'reading', 3, 'How does the writer feel about the rule overall?', ['It is very positive, even with some problems.', 'It was a mistake.', 'It is only good for the children.', 'It is too difficult to continue.'], 0, 'It isn\'t perfect, but the writer thinks it is the best rule they have ever made.'),
-        mcq('b1-technology-t5', 'reading', 3, 'The board games "hadn\'t been opened for years". This shows that before the rule, the family …', ['did not have time for games.', 'rarely did things together without screens.', 'preferred cooking to games.', 'had lost the games.'], 1, 'The games were unused because the family spent their time on devices.'),
+        mcq('b1-technology-t4', 'reading', 3, 'How does the writer feel about the rule overall?', ["It is very positive, even with some problems.","It was a good idea but it has now stopped.","It has helped the children more than the adults.","It is too strict and they will change it soon."], 0, 'It isn\'t perfect, but the writer thinks it is the best rule they have ever made.'),
+        mcq('b1-technology-t5', 'reading', 3, 'The board games "hadn\'t been opened for years". This shows that before the rule, the family …', ["did not have time for games because of work.","rarely did things together without screens.","preferred cooking and walking to board games.","had forgotten that they owned the games."], 1, 'The games were unused because the family spent their time on devices.'),
         gap('b1-technology-t6', 'grammar', 1, 'Thousands of emails ___ (send) every second.', ['are sent'], 'Present simple passive with a plural subject: are sent.'),
         gap('b1-technology-t7', 'grammar', 2, 'My bag ___ (steal) on the train yesterday, with my laptop in it.', ['was stolen'], 'Past simple passive: was + stolen.'),
         mcq('b1-technology-t8', 'grammar', 2, 'The first smartphones ___ in the 1990s.', ['were sold', 'sold', 'are sold', 'was sold'], 0, 'Plural subject, finished past time: were sold.'),
@@ -357,18 +357,18 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Falling out and making up',
         script: [
-          { speaker: 'Jack', accent: 'en-AU', text: 'You look a bit down, Priya. Is everything OK?' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'You look a bit down, Priya. Is everything OK?' },
           { speaker: 'Priya', accent: 'en-GB', text: "Not really. I fell out with my sister on Saturday. She borrowed my laptop without asking and broke the charger." },
-          { speaker: 'Jack', accent: 'en-AU', text: 'Oh no. Have you spoken to her since then?' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'Oh no. Have you spoken to her since then?' },
           { speaker: 'Priya', accent: 'en-GB', text: "No. She sent me a message saying sorry, but I haven't answered. I'm still annoyed." },
-          { speaker: 'Jack', accent: 'en-AU', text: 'I understand, but you two are usually so close. My brother and I had a big argument last year, and we didn\'t speak for a month. I really regret that.' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'I understand, but you two are usually so close. My brother and I had a big argument last year, and we didn\'t speak for a month. I really regret that.' },
           { speaker: 'Priya', accent: 'en-GB', text: 'How did you make up in the end?' },
-          { speaker: 'Jack', accent: 'en-AU', text: 'I just rang him and suggested a coffee. We sat there for three hours and caught up on everything.' },
+          { speaker: 'Jack', accent: 'en-GB', text: 'I just rang him and suggested a coffee. We sat there for three hours and caught up on everything.' },
           { speaker: 'Priya', accent: 'en-GB', text: "Maybe you're right. I'll call her tonight. And she can buy me a new charger!" }
         ]
       },
       questions: [
-        mcq('b1-relationships-t1', 'listening', 1, "Why is Priya angry with her sister?", ['Her sister forgot her birthday.', 'Her sister used something of hers without permission and damaged it.', 'Her sister said something unkind.', 'Her sister did not come to her party.'], 1, 'Her sister borrowed her laptop without asking and broke the charger.'),
+        mcq('b1-relationships-t1', 'listening', 1, "Why is Priya angry with her sister?", ["Her sister forgot her birthday on Saturday.","Her sister borrowed her laptop and broke the charger.","Her sister did not say sorry for an argument.","Her sister did not answer her messages."], 1, 'Her sister borrowed her laptop without asking and broke the charger.'),
         mcq('b1-relationships-t2', 'listening', 2, 'What has Priya\'s sister already done?', ['She has apologised in a message.', 'She has bought a new charger.', 'She has phoned Priya several times.', 'She has done nothing.'], 0, 'She sent a message saying sorry.'),
         gap('b1-relationships-t3', 'listening', 2, 'Jack and his brother did not talk to each other for a ___.', ['month'], 'They did not speak for a month.'),
         mcq('b1-relationships-t4', 'listening', 2, 'How does Jack feel now about the time he did not speak to his brother?', ['He thinks it was his brother\'s fault.', 'He is sorry it happened.', 'He thinks it was a good thing.', 'He has forgotten about it.'], 1, 'I really regret that.'),
@@ -437,25 +437,25 @@ export const TOPICS: Topic[] = [
         title: 'The Winter Lantern Festival',
         script: [
           { speaker: 'Presenter', accent: 'en-GB', text: "This weekend the town's Winter Lantern Festival takes place for the twentieth time. I'm here with the organiser, Kate Morris. Kate, how did it all start?" },
-          { speaker: 'Kate', accent: 'en-AU', text: 'Well, a group of parents started it, because there used to be nothing for families to do in the dark winter months. The first year, about fifty people walked round the park with paper lanterns.' },
+          { speaker: 'Kate', accent: 'en-GB', text: 'Well, a group of parents started it, because there used to be nothing for families to do in the dark winter months. The first year, about fifty people walked round the park with paper lanterns.' },
           { speaker: 'Presenter', accent: 'en-GB', text: 'And now?' },
-          { speaker: 'Kate', accent: 'en-AU', text: 'Now we get around eight thousand visitors. We used to make all the lanterns ourselves, but these days children make most of them in art lessons at the local schools.' },
+          { speaker: 'Kate', accent: 'en-GB', text: 'Now we get around eight thousand visitors. We used to make all the lanterns ourselves, but these days children make most of them in art lessons at the local schools.' },
           { speaker: 'Presenter', accent: 'en-GB', text: "What's new this year?" },
-          { speaker: 'Kate', accent: 'en-AU', text: "For the first time there'll be a food market, with dishes from all the different communities who live here now. We think it shows how the town has changed." },
+          { speaker: 'Kate', accent: 'en-GB', text: "For the first time there'll be a food market, with dishes from all the different communities who live here now. We think it shows how the town has changed." },
           { speaker: 'Presenter', accent: 'en-GB', text: 'Any advice for visitors?' },
-          { speaker: 'Kate', accent: 'en-AU', text: 'Come early! The parade starts at six, and the best places by the river are gone by half past five. And wear good boots. The park gets very muddy.' }
+          { speaker: 'Kate', accent: 'en-GB', text: 'Come early! The parade starts at six, and the best places by the river are gone by half past five. And wear good boots. The park gets very muddy.' }
         ]
       },
       questions: [
         mcq('b1-culture-t1', 'reading', 1, "When was the main festival in the grandmother's village?", ['at New Year', 'in the spring', 'in June', 'at harvest time in autumn'], 2, "It took place in June, on the local saint's day."),
         mcq('b1-culture-t2', 'reading', 2, 'Why were there no fireworks at the festival?', ['They were too expensive.', 'They were not allowed.', 'People preferred music.', 'They frightened the animals.'], 0, 'There were no fireworks because they cost too much.'),
-        mcq('b1-culture-t3', 'reading', 2, 'What did people use to give each other instead of presents?', ['paper flowers', 'food or help with work', 'money', 'music lessons'], 1, 'People gave food, or they helped each other with work in the fields.'),
-        mcq('b1-culture-t4', 'reading', 3, 'How does the grandmother feel about the festival today?', ['She is angry that it still happens.', 'She thinks it is better now.', 'She is not interested in it any more.', 'She is a bit sad, but pleased some customs continue.'], 3, 'She is a little sad, but happy that some customs have been passed down.'),
-        mcq('b1-culture-t5', 'listening', 2, 'Why was the lantern festival started?', ['to celebrate a local saint', 'because families had few activities in winter', 'to raise money for schools', 'to bring tourists to the town'], 1, 'There used to be nothing for families to do in the dark winter months.'),
+        mcq('b1-culture-t3', 'reading', 2, 'What did people use to give each other instead of presents?', ["paper flowers they had made","food or help with work","bread baked for the saint's day","money for the festival"], 1, 'People gave food, or they helped each other with work in the fields.'),
+        mcq('b1-culture-t4', 'reading', 3, 'How does the grandmother feel about the festival today?', ["She is upset that young people no longer come.","She thinks it is better now that it is smaller.","She is not interested in it any more.","She is a bit sad, but glad some customs continue."], 3, 'She is a little sad, but happy that some customs have been passed down.'),
+        mcq('b1-culture-t5', 'listening', 2, 'Why was the lantern festival started?', ["to give children at local schools a reason to make lanterns","because families had little to do in winter","to raise money for the local schools","to bring more visitors to the town"], 1, 'There used to be nothing for families to do in the dark winter months.'),
         mcq('b1-culture-t6', 'listening', 2, 'Who makes most of the lanterns now?', ['the organisers', 'local artists', 'schoolchildren', 'the visitors'], 2, 'Children make most of them in art lessons at local schools.'),
-        mcq('b1-culture-t7', 'listening', 2, 'What is happening at the festival for the first time this year?', ['a parade by the river', 'a market with food from different cultures', 'a lantern competition', 'fireworks'], 1, 'For the first time there will be a food market with dishes from different communities.'),
+        mcq('b1-culture-t7', 'listening', 2, 'What is happening at the festival for the first time this year?', ["a parade along the river","a market with food from different cultures","lanterns made by children in art lessons at school","a competition for the best lantern"], 1, 'For the first time there will be a food market with dishes from different communities.'),
         gap('b1-culture-t8', 'listening', 1, 'The parade begins at ___.', ['six', '6', 'six o\'clock', '6 pm', '6pm', '6:00', '18:00', 'six pm'], 'The parade starts at six.'),
-        mcq('b1-culture-t9', 'listening', 3, 'Why does Kate tell visitors to arrive early?', ['The park closes at half past five.', 'The food sells out quickly.', 'Good places to watch fill up before the start.', 'Parking is difficult.'], 2, 'The best places by the river are gone by half past five.'),
+        mcq('b1-culture-t9', 'listening', 3, 'Why does Kate tell visitors to arrive early?', ["The park gets very muddy later on.","The food market sells out quickly.","The best places fill up before the start.","The parade starts at half past five."], 2, 'The best places by the river are gone by half past five.'),
         gap('b1-culture-t10', 'grammar', 1, 'There ___ to be a cinema here, but now it is a supermarket.', ['used'], 'Past state that is not true now: There used to be …'),
         err('b1-culture-t11', 'grammar', 3, "Did you used to celebrate your name day when you were a child?", ['Did you used to', 'celebrate your name day', 'when you were', 'a child'], 0, 'After did, use use to (no -d): Did you use to …?'),
         ord('b1-culture-t12', 'grammar', 2, 'Put the words in order.', ['People', "didn't", 'use to', 'travel', 'so much'], ["People didn't use to travel so much"], "Negative: didn't use to + verb."),
@@ -516,13 +516,13 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'What shall we watch?',
         script: [
-          { speaker: 'Ella', accent: 'en-US', text: "Shall we watch something tonight? I'm too tired to go out." },
+          { speaker: 'Ella', accent: 'en-GB', text: "Shall we watch something tonight? I'm too tired to go out." },
           { speaker: 'Ravi', accent: 'en-GB', text: "Sure. What about that new science fiction film, the one everyone's talking about?" },
-          { speaker: 'Ella', accent: 'en-US', text: "Hmm, I read a review that said you can't follow the story unless you've seen the first two films. I'd prefer something lighter." },
+          { speaker: 'Ella', accent: 'en-GB', text: "Hmm, I read a review that said you can't follow the story unless you've seen the first two films. I'd prefer something lighter." },
           { speaker: 'Ravi', accent: 'en-GB', text: "OK, how about Kitchen Wars? It's a comedy series about two chefs who open restaurants on the same street and try to destroy each other's business." },
-          { speaker: 'Ella', accent: 'en-US', text: 'Oh, my sister told me about that! She watched the whole thing in one weekend.' },
+          { speaker: 'Ella', accent: 'en-GB', text: 'Oh, my sister told me about that! She watched the whole thing in one weekend.' },
           { speaker: 'Ravi', accent: 'en-GB', text: "There are only six episodes, and they're short, so we could watch three tonight." },
-          { speaker: 'Ella', accent: 'en-US', text: "Perfect. Is it on the streaming service we've already got, or do we have to pay extra?" },
+          { speaker: 'Ella', accent: 'en-GB', text: "Perfect. Is it on the streaming service we've already got, or do we have to pay extra?" },
           { speaker: 'Ravi', accent: 'en-GB', text: "Let me check… it's on ours. Great. I'll make some popcorn." }
         ]
       },
@@ -530,9 +530,9 @@ export const TOPICS: Topic[] = [
         mcq('b1-media-t1', 'reading', 1, 'Which reviewer almost stopped watching?', ['Kofi', 'Dan', 'Marta', 'none of them'], 2, 'Marta: I nearly stopped watching.'),
         mcq('b1-media-t2', 'reading', 2, 'What does Kofi criticise?', ['the filming', 'the length', 'the music', 'the volunteers'], 2, 'The music is far too loud in places.'),
         mcq('b1-media-t3', 'reading', 2, 'Which reviewer says the quality changes a lot from one episode to another?', ['Marta', 'Kofi', 'Dan', 'Marta and Kofi'], 2, 'Dan: some episodes are brilliant, but in others they just laugh at their own jokes.'),
-        mcq('b1-media-t4', 'reading', 3, "What does Marta like most about The Lighthouse Keeper?", ['the exciting plot', 'the realistic characters', 'the beautiful island', 'the short episodes'], 1, 'The characters feel so real. She also says not much happens at the start.'),
-        mcq('b1-media-t5', 'listening', 2, "Why doesn't Ella want to watch the science fiction film?", ['It is too long.', 'She has already seen it.', 'It is hard to understand without seeing the earlier films.', 'It is too frightening.'], 2, "The review said you can't follow the story unless you've seen the first two films."),
-        mcq('b1-media-t6', 'listening', 2, 'What is Kitchen Wars about?', ['two chefs who compete against each other', 'a famous cooking competition', 'a family who run a restaurant', 'a chef who loses his job'], 0, 'Two chefs open restaurants on the same street and try to destroy each other\'s business.'),
+        mcq('b1-media-t4', 'reading', 3, "What does Marta like most about The Lighthouse Keeper?", ["the exciting plot","the realistic characters","the beautiful Scottish island","the short episodes"], 1, 'The characters feel so real. She also says not much happens at the start.'),
+        mcq('b1-media-t5', 'listening', 2, "Why doesn't Ella want to watch the science fiction film?", ["It is too long to watch in one evening.","She has already seen it with her sister.","It is hard to follow without the earlier films.","They would have to pay extra to watch it."], 2, "The review said you can't follow the story unless you've seen the first two films."),
+        mcq('b1-media-t6', 'listening', 2, 'What is Kitchen Wars about?', ["two chefs who compete against each other","a famous cooking competition on TV","a family who run a restaurant together","a chef who opens a second restaurant"], 0, 'Two chefs open restaurants on the same street and try to destroy each other\'s business.'),
         mcq('b1-media-t7', 'listening', 1, 'Who told Ella about Kitchen Wars?', ['Ravi', 'a friend from work', 'her sister', 'a newspaper review'], 2, 'My sister told me about that!'),
         gap('b1-media-t8', 'listening', 2, 'Ravi suggests watching ___ episodes tonight.', ['three', '3'], 'He says they could watch three tonight.'),
         gap('b1-media-t9', 'grammar', 1, 'My brother is the person ___ introduced me to jazz.', ['who', 'that'], 'Who (or that) for people.'),
@@ -594,11 +594,11 @@ export const TOPICS: Topic[] = [
         text: "Two years ago, Lucy Harris opened a small café near the train station. Within a month she was shocked by how much rubbish it produced. 'We were throwing away about three hundred paper cups every day,' she says. 'Most of them can't be recycled, because they have a thin layer of plastic inside.'\n\nSo Lucy started a scheme. Customers who bring their own cup get twenty pence off their drink. People who forget can borrow a reusable cup if they leave a small deposit. 'If you bring it back within a week, you get your money back,' she explains.\n\nAt first, only a few regular customers joined in. Then the local newspaper wrote about the café, and other businesses on the street asked how they could do the same. Now eleven cafés take part, and together they have saved more than 150,000 cups.\n\nLucy knows the scheme won't stop climate change. 'But if every café does something small, the difference will be huge,' she says. Her next aim is to stop using single-use plastic completely by the end of the year."
       },
       questions: [
-        mcq('b1-environment-t1', 'reading', 1, 'What surprised Lucy soon after she opened the café?', ['how many customers came', 'how much waste the café made', 'how expensive cups were', 'how few people recycled'], 1, 'She was shocked by how much rubbish it produced.'),
+        mcq('b1-environment-t1', 'reading', 1, 'What surprised Lucy soon after she opened the café?', ["how many customers came","how much waste the café made","how expensive the paper cups were","how few people recycled"], 1, 'She was shocked by how much rubbish it produced.'),
         mcq('b1-environment-t2', 'reading', 2, 'Why can most of the paper cups not be recycled?', ['They are too small.', 'They contain plastic.', 'They are dirty.', 'The town has no recycling centre.'], 1, 'They have a thin layer of plastic inside.'),
-        mcq('b1-environment-t3', 'reading', 2, 'What happens if you return a borrowed cup within a week?', ['You get a free drink.', 'You get twenty pence off.', 'You get your deposit back.', 'You can keep the cup.'], 2, 'If you bring it back within a week, you get your money back.'),
-        mcq('b1-environment-t4', 'reading', 2, 'How did the scheme spread to other cafés?', ['Lucy visited them.', 'A newspaper article made others interested.', 'The council made it a rule.', 'Customers complained to them.'], 1, 'After the local newspaper wrote about it, other businesses asked how to do the same.'),
-        mcq('b1-environment-t5', 'reading', 3, "What is Lucy's opinion about the scheme?", ['It will solve climate change.', 'It was not worth the effort.', 'Small actions matter when many people do them.', 'Only big companies can make a difference.'], 2, "If every café does something small, the difference will be huge."),
+        mcq('b1-environment-t3', 'reading', 2, 'What happens if you return a borrowed cup within a week?', ["You get a free drink.","You get twenty pence off your next drink.","You get your deposit back.","You can keep the cup."], 2, 'If you bring it back within a week, you get your money back.'),
+        mcq('b1-environment-t4', 'reading', 2, 'How did the scheme spread to other cafés?', ["Lucy visited them and explained it.","A newspaper article made others interested.","The council made it a rule for all cafés.","Customers asked the other cafés to join."], 1, 'After the local newspaper wrote about it, other businesses asked how to do the same.'),
+        mcq('b1-environment-t5', 'reading', 3, "What is Lucy's opinion about the scheme?", ["It will solve climate change if every café joins in.","It was not worth the effort.","Small actions matter when many people do them.","Only big companies can make a difference."], 2, "If every café does something small, the difference will be huge."),
         gap('b1-environment-t6', 'grammar', 1, 'If it ___ (be) sunny tomorrow, we will clean up the beach.', ['is'], 'If + present simple: If it is sunny …'),
         mcq('b1-environment-t7', 'grammar', 2, "The river will stay dirty ___ factories stop dumping waste in it.", ['if', 'unless', 'when', 'so'], 1, 'Unless = if not: it will stay dirty if factories do not stop.'),
         gap('b1-environment-t8', 'grammar', 2, "If we don't protect the forest, many animals ___ (lose) their homes.", ["will lose", "'ll lose"], 'Main clause of the first conditional: will + infinitive.'),
@@ -658,23 +658,23 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'City or countryside?',
         script: [
-          { speaker: 'Zoe', accent: 'en-AU', text: 'So how is life in the countryside, Mark? Do you miss the city?' },
+          { speaker: 'Zoe', accent: 'en-GB', text: 'So how is life in the countryside, Mark? Do you miss the city?' },
           { speaker: 'Mark', accent: 'en-GB', text: "Honestly, not much. I used to spend nearly two hours a day commuting, and I couldn't stand being pressed against strangers on the underground at rush hour. Now I cycle to work in ten minutes." },
-          { speaker: 'Zoe', accent: 'en-AU', text: "But isn't it a bit boring? There's no nightlife." },
+          { speaker: 'Zoe', accent: 'en-GB', text: "But isn't it a bit boring? There's no nightlife." },
           { speaker: 'Mark', accent: 'en-GB', text: "That's true. If I want to see a concert, I have to drive for an hour. But I've started going to a climbing club, and I've made some good friends there." },
-          { speaker: 'Zoe', accent: 'en-AU', text: 'And what about money?' },
+          { speaker: 'Zoe', accent: 'en-GB', text: 'And what about money?' },
           { speaker: 'Mark', accent: 'en-GB', text: "That's the best part. I pay half the rent I paid in London, so I've managed to save quite a lot. I'm hoping to buy a little place of my own next year." },
-          { speaker: 'Zoe', accent: 'en-AU', text: "Well, I still love living in the city. I enjoy having everything on my doorstep – cafés, museums, cinemas." },
+          { speaker: 'Zoe', accent: 'en-GB', text: "Well, I still love living in the city. I enjoy having everything on my doorstep – cafés, museums, cinemas." },
           { speaker: 'Mark', accent: 'en-GB', text: "Each to their own! Come and visit, though. Just don't forget to bring walking boots." }
         ]
       },
       questions: [
-        mcq('b1-city-t1', 'listening', 2, 'What did Mark dislike most about living in London?', ['the high cost of concerts', 'travelling on packed trains at busy times', 'the noise at night', 'his neighbours'], 1, "He couldn't stand being pressed against strangers on the underground at rush hour."),
+        mcq('b1-city-t1', 'listening', 2, 'What did Mark dislike most about living in London?', ["paying a lot to go to concerts","travelling on packed trains at rush hour","the noise in the streets at night","the cost of renting a flat"], 1, "He couldn't stand being pressed against strangers on the underground at rush hour."),
         mcq('b1-city-t2', 'listening', 1, 'How does Mark travel to work now?', ['by car', 'on foot', 'by bike', 'by bus'], 2, 'Now I cycle to work in ten minutes.'),
-        mcq('b1-city-t3', 'listening', 2, 'What disadvantage of the countryside does Mark accept?', ['He has no friends there.', 'He has to travel a long way to see live music.', 'The rent is high.', 'There are no sports clubs.'], 1, 'If he wants to see a concert, he has to drive for an hour.'),
+        mcq('b1-city-t3', 'listening', 2, 'What disadvantage of the countryside does Mark accept?', ["He has not made any friends there since he moved.","He has to travel far to see live music.","He has to cycle to work every day.","He cannot afford to buy a home yet."], 1, 'If he wants to see a concert, he has to drive for an hour.'),
         mcq('b1-city-t4', 'listening', 3, 'What has the lower rent allowed Mark to do?', ['buy a car', 'travel abroad', 'save money', 'work fewer hours'], 2, "I've managed to save quite a lot."),
         gap('b1-city-t5', 'listening', 2, 'Mark hopes to buy his own home next ___.', ['year'], "I'm hoping to buy a little place of my own next year."),
-        mcq('b1-city-t6', 'listening', 2, 'Why does Zoe prefer the city?', ['Everything she wants is close to her home.', 'She earns more money there.', 'She likes using the underground.', 'She hates the countryside.'], 0, 'She enjoys having everything on her doorstep.'),
+        mcq('b1-city-t6', 'listening', 2, 'Why does Zoe prefer the city?', ["Everything she wants is close to her home.","She can earn much more money there.","She enjoys travelling on the underground.","She thinks the countryside is boring."], 0, 'She enjoys having everything on her doorstep.'),
         gap('b1-city-t7', 'grammar', 1, "Would you mind ___ (open) the window? It's really hot.", ['opening'], 'Mind is followed by -ing.'),
         gap('b1-city-t8', 'grammar', 2, "We can't afford ___ (live) in the city centre, so we live in the suburbs.", ['to live'], 'Afford is followed by to + infinitive.'),
         mcq('b1-city-t9', 'grammar', 2, 'My friend suggested ___ the tram instead of a taxi.', ['to take', 'taking', 'take', 'took'], 1, 'Suggest is followed by -ing.'),
@@ -734,20 +734,20 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Ask the health coach',
         script: [
-          { speaker: 'Host', accent: 'en-US', text: "Our next caller is Daniel. Hi, Daniel. What's your question for our health coach, Nina?" },
+          { speaker: 'Host', accent: 'en-GB', text: "Our next caller is Daniel. Hi, Daniel. What's your question for our health coach, Nina?" },
           { speaker: 'Daniel', accent: 'en-GB', text: "Hi. I work in an office, and I'm tired all the time. I only sleep about five hours a night, because I watch series on my laptop until really late. And I often skip breakfast." },
-          { speaker: 'Nina', accent: 'en-AU', text: "OK, Daniel, let's start with sleep. If you got seven or eight hours, you'd notice a difference within a week. If I were you, I'd keep the laptop out of the bedroom completely." },
+          { speaker: 'Nina', accent: 'en-GB', text: "OK, Daniel, let's start with sleep. If you got seven or eight hours, you'd notice a difference within a week. If I were you, I'd keep the laptop out of the bedroom completely." },
           { speaker: 'Daniel', accent: 'en-GB', text: "That sounds hard, but I'll try. What about exercise? I'd love to take up running, but I just haven't got time." },
-          { speaker: 'Nina', accent: 'en-AU', text: "You don't need a whole hour. A twenty-minute walk at lunchtime is a great start. And how do you get to the station in the mornings?" },
+          { speaker: 'Nina', accent: 'en-GB', text: "You don't need a whole hour. A twenty-minute walk at lunchtime is a great start. And how do you get to the station in the mornings?" },
           { speaker: 'Daniel', accent: 'en-GB', text: "I drive. It's only fifteen minutes on foot, to be honest." },
-          { speaker: 'Nina', accent: 'en-AU', text: "There you go. If you walked there, you'd exercise every day without even thinking about it. And please don't skip breakfast. Even some fruit and a yoghurt would give you more energy for the morning." }
+          { speaker: 'Nina', accent: 'en-GB', text: "There you go. If you walked there, you'd exercise every day without even thinking about it. And please don't skip breakfast. Even some fruit and a yoghurt would give you more energy for the morning." }
         ]
       },
       questions: [
-        mcq('b1-health-t1', 'listening', 1, 'Why does Daniel sleep so little?', ['He works night shifts.', 'He stays up late watching programmes.', 'His neighbours are noisy.', 'He feels stressed about work.'], 1, 'He watches series on his laptop until really late.'),
-        mcq('b1-health-t2', 'listening', 2, 'What does Nina advise Daniel to do with his laptop?', ['use it only at weekends', 'switch it off at ten', 'not have it in his bedroom', 'use it to plan his meals'], 2, "If I were you, I'd keep the laptop out of the bedroom completely."),
+        mcq('b1-health-t1', 'listening', 1, 'Why does Daniel sleep so little?', ["He works night shifts.","He stays up late watching programmes.","His neighbours are noisy.","He feels stressed about his work in the office."], 1, 'He watches series on his laptop until really late.'),
+        mcq('b1-health-t2', 'listening', 2, 'What does Nina advise Daniel to do with his laptop?', ["use it only at weekends","switch it off at ten o'clock every night","not have it in his bedroom","use it to plan his meals"], 2, "If I were you, I'd keep the laptop out of the bedroom completely."),
         gap('b1-health-t3', 'listening', 2, 'Instead of running, Nina suggests a twenty-minute ___ at lunchtime.', ['walk'], 'A twenty-minute walk at lunchtime is a great start.'),
-        mcq('b1-health-t4', 'listening', 3, 'How could Daniel exercise every day without needing extra time?', ['by going to the gym after work', 'by walking to the station instead of driving', 'by running at lunchtime', 'by cycling to the office'], 1, "If you walked there, you'd exercise every day without thinking about it."),
+        mcq('b1-health-t4', 'listening', 3, 'How could Daniel exercise every day without needing extra time?', ["by going to the gym after work","by walking to the station, not driving","by running for an hour at lunchtime","by cycling to the office each day"], 1, "If you walked there, you'd exercise every day without thinking about it."),
         mcq('b1-health-t5', 'listening', 2, 'What does Nina say about breakfast?', ['A small, simple breakfast is better than nothing.', 'Daniel should eat a big cooked breakfast.', 'Breakfast is not important.', 'Daniel should drink more coffee.'], 0, 'Even some fruit and a yoghurt would give you more energy.'),
         gap('b1-health-t6', 'grammar', 1, 'If I ___ (be) you, I would drink more water.', ['were', 'was'], 'If I were you is the usual form for advice (was is also used informally).'),
         mcq('b1-health-t7', 'grammar', 2, "He ___ so tired if he went to bed earlier.", ["won't be", "wouldn't be", "isn't", "wasn't"], 1, "Second conditional main clause: would(n't) + infinitive."),
@@ -812,9 +812,9 @@ export const TOPICS: Topic[] = [
       questions: [
         mcq('b1-achievements-t1', 'reading', 1, 'How did the writer come to start swimming lessons?', ['A doctor recommended them.', 'They were a birthday present.', 'The writer joined a club with friends.', 'The children needed lessons too.'], 1, 'The daughter gave a voucher for ten lessons on the writer\'s fortieth birthday.'),
         mcq('b1-achievements-t2', 'reading', 2, 'How did the writer feel after the first lesson?', ['excited', 'relaxed', 'foolish', 'tired but happy'], 2, 'I went home feeling stupid.'),
-        mcq('b1-achievements-t3', 'reading', 2, 'What was Paulo\'s main advice?', ['to practise in the sea', 'to take more lessons', 'to break the task into small steps', 'to swim with the children'], 2, 'He told the writer to set small goals.'),
+        mcq('b1-achievements-t3', 'reading', 2, 'What was Paulo\'s main advice?', ["to practise in the sea","to take more lessons with a different teacher","to break the task into small steps","to swim with the children"], 2, 'He told the writer to set small goals.'),
         gap('b1-achievements-t4', 'reading', 2, 'By lesson number ___, the writer could swim a full length of the pool.', ['eight', '8', 'eighth', '8th'], 'By the eighth lesson I was able to swim a whole length.'),
-        mcq('b1-achievements-t5', 'reading', 3, 'What does the writer consider the most important result?', ['swimming fifty metres in the sea', 'conquering a fear and gaining confidence', 'making the daughter happy', 'being able to swim a length'], 1, 'The biggest achievement was overcoming my fear.'),
+        mcq('b1-achievements-t5', 'reading', 3, 'What does the writer consider the most important result?', ["swimming fifty metres out to a rock in the sea","conquering a fear and gaining confidence","making the daughter happy","being able to swim a length"], 1, 'The biggest achievement was overcoming my fear.'),
         gap('b1-achievements-t6', 'grammar', 1, "I ___ (not / sleep) last night because I was so excited about the results.", ["couldn't sleep", 'could not sleep', "wasn't able to sleep", 'was not able to sleep'], "In the negative, couldn't is fine for one occasion."),
         mcq('b1-achievements-t7', 'grammar', 2, 'There was a lot of traffic, but we ___ get to the airport on time.', ['could', 'were able to', 'can', 'succeeded'], 1, 'One successful occasion: were able to (or managed to).'),
         mcq('b1-achievements-t8', 'grammar', 2, 'My grandmother ___ make beautiful dresses when she was young.', ['managed to', 'could', 'succeeded in', 'can'], 1, 'General ability over a period in the past: could.'),
@@ -875,20 +875,20 @@ export const TOPICS: Topic[] = [
         title: 'Bad news at the bus stop',
         script: [
           { speaker: 'Bill', accent: 'en-GB', text: "Morning, Carmen. Have you seen the notice on the community centre door? It's closing at the end of the month." },
-          { speaker: 'Carmen', accent: 'en-US', text: "Closing? That can't be right. They only repainted it last year." },
+          { speaker: 'Carmen', accent: 'en-GB', text: "Closing? That can't be right. They only repainted it last year." },
           { speaker: 'Bill', accent: 'en-GB', text: "I'm afraid it's true. The council says it can't pay the heating bills any more." },
-          { speaker: 'Carmen', accent: 'en-US', text: 'That\'s awful. Lots of older people go there for lunch on Tuesdays. For some of them, it might be the only conversation they have all week.' },
+          { speaker: 'Carmen', accent: 'en-GB', text: 'That\'s awful. Lots of older people go there for lunch on Tuesdays. For some of them, it might be the only conversation they have all week.' },
           { speaker: 'Bill', accent: 'en-GB', text: 'I know. Mrs Green from number twelve never misses it. She must be really upset.' },
-          { speaker: 'Carmen', accent: 'en-US', text: 'Maybe we could do something. If enough people helped for free, we might be able to keep it open ourselves.' },
+          { speaker: 'Carmen', accent: 'en-GB', text: 'Maybe we could do something. If enough people helped for free, we might be able to keep it open ourselves.' },
           { speaker: 'Bill', accent: 'en-GB', text: "There's a meeting about it on Thursday evening at the school. I'm going to go." },
-          { speaker: 'Carmen', accent: 'en-US', text: "Count me in. I'll post a message in the street's group chat too, so more people know." }
+          { speaker: 'Carmen', accent: 'en-GB', text: "Count me in. I'll post a message in the street's group chat too, so more people know." }
         ]
       },
       questions: [
-        mcq('b1-society-t1', 'listening', 1, 'Why is the community centre closing?', ['The building is in bad condition.', 'Nobody uses it any more.', 'Heating it has become too expensive.', 'The council wants to sell it.'], 2, "The council says it can't pay the heating bills any more."),
-        mcq('b1-society-t2', 'listening', 2, "What is Carmen's first reaction to the news?", ['She is not surprised.', 'She finds it hard to believe.', 'She thinks it is a good idea.', 'She is angry with Bill.'], 1, "That can't be right – she is almost sure it is not true."),
-        mcq('b1-society-t3', 'listening', 2, 'Why is the Tuesday lunch so important for some older people?', ['The food is free.', 'It may be their only chance to talk to someone.', 'It is the only place with heating.', 'Their families work there.'], 1, 'It might be the only conversation they have all week.'),
-        mcq('b1-society-t4', 'listening', 3, 'What does Carmen suggest?', ['asking the council for more money', 'local people running the centre as volunteers', 'moving the lunch to her house', 'raising money with a concert'], 1, 'If enough people helped for free, we might be able to keep it open ourselves.'),
+        mcq('b1-society-t1', 'listening', 1, 'Why is the community centre closing?', ["The building is in very bad condition.","Nobody uses it any more.","Heating it has become too expensive.","The council wants to sell it."], 2, "The council says it can't pay the heating bills any more."),
+        mcq('b1-society-t2', 'listening', 2, "What is Carmen's first reaction to the news?", ["She is not surprised.","She finds it hard to believe.","She thinks it is a good idea to close it.","She is angry with Bill."], 1, "That can't be right – she is almost sure it is not true."),
+        mcq('b1-society-t3', 'listening', 2, 'Why is the Tuesday lunch so important for some older people?', ["The lunch is free for older people.","It may be their only conversation all week.","It is the only warm place they can go.","Their families work at the centre."], 1, 'It might be the only conversation they have all week.'),
+        mcq('b1-society-t4', 'listening', 3, 'What does Carmen suggest?', ["asking the council to pay the heating bills","local people running the centre as volunteers","moving the Tuesday lunch to the school","posting a notice on the centre's door"], 1, 'If enough people helped for free, we might be able to keep it open ourselves.'),
         gap('b1-society-t5', 'listening', 1, 'The meeting about the centre is on ___ evening.', ['Thursday'], 'There is a meeting on Thursday evening at the school.'),
         mcq('b1-society-t6', 'grammar', 2, "You've worked twelve hours today. You ___ be exhausted!", ['must', 'might', "can't", 'mustn\'t'], 0, 'Almost sure from evidence: must.'),
         mcq('b1-society-t7', 'grammar', 2, "That ___ be Anna at the door. She's in Australia this month.", ['must', 'might', "can't", 'may'], 2, "Almost sure it is not true: can't."),
@@ -898,7 +898,7 @@ export const TOPICS: Topic[] = [
         mcq('b1-society-t11', 'vocab', 1, 'She works as a ___ at the hospital every Saturday. She does not get paid.', ['council', 'volunteer', 'bill', 'community'], 1, 'A volunteer works without being paid.'),
         gap('b1-society-t12', 'vocab', 2, 'The school is selling cakes to ___ money for new computers.', ['raise'], 'Raise money = collect money for a purpose.'),
         mcq('b1-society-t13', 'vocab', 2, 'Since the factory closed, many people in the town have been ___.', ['unemployed', 'volunteered', 'supported', 'afforded'], 0, 'Unemployed = without a job.'),
-        mcq('b1-society-t14', 'vocab', 3, 'Rent, food and transport are all more expensive. The ___ has risen sharply this year.', ['community', 'loneliness', 'cost of living', 'council'], 2, 'The cost of living = how much money people need for basic things.')
+        mcq('b1-society-t14', 'vocab', 3, 'Rent, food and transport are all more expensive. The ___ has risen sharply this year.', ["standard of living","quality of life","cost of living","council tax"], 2, 'The cost of living = how much money people need for basic things.')
       ]
     },
     task: {
@@ -954,26 +954,26 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'A new tram line?',
         script: [
-          { speaker: 'Leo', accent: 'en-US', text: "Did you hear the news this morning? They're finally building the new tram line." },
-          { speaker: 'Grace', accent: 'en-AU', text: 'Really? Where did you hear that?' },
-          { speaker: 'Leo', accent: 'en-US', text: 'On the local radio. They interviewed the mayor. She said the work would start in March and would take about two years.' },
-          { speaker: 'Grace', accent: 'en-AU', text: "Two years? I bet it takes longer. What about the roads?" },
-          { speaker: 'Leo', accent: 'en-US', text: 'She told the reporter that the main street would be closed for six months, but the buses would keep running on other roads.' },
-          { speaker: 'Grace', accent: 'en-AU', text: "That'll be terrible for the shops." },
-          { speaker: 'Leo', accent: 'en-US', text: 'Actually, they spoke to a shop owner too. He said he was worried, but he thought the tram would bring more customers in the long run.' },
-          { speaker: 'Grace', accent: 'en-AU', text: "Well, I'll believe it when I see it. They promised us a tram line ten years ago as well." }
+          { speaker: 'Leo', accent: 'en-GB', text: "Did you hear the news this morning? They're finally building the new tram line." },
+          { speaker: 'Grace', accent: 'en-GB', text: 'Really? Where did you hear that?' },
+          { speaker: 'Leo', accent: 'en-GB', text: 'On the local radio. They interviewed the mayor. She said the work would start in March and would take about two years.' },
+          { speaker: 'Grace', accent: 'en-GB', text: "Two years? I bet it takes longer. What about the roads?" },
+          { speaker: 'Leo', accent: 'en-GB', text: 'She told the reporter that the main street would be closed for six months, but the buses would keep running on other roads.' },
+          { speaker: 'Grace', accent: 'en-GB', text: "That'll be terrible for the shops." },
+          { speaker: 'Leo', accent: 'en-GB', text: 'Actually, they spoke to a shop owner too. He said he was worried, but he thought the tram would bring more customers in the long run.' },
+          { speaker: 'Grace', accent: 'en-GB', text: "Well, I'll believe it when I see it. They promised us a tram line ten years ago as well." }
         ]
       },
       questions: [
         mcq('b1-news-t1', 'reading', 1, 'What was wrong with the shark photo?', ['It was taken in another country.', 'It was old and had been changed.', 'It showed a different animal.', 'It was a drawing.'], 1, 'The photo was ten years old and had been edited.'),
-        mcq('b1-news-t2', 'reading', 2, 'Why, according to the writer, do stories like this spread so fast?', ['People enjoy passing on surprising things.', 'Journalists share them first.', 'They are usually true.', 'Social media companies promote them.'], 0, 'They are surprising, and we love sharing surprising things with our friends.'),
+        mcq('b1-news-t2', 'reading', 2, 'Why, according to the writer, do stories like this spread so fast?', ["People enjoy passing on surprising things.","Journalists usually share them first on their websites.","They are usually true.","Social media companies promote them."], 0, 'They are surprising, and we love sharing surprising things with our friends.'),
         gap('b1-news-t3', 'reading', 2, 'In the survey, more than ___ of young people said they had shared a false story.', ['half', '50%', '50 percent', 'fifty percent'], 'More than half of young people say they have shared a story which later turned out to be false.'),
-        mcq('b1-news-t4', 'reading', 3, 'What does the writer suggest about headlines?', ['They are always false.', 'They are the most reliable part of a story.', 'They aim to catch your interest and may not give the full picture.', 'They are written by readers.'], 2, 'Headlines are written to grab your attention, and the article often tells a more complicated story.'),
-        mcq('b1-news-t5', 'reading', 3, 'Why should you check other news sites?', ['Because an important true story will appear in many places.', 'Because they have better photos.', 'Because social media is always wrong.', 'Because they are faster.'], 0, 'If a story is true and important, journalists everywhere will be writing about it.'),
-        mcq('b1-news-t6', 'listening', 1, 'Where did Leo hear about the tram line?', ['on TV', 'on a local radio programme', 'in a newspaper', 'from a shop owner'], 1, 'On the local radio. They interviewed the mayor.'),
+        mcq('b1-news-t4', 'reading', 3, 'What does the writer suggest about headlines?', ["They are usually false and should be ignored.","They are the most reliable part of a story.","They grab attention and may not tell the full story.","They are written to match the photos."], 2, 'Headlines are written to grab your attention, and the article often tells a more complicated story.'),
+        mcq('b1-news-t5', 'reading', 3, 'Why should you check other news sites?', ["An important true story will appear in many places.","Other sites usually have better and newer photos.","Social media stories are almost always false.","Big news sites report stories faster."], 0, 'If a story is true and important, journalists everywhere will be writing about it.'),
+        mcq('b1-news-t6', 'listening', 1, 'Where did Leo hear about the tram line?', ["on the TV news","on the local radio","in a newspaper","from a shop owner"], 1, 'On the local radio. They interviewed the mayor.'),
         gap('b1-news-t7', 'listening', 1, 'According to the mayor, the work will begin in ___.', ['March'], 'She said the work would start in March.'),
         mcq('b1-news-t8', 'listening', 2, 'What will happen to the main street?', ['It will close for two years.', 'Buses will use it instead of cars.', 'It will be closed for half a year.', 'It will stay open at weekends.'], 2, 'The main street would be closed for six months.'),
-        mcq('b1-news-t9', 'listening', 3, "What was the shop owner's view?", ['He was only worried.', 'He was angry with the mayor.', 'He was concerned now but hopeful about the future.', 'He thought the tram was unnecessary.'], 2, 'He said he was worried, but thought the tram would bring more customers in the long run.'),
+        mcq('b1-news-t9', 'listening', 3, "What was the shop owner's view?", ["He was only worried about losing customers.","He was angry with the mayor about the roads.","He was worried now but hopeful for the future.","He thought the tram would never be built."], 2, 'He said he was worried, but thought the tram would bring more customers in the long run.'),
         mcq('b1-news-t10', 'listening', 2, 'How does Grace feel about the news?', ['excited', 'doubtful', 'angry', 'uninterested'], 1, "I'll believe it when I see it – a promise was broken ten years ago."),
         gap('b1-news-t11', 'grammar', 2, '"I have finished the article." → She said she ___ finished the article.', ['had'], 'Present perfect → past perfect: had finished.'),
         gap('b1-news-t12', 'grammar', 2, '"We can\'t confirm the story." → The police said they ___ confirm the story.', ["couldn't", 'could not'], "Can't → couldn't."),
@@ -1034,24 +1034,24 @@ export const TOPICS: Topic[] = [
       listening: {
         title: 'Locked out',
         script: [
-          { speaker: 'Lily', accent: 'en-US', text: "You'll never guess what happened to me last night." },
+          { speaker: 'Lily', accent: 'en-GB', text: "You'll never guess what happened to me last night." },
           { speaker: 'Owen', accent: 'en-GB', text: 'Go on.' },
-          { speaker: 'Lily', accent: 'en-US', text: "I was walking home from the gym at about ten when I realised my keys weren't in my bag. I'd left them in the changing room." },
+          { speaker: 'Lily', accent: 'en-GB', text: "I was walking home from the gym at about ten when I realised my keys weren't in my bag. I'd left them in the changing room." },
           { speaker: 'Owen', accent: 'en-GB', text: 'Oh no. Was anyone at home to let you in?' },
-          { speaker: 'Lily', accent: 'en-US', text: 'No, my flatmate was staying at her parents\' place. So I went back to the gym, but while I was walking there, it started pouring with rain. And when I got there, the doors were locked.' },
+          { speaker: 'Lily', accent: 'en-GB', text: 'No, my flatmate was staying at her parents\' place. So I went back to the gym, but while I was walking there, it started pouring with rain. And when I got there, the doors were locked.' },
           { speaker: 'Owen', accent: 'en-GB', text: 'What did you do?' },
-          { speaker: 'Lily', accent: 'en-US', text: 'I was standing outside, completely soaked, when a cleaner came out with the rubbish. She let me in, and my keys were exactly where I\'d left them, on the bench.' },
+          { speaker: 'Lily', accent: 'en-GB', text: 'I was standing outside, completely soaked, when a cleaner came out with the rubbish. She let me in, and my keys were exactly where I\'d left them, on the bench.' },
           { speaker: 'Owen', accent: 'en-GB', text: 'That was lucky!' },
-          { speaker: 'Lily', accent: 'en-US', text: "I know. And it turned out she lives on my street, so we walked home together. Now we're friends!" }
+          { speaker: 'Lily', accent: 'en-GB', text: "I know. And it turned out she lives on my street, so we walked home together. Now we're friends!" }
         ]
       },
       questions: [
         mcq('b1-stories-t1', 'reading', 1, 'What was the writer doing when the manager phoned?', ['driving to another hotel', 'preparing tables for a meal', 'serving the wedding guests', 'collecting a cake from the bakery'], 1, 'While I was setting the tables for a big wedding lunch, my manager called.'),
         mcq('b1-stories-t2', 'reading', 2, 'Why did the bride go pale?', ['The cake was damaged.', 'The writer was very late.', 'The cake had the wrong names on it.', 'The guests were laughing at her.'], 2, 'The names on it were wrong.'),
         mcq('b1-stories-t3', 'reading', 2, 'What caused the mistake?', ['The bakery wrote the wrong names.', 'The manager gave the wrong address.', 'Two hotels had very similar names.', 'The rain made the writer take a different road.'], 2, 'There were two hotels with almost the same name, and the writer went to the wrong one.'),
-        mcq('b1-stories-t4', 'reading', 3, 'How did the first couple feel about what happened, in the end?', ['They were angry with the hotel.', 'They thought it was funny and memorable.', 'They wanted a new cake.', 'They complained to the manager.'], 1, 'The bride laughed, and the couple thanked the writer for the best story of their wedding day.'),
+        mcq('b1-stories-t4', 'reading', 3, 'How did the first couple feel about what happened, in the end?', ["They were angry with the hotel for the mistake.","They thought it was funny and memorable.","They wanted a new cake.","They complained to the manager."], 1, 'The bride laughed, and the couple thanked the writer for the best story of their wedding day.'),
         gap('b1-stories-t5', 'reading', 2, 'The cake reached the right wedding ___ minutes late.', ['forty', '40'], 'Only forty minutes late.'),
-        mcq('b1-stories-t6', 'listening', 1, "Where had Lily left her keys?", ['at home', 'in the gym changing room', 'at her parents\' house', 'in a café'], 1, "I'd left them in the changing room."),
+        mcq('b1-stories-t6', 'listening', 1, "Where had Lily left her keys?", ["at home","in the gym changing room","at her flatmate's parents' house","in a café"], 1, "I'd left them in the changing room."),
         mcq('b1-stories-t7', 'listening', 2, "Why couldn't Lily's flatmate help her?", ['She was asleep.', 'She was away from home.', 'She had also lost her keys.', 'She was at the gym.'], 1, "Her flatmate was staying at her parents' place."),
         mcq('b1-stories-t8', 'listening', 2, 'What happened while Lily was going back to the gym?', ['She lost her phone.', 'It began to rain heavily.', 'She met her flatmate.', 'The gym phoned her.'], 1, 'While I was walking there, it started pouring with rain.'),
         mcq('b1-stories-t9', 'listening', 3, 'What did Lily find out about the cleaner?', ['She worked at Lily\'s office.', 'She was Lily\'s flatmate\'s sister.', 'She was Lily\'s neighbour.', 'She had found the keys and taken them home.'], 2, 'It turned out she lives on my street.'),
@@ -1116,24 +1116,24 @@ export const TOPICS: Topic[] = [
         title: 'Radio debate: homework for young children',
         script: [
           { speaker: 'Presenter', accent: 'en-GB', text: "Today's question: should primary schools stop giving homework? Ms Carter, you're a teacher. What's your view?" },
-          { speaker: 'Ms Carter', accent: 'en-US', text: "I think a small amount is useful. Although children work hard all day, ten or fifteen minutes of reading at home makes a real difference. However, I'm against long worksheets for young children. Mostly they just create stress." },
+          { speaker: 'Ms Carter', accent: 'en-GB', text: "I think a small amount is useful. Although children work hard all day, ten or fifteen minutes of reading at home makes a real difference. However, I'm against long worksheets for young children. Mostly they just create stress." },
           { speaker: 'Presenter', accent: 'en-GB', text: "Dev, you're a parent of two. Do you agree?" },
-          { speaker: 'Dev', accent: 'en-AU', text: "Partly. My kids are exhausted when they get home because of the long school day, and every evening turns into an argument about maths. I'd stop all homework for under-elevens, apart from reading." },
+          { speaker: 'Dev', accent: 'en-GB', text: "Partly. My kids are exhausted when they get home because of the long school day, and every evening turns into an argument about maths. I'd stop all homework for under-elevens, apart from reading." },
           { speaker: 'Presenter', accent: 'en-GB', text: "But isn't there a risk that children fall behind?" },
-          { speaker: 'Dev', accent: 'en-AU', text: "I don't think so. As far as I'm concerned, playing outside and spending time with family teach them just as much as a worksheet." },
-          { speaker: 'Ms Carter', accent: 'en-US', text: "That's a fair point. On the other hand, some children don't have anyone to read with at home. Reading clubs at school after lessons could help them." }
+          { speaker: 'Dev', accent: 'en-GB', text: "I don't think so. As far as I'm concerned, playing outside and spending time with family teach them just as much as a worksheet." },
+          { speaker: 'Ms Carter', accent: 'en-GB', text: "That's a fair point. On the other hand, some children don't have anyone to read with at home. Reading clubs at school after lessons could help them." }
         ]
       },
       questions: [
         mcq('b1-opinions-t1', 'reading', 1, 'What does Anna like about Sundays?', ['She can go shopping with her family.', 'The day is calm and restful.', 'She works fewer hours.', 'The shops have special offers.'], 1, 'Sunday feels like a real day of rest, and the streets are quiet.'),
-        mcq('b1-opinions-t2', 'reading', 2, 'Why does Raj mention students?', ['Many of them need money from weekend work.', 'They do not have time to shop.', 'They prefer to shop online.', 'They want shops to close.'], 0, 'Many students depend on weekend jobs.'),
+        mcq('b1-opinions-t2', 'reading', 2, 'Why does Raj mention students?', ["Many of them depend on weekend jobs.","They only have time to shop on Sundays.","They should get extra pay on Sundays.","They prefer to shop in big supermarkets."], 0, 'Many students depend on weekend jobs.'),
         mcq('b1-opinions-t3', 'reading', 2, 'What does Raj think should happen?', ['Shops should close on Saturdays.', 'Sunday workers should be paid more.', 'Only small shops should open.', 'Students should not work.'], 1, 'Staff should get extra pay for working on Sundays.'),
         mcq('b1-opinions-t4', 'reading', 3, 'Which writer admits a small disadvantage of their own opinion?', ['Anna', 'Raj', 'Lucy', 'none of them'], 0, "Anna: Although it's annoying when I forget to buy milk …"),
-        mcq('b1-opinions-t5', 'reading', 3, "What is Lucy's final position?", ['All shops should open every day.', 'All shops should close on Sundays.', 'Only big supermarkets should open.', 'Small shops should open, but large stores should close.'], 3, 'Big stores closed, small family shops open.'),
-        mcq('b1-opinions-t6', 'listening', 1, 'What kind of homework does Ms Carter support?', ['long worksheets', 'a short amount of reading', 'maths every evening', 'no homework at all'], 1, 'Ten or fifteen minutes of reading at home makes a real difference.'),
+        mcq('b1-opinions-t5', 'reading', 3, "What is Lucy's final position?", ["All shops should open every day of the week.","All shops should close on Sundays to give rest.","Only big supermarkets should open on Sundays.","Small shops should open, but big stores should close."], 3, 'Big stores closed, small family shops open.'),
+        mcq('b1-opinions-t6', 'listening', 1, 'What kind of homework does Ms Carter support?', ["long worksheets at the weekend","a short amount of reading","maths practice every evening","no homework for under-elevens"], 1, 'Ten or fifteen minutes of reading at home makes a real difference.'),
         mcq('b1-opinions-t7', 'listening', 2, "Why are Dev's children tired after school?", ['They go to bed late.', 'They do sports after school.', 'The school day is long.', 'They have too much reading.'], 2, 'They are exhausted because of the long school day.'),
         mcq('b1-opinions-t8', 'listening', 3, 'What do Ms Carter and Dev agree about?', ['Homework should be banned completely.', 'Reading at home is acceptable.', 'Maths homework is important.', 'Children should do worksheets.'], 1, 'Ms Carter supports reading; Dev would stop all homework apart from reading.'),
-        mcq('b1-opinions-t9', 'listening', 2, 'What does Ms Carter suggest at the end?', ['after-school reading clubs', 'longer school days', 'more maths homework', 'reading with parents only'], 0, 'Reading clubs at school after lessons could help them.'),
+        mcq('b1-opinions-t9', 'listening', 2, 'What does Ms Carter suggest at the end?', ["after-school reading clubs","longer school days","more maths homework","more reading at home with parents only"], 0, 'Reading clubs at school after lessons could help them.'),
         gap('b1-opinions-t10', 'grammar', 1, 'Many people moved away ___ of the high rents.', ['because'], 'Because of + noun phrase (the high rents).'),
         mcq('b1-opinions-t11', 'grammar', 2, 'Public transport is cheap. ___, it is often late.', ['Although', 'Because', 'However', 'Because of'], 2, 'However starts a new sentence to show contrast and is followed by a comma.'),
         ord('b1-opinions-t12', 'grammar', 3, 'Put the words in order.', ['Although', 'I', 'understand', 'your point', 'I', 'still', 'disagree'], ['Although I understand your point I still disagree', 'I still disagree although I understand your point'], 'Although + clause, main clause (or the other way round).'),

@@ -35,14 +35,14 @@ export const AUTHENTIC: AuthenticListening[] = [
     sourceUrl: 'https://learningenglish.voanews.com/a/lets-learn-english-lesson-2-hello/3113733.html',
     transcriptUrl: 'https://learningenglish.voanews.com/a/lets-learn-english-lesson-2-hello/3113733.html',
     licence: 'Public domain (VOA Learning English: “texts, MP3s, photos and videos are in the public domain”). Credit: learningenglish.voanews.com.',
-    before: 'Anna meets a neighbour in her new building. Listen for names, apartment numbers and what Anna must do.',
+    before: 'Anna meets a neighbour in her new building. Listen for names, apartment numbers and what Anna must do. This is American English: an apartment is a flat in British English, and a roommate is a flatmate.',
     questions: [
       a1(1, { type: 'mcq', q: 'Where is Anna from?', options: ['a small town', 'a big city', 'Washington, D.C.'], answer: 0, explain: 'Anna says she is from a small town; she is new to D.C.', difficulty: 1 }),
-      a1(2, { type: 'mcq', q: 'Which apartment is Jonathan in?', options: ['B4', 'C2', 'D7'], answer: 0, explain: 'Jonathan: “I am in apartment B4.”', difficulty: 1 }),
-      a1(3, { type: 'gap', q: 'Anna lives in apartment ___.', answer: ['C2', 'C 2', 'C-2'], explain: 'Anna: “I am in apartment C2.”', difficulty: 2 }),
+      a1(2, { type: 'mcq', q: 'Which apartment (flat) is Jonathan in?', options: ['B4', 'C2', 'D7'], answer: 0, explain: 'Jonathan: “I am in apartment B4.”', difficulty: 1 }),
+      a1(3, { type: 'gap', q: 'Anna lives in apartment ___.', answer: ['C2', 'C 2', 'C-2'], explain: 'Anna: “I am in apartment C2.” (British English: flat C2)', difficulty: 2 }),
       a1(4, { type: 'gap', q: 'Anna’s roommate is called ___.', answer: ['Marsha'], explain: 'Anna says Marsha is her roommate.', difficulty: 2 }),
       a1(5, { type: 'mcq', q: 'What does Jonathan say about Marsha?', options: ['She is nice.', 'She is new to D.C.', 'She is at home.'], answer: 0, explain: 'Jonathan knows Marsha and says she is nice.', difficulty: 1 }),
-      a1(6, { type: 'mcq', q: 'What does Pete tell Anna to do?', options: ['call Marsha at work', 'meet Jonathan later', 'wait in apartment D7'], answer: 0, explain: 'Pete: remember to call Marsha at work and tell her you are here.', difficulty: 2 })
+      a1(6, { type: 'mcq', q: 'What does Pete tell Anna to do?', options: ['call Marsha at work', 'meet Jonathan later', 'wait in flat D7'], answer: 0, explain: 'Pete: remember to call Marsha at work and tell her you are here.', difficulty: 2 })
     ]
   },
   {
@@ -115,21 +115,21 @@ export const AUTHENTIC: AuthenticListening[] = [
     ]
   },
   {
-    id: 'real-c2', level: 'C2', title: 'The happy secret to better work', series: 'TED Talk · Shawn Achor (2011)', publisher: 'TED',
-    speakers: 'Shawn Achor, psychologist · American English, fast and full of irony', minutes: 12, kind: 'youtube',
-    youtubeId: 'fLJsdqxnZb0',
-    sourceUrl: 'https://www.ted.com/talks/shawn_achor_the_happy_secret_to_better_work',
-    transcriptUrl: 'https://www.ted.com/talks/shawn_achor_the_happy_secret_to_better_work/transcript',
+    id: 'real-c2', level: 'C2', title: 'Do schools kill creativity?', series: 'TED Talk · Sir Ken Robinson (2006)', publisher: 'TED',
+    speakers: 'Sir Ken Robinson, educationalist · British English, dry humour, irony and understatement', minutes: 19, kind: 'youtube',
+    youtubeId: 'iG9CE55wbtY',
+    sourceUrl: 'https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity',
+    transcriptUrl: 'https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity/transcript',
     licence: 'TED Talks are released under CC BY-NC-ND 4.0. Played unchanged through YouTube’s official embedded player from the TED channel, with credit. Nothing is downloaded or re-hosted.',
-    before: 'A fast, humorous talk built on irony and understatement. Listen for what the speaker really means, not only what he says.',
+    before: 'A famous British talk where much of the meaning is carried by understatement, asides and jokes. Listen for the serious argument underneath the humour.',
     questions: [
-      c2(1, { type: 'mcq', q: 'Why did seven-year-old Shawn tell his sister she was a unicorn?', options: ['to stop her crying and waking their parents', 'to make her feel proud of her fall', 'to start a new game'], answer: 0, explain: 'He wanted to avert a cry that would wake his parents — and get him into trouble.', difficulty: 1 }),
-      c2(2, { type: 'mcq', q: 'When he says he can “just delete that dot” because it is “messing up my data”, he is…', options: ['mocking researchers who remove inconvenient results', 'explaining a correct statistical method', 'admitting a mistake in his own study'], answer: 0, explain: 'Irony: he criticises the habit of eliminating outliers to fit a line.', difficulty: 2 }),
-      c2(3, { type: 'mcq', q: 'What does he mean by “the cult of the average”?', options: ['science designs answers around the average person', 'people try too hard to be different', 'schools reward only the best students'], answer: 0, explain: 'Studying only the average tailors classes and answers to the average, so we remain average.', difficulty: 2 }),
-      c2(4, { type: 'gap', q: 'Knowing everything about your external world predicts only ___% of your long-term happiness.', answer: ['10', 'ten'], explain: '10% — the other 90% depends on how your brain processes the world.', difficulty: 2 }),
-      c2(5, { type: 'mcq', q: 'Why does he call the school’s wellness week a “sickness week”?', options: ['It focused only on problems, not on positive factors.', 'Many students were ill that week.', 'The talks were too long and tiring.'], answer: 0, explain: 'Every evening was about a problem; “the absence of disease is not health”.', difficulty: 3 }),
-      c2(6, { type: 'mcq', q: 'What is wrong with the formula “work harder → success → happiness”?', options: ['Each success moves the goalposts, so happiness is never reached.', 'Hard work does not lead to success.', 'Happiness makes people lazy.'], answer: 0, explain: 'After each success the target changes, pushing happiness “over the cognitive horizon”.', difficulty: 3 }),
-      c2(7, { type: 'gap', q: 'A brain at positive is ___% more productive than at negative, neutral or stressed.', answer: ['31', 'thirty-one', 'thirty one'], explain: '31% more productive; 37% better at sales; doctors 19% faster and more accurate.', difficulty: 2 })
+      c2(1, { type: 'mcq', q: 'What is the central claim of the talk?', options: ['Creativity is now as important in education as literacy.', 'Schools should stop teaching mathematics.', 'Only some children are born creative.'], answer: 0, explain: 'He says creativity should be treated with the same status as literacy.', difficulty: 1 }),
+      c2(2, { type: 'mcq', q: 'The girl drawing God answers “They will, in a minute.” What point does Robinson use this to make?', options: ['Children are not frightened of being wrong.', 'Children need more religious education.', 'Teachers should not ask children questions.'], answer: 0, explain: 'Children “will have a go”; they are not yet afraid of being wrong.', difficulty: 2 }),
+      c2(3, { type: 'mcq', q: 'Why does the nativity-play line “Frank sent this” get a laugh?', options: ['A child has turned the word “frankincense” into a person’s name.', 'The child forgot his lines completely.', 'Frank was the name of the teacher.'], answer: 0, explain: 'The boy mishears “frankincense” as “Frank sent this” — innocent confidence again.', difficulty: 2 }),
+      c2(4, { type: 'gap', q: 'Complete his sentence: “If you’re not prepared to be ___, you’ll never come up with anything original.”', answer: ['wrong'], explain: 'Being wrong is not the same as being creative, but fear of it kills originality.', difficulty: 2 }),
+      c2(5, { type: 'mcq', q: 'When he says professors see their bodies as “a form of transport for their heads”, his tone is…', options: ['affectionately mocking', 'openly angry', 'neutral and scientific'], answer: 0, explain: 'A gentle joke that makes a serious point: education values only the mind.', difficulty: 3 }),
+      c2(6, { type: 'mcq', q: 'According to Robinson, where do the arts — and especially dance — sit in school systems?', options: ['At the bottom of the hierarchy of subjects', 'At the top, alongside mathematics', 'Outside school, so they are not ranked'], answer: 0, explain: 'Mathematics and languages at the top, then humanities, the arts at the bottom; dance lowest of all.', difficulty: 2 }),
+      c2(7, { type: 'mcq', q: 'What did the doctor conclude about the young Gillian Lynne?', options: ['She was not ill — she was a dancer.', 'She had a serious learning disorder.', 'She should be moved to a special school.'], answer: 0, explain: '“Gillian isn’t sick, she’s a dancer. Take her to a dance school.” She later choreographed Cats.', difficulty: 3 })
     ]
   }
 ];

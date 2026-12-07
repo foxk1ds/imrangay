@@ -4,7 +4,7 @@ import { CLERK_ON } from './clerk';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
-import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA } from './mockExams';
+import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA, SPEAKING_HINT } from './mockExams';
 import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
 import { TOPIC_TEST_SIZE, SKILL_NAME } from './topics/types';
 import { prepTopics, prepMock, prepQ } from './topics/prepare';
@@ -443,7 +443,7 @@ function accountByEmail(s: State, email: string): string | null {
 }
 const TEACHER_SUBJECTS = ['General English', 'IELTS / TOEFL', 'Speaking and pronunciation', 'Grammar', 'Academic writing', 'Business English'];
 function checkApplication(a: { subject: string; years: number; text: string }): string | null {
-  if (TEACHER_SUBJECTS.indexOf(a.subject) < 0) return 'Choose a teaching specialization';
+  if (TEACHER_SUBJECTS.indexOf(a.subject) < 0) return 'Choose a teaching specialisation';
   if (!(a.years >= 0 && a.years <= 60) || Math.floor(a.years) !== a.years) return 'Experience must be a whole number of years from 0 to 60';
   if (a.text.trim().length < 40) return 'Describe your qualifications in at least 40 characters';
   if (a.text.length > 1500) return 'The description is too long (1500 characters max)';
@@ -1274,7 +1274,7 @@ function LevelPrompt() {
   return (
     <div className="card flex flex-col gap-2 mt-3">
       <b>Your English level hasn't been assessed yet.</b>
-      <p className="muted small">{t ? `Your test is saved (${t.answers.length} answered). Continue it to discover your English level and get a personalized learning path.` : 'Take a placement test to discover your English level and get a personalized learning path.'}</p>
+      <p className="muted small">{t ? `Your test is saved (${t.answers.length} answered). Continue it to discover your English level and get a personalised learning path.` : 'Take a placement test to discover your English level and get a personalised learning path.'}</p>
       <div><Btn kind="p" onClick={() => { if (!t) d({ type: 'testStart' }); go('test'); }}>{t ? 'Continue Placement Test' : 'Start Placement Test Now'} <Ic n="arrowR" s={16} /></Btn></div>
     </div>
   );
@@ -1992,7 +1992,7 @@ function useCountdown(minutes: number) {
 }
 
 // Listening audio is read aloud by the browser's speech engine from original LEVEL UP
-// scripts, using British, American or Australian English voices when installed.
+// scripts, using British English voices when installed.
 // Novelty and low-quality system voices that sound robotic; never used for listening tasks.
 const NOVELTY_VOICE = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|ralph|fred|junior|kathy|grandma|grandpa|rocko|shelley|eddy|flo|reed|sandy)\b|compact|espeak/i;
 // Higher score = more natural: neural/online voices (Edge "Natural", Chrome "Google", Apple Premium/Enhanced) first.
@@ -2047,7 +2047,7 @@ function ListenPlayer(props: { script: Line[]; maxPlays?: number; onUnavailable?
         {mode === 'check' ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
       </Btn>
       <span className="muted tiny">
-        {playing ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · AI-generated voices, not human recordings{accents.includes('en-AU') ? ' (Australian parts use a British voice)' : ''}
+        {playing ? `Speaking: ${script[line].speaker}` : `${maxPlays - plays} of ${maxPlays} plays left`} · {speakers.length} speaker{speakers.length === 1 ? '' : 's'} · {accents.map(a => ACCENT_NAME[a]).join(', ')} English · AI-generated British voices, not human recordings
       </span>
     </div>
   );
@@ -2769,7 +2769,7 @@ function MockSpeaking({ exam, onExit }: { exam: MockExam; onExit: () => void }) 
           <p className="muted small">LEVEL UP does not score speaking automatically. Use this checklist to reflect. If you have a teacher in Friends, you can also send them a Speaking task for a score — this is optional.</p>
           {SPEAKING_CRITERIA.map(c => (
             <div key={c} className="crit-row">
-              <b className="small">{c}</b>
+              <b className="small">{c}</b><span className="muted tiny">{SPEAKING_HINT[c]}</span>
               <div className="row mt-1">{['Confident', 'Partly', 'Not yet'].map(v => <button key={v} className={'chip' + (self[c] === v ? ' on' : '')} onClick={() => setSelf(x => ({ ...x, [c]: v }))}>{v}</button>)}</div>
             </div>
           ))}
@@ -3621,7 +3621,7 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
       <div className="card flex flex-col gap-2">
         <h3 className="h3">Self-check</h3>
         <p className="muted tiny">Listen to your recordings and rate yourself. This is self-assessment: it is shown in your result but is not a score.</p>
-        {['Fluency: I kept going without long pauses', 'Vocabulary: I used words that fit the topic and the level', 'Grammar: my sentences were mostly correct', 'Pronunciation: a listener could understand me easily', 'Coherence: I organised my ideas and gave reasons or examples'].map(c => (
+        {['Fluency: I kept going without long pauses', 'Vocabulary: I used words that fit the topic and the level', 'Grammar: my sentences were mostly correct', 'Pronunciation: a listener could understand me easily (any clear accent is fine)', 'Coherence: I organised my ideas and gave reasons or examples'].map(c => (
           <div key={c} className="flex items-center justify-between gap-2 flex-wrap small">
             <span>{c}</span>
             <span className="row">{['Not yet', 'Partly', 'Yes'].map((lab, i) => <button key={lab} className={'opt mq-opt' + (self[c] === i ? ' sel' : '')} onClick={() => setSelf(x => ({ ...x, [c]: i }))}>{lab}</button>)}</span>
@@ -3784,7 +3784,7 @@ function SpeakingPractice() {
             <div className="flex flex-col gap-2">
               <b className="small">Check yourself</b>
               {SPEAKING_CRITERIA.map(c => (
-                <div key={c} className="crit-row"><b className="small">{c}</b>
+                <div key={c} className="crit-row"><b className="small">{c}</b><span className="muted tiny">{SPEAKING_HINT[c]}</span>
                   <div className="row mt-1">{['Confident', 'Partly', 'Not yet'].map(v => <button key={v} className={'chip' + (self[c] === v ? ' on' : '')} onClick={() => setSelf(x => ({ ...x, [c]: v }))}>{v}</button>)}</div>
                 </div>
               ))}
