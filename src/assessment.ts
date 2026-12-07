@@ -319,10 +319,24 @@ export function targetLevel(answers: PAns[], hasAudio = true): number | null {
   for (const alt of [t + 1, t - 1]) if (alt >= 0 && alt <= 5 && alt > floor - 1 && alt < ceil + 1 && available(alt, used, hasAudio)) return alt;
   return null;
 }
+// Levels nearest the current boundary, closest first: where extra answers add the most evidence.
+function boundaryLevels(answers: PAns[]): number[] {
+  const { floor, ceil } = bounds(answers);
+  const out: number[] = [];
+  for (const l of [floor, ceil, ceil + 1, floor - 1, ceil + 2, floor - 2, ceil + 3, floor - 3, ceil + 4, floor - 4, ceil + 5]) if (l >= 0 && l <= 5 && !out.includes(l)) out.push(l);
+  return out;
+}
 export function pickNextId(answers: PAns[], hasAudio = true): string | null {
-  const t = targetLevel(answers, hasAudio);
-  if (t === null) return null;
   const used = new Set(answers.map(a => a.qid));
+  let t = targetLevel(answers, hasAudio);
+  // A decision reached on very few answers is not enough evidence (e.g. 2 misses at A2 + 2 at A1):
+  // until RULES.minItems answers are in, keep asking questions at the boundary levels.
+  // New answers update the evidence, so the adaptive search resumes if the picture changes.
+  if (t === null && scored(answers) < RULES.minItems) {
+    const alt = boundaryLevels(answers).find(l => available(l, used, hasAudio));
+    t = alt === undefined ? null : alt;
+  }
+  if (t === null) return null;
   const last = answers.length ? BANK_BY_ID[answers[answers.length - 1].qid] : null;
   let pool = BANK.filter(i => i.level === CEFR[t] && !used.has(i.id) && (hasAudio || i.skill !== 'listening'));
   if (!pool.length) return null;
@@ -468,6 +482,9 @@ export function computePlacement(answers: PAns[], writing: WritingEval | null): 
   else if (boundary && !contradictions) { confidence = 'medium'; confidenceNote = `The boundary between ${floor >= 0 ? CEFR[floor] : 'pre-A1'} and ${ceil <= 5 ? CEFR[ceil] : 'C2'} was found, but the evidence on one side is thin.`; }
   else { confidenceNote = contradictions ? 'Some answers contradict each other (a higher level passed, a lower level failed). A retake or a teacher check is advised.' : 'The test ended before the boundary between two levels was confirmed.'; }
   if (belowA1) confidenceNote = `${confidence === 'low' ? '' : 'The test is fairly sure that '}A1 is not yet secure, so A1 is your starting point rather than a confirmed level.`.replace(/^A1/, 'A1');
+  // Too few answers (the question bank ran out) can never give more than a rough estimate.
+  const shortTest = n < RULES.minItems;
+  if (shortTest) { confidence = 'low'; confidenceNote = `The test ended after only ${n} answers (at least ${RULES.minItems} are needed for a reliable estimate), so treat this level as a rough starting point and retake the test later.`; }
   const nextE = floor + 1 <= 5 ? ev[CEFR[floor + 1]] : null;
   const nearNext = !!nextE && nextE.n > 0 && nextE.c / nextE.n >= 0.5 && levelStatus(nextE) !== 'pass';
   const skills = Object.fromEntries((['grammar', 'vocab', 'reading', 'listening'] as ASkill[]).map(k => [k, skillLevel(answers, k)])) as Record<ASkill, SkillResult>;
@@ -495,5 +512,6 @@ export function computePlacement(answers: PAns[], writing: WritingEval | null): 
     'Speaking is not assessed automatically. Only a teacher can give a Speaking score.'
   ];
   if (belowA1) limitations.unshift('Fewer than the required A1 answers were correct, so A1 is shown as a starting point rather than a confirmed level.');
+  if (shortTest) limitations.unshift(`Only ${n} questions were answered; the estimate needs at least ${RULES.minItems}.`);
   return { v: 2, cefr, belowA1, confidence, confidenceNote, nearNext, skills, writing, byLevel, strengths, weaknesses, recommendations: rec, limitations, items: n, skippedListening };
 }

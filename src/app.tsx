@@ -1556,18 +1556,34 @@ function Nav() {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    // more items than fit (staff roles on phones): mark which edge hides items, so a fade + arrow show it scrolls
+    function edges() {
+      const fixed = window.getComputedStyle(el!).position === 'fixed';
+      const over = fixed && el!.scrollWidth > el!.clientWidth + 1;
+      const atStart = el!.scrollLeft <= 2, atEnd = el!.scrollLeft + el!.clientWidth >= el!.scrollWidth - 2;
+      const more = !over ? '' : atStart ? 'end' : atEnd ? 'start' : 'both';
+      if (more) el!.setAttribute('data-more', more); else el!.removeAttribute('data-more');
+    }
     function measure() {
       const fixed = window.getComputedStyle(el!).position === 'fixed';
       document.documentElement.style.setProperty('--nav-h', fixed ? Math.round(el!.getBoundingClientRect().height) + 'px' : '0px');
+      edges();
     }
     measure();
+    el.addEventListener('scroll', edges, { passive: true });
     let ro: any = null;
     const RO = (window as any).ResizeObserver;
     if (RO) { ro = new RO(measure); ro.observe(el); }
     window.addEventListener('resize', measure);
     const t = setTimeout(measure, 60);
-    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure); clearTimeout(t); };
+    return () => { if (ro) ro.disconnect(); window.removeEventListener('resize', measure); el.removeEventListener('scroll', edges); clearTimeout(t); };
   }, [prefs.navPos, prefs.navIcons, prefs.navOrder, prefs.navHidden, me.role]);
+  // keep the current page's button visible in a scrolling bottom bar
+  useEffect(() => {
+    const el = ref.current; if (!el || window.getComputedStyle(el).position !== 'fixed') return;
+    const on = el.querySelector('.nav-i.on') as HTMLElement | null;
+    if (on && el.scrollWidth > el.clientWidth + 1) el.scrollLeft = Math.max(0, on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2);
+  }, [tab, me.role]);
   const badge = (id: string) =>
     id === 'review' ? me.mistakes.length
       : id === 'speaking' && me.role === 'Teacher' ? s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending').length
@@ -2065,7 +2081,7 @@ function PlacementIntro() {
   const { d, me } = useApp();
   const hist = me.testHistory || [];
   return (
-    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 20–35 questions, about 25–40 minutes.">
+    <Page title="Placement test" subtitle="An adaptive test from A1 to C2: grammar, vocabulary, reading and listening, then a short writing task. Usually 18–40 questions (fewer when your level is clear, never fewer than 18), about 25–40 minutes.">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
         <div className="card flex flex-col gap-4">
           {!me.placed && <div className="rulebox"><b>Initial assessment.</b> This diagnostic test sets your starting level, and Learn then opens the lessons for that level. You can leave and continue later — your answers are saved. Full IELTS-style mock exams are separate and stay available in Learn.</div>}
@@ -3353,7 +3369,13 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
           <div className="flex flex-col gap-3">{p.questions.map(q => <QView key={q.id} q={q} n={num[q.id]} value={ans[q.id]} onChange={v => setAns(x => ({ ...x, [q.id]: v }))} reveal={false} />)}</div>
         </div>
       ))}
-      <div className="row"><Btn kind="p" onClick={() => go('writing')}>Submit and go to Writing <Ic n="arrowR" s={16} /></Btn><span className="muted tiny">Unanswered questions count as wrong. You cannot change answers after this step.</span></div>
+      <div className="row"><Btn kind="p" onClick={() => {
+        // An empty attempt is never submitted; a partial one only after an explicit confirmation.
+        if (answered === 0) { window.alert(`You have not answered any of the ${qs.length} questions yet. Answer the questions before submitting, or use Exit to leave without saving.`); return; }
+        const left = qs.length - answered;
+        if (left > 0 && !window.confirm(`${left} of ${qs.length} questions are still unanswered and will count as wrong. You cannot change answers after this step. Submit anyway?`)) return;
+        go('writing');
+      }}>Submit and go to Writing <Ic n="arrowR" s={16} /></Btn><span className="muted tiny num">{answered} / {qs.length} answered · unanswered questions count as wrong. You cannot change answers after this step.</span></div>
     </div>
   );
   if (stage === 'writing') return (
@@ -4865,7 +4887,7 @@ function Admin() {
     <div className="card kpi"><span className="kpi-label"><Ic n={icon} s={14} />{label}</span><span className="kpi-value">{v}{sub && <small> {sub}</small>}</span></div>
   );
   return (
-    <Page eyebrow="Platform" title="Administration" subtitle="Population health, live telemetry, teacher applications and permissions — all in one console.">
+    <Page eyebrow="Platform" title="Administration" subtitle="Population health, demo telemetry, teacher applications and permissions — all in one console.">
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {tile('Users', users.length, 'users')}
         {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}
@@ -4888,7 +4910,7 @@ function Admin() {
           })}
         </div>
         <div className="card flex flex-col gap-3">
-          <div className="card-head"><h3 className="h3">Server telemetry</h3><span className="pill"><span className="dot" style={{ position: 'static', border: 0, width: 8, height: 8 }} /> live</span></div>
+          <div className="card-head"><h3 className="h3">Server telemetry</h3><span className="pill pending" title="These numbers are generated in the browser, not measured">Simulated</span></div>
           <div>
             <div className="flex justify-between small"><span className="muted">Requests / second</span><b className="num">{pts.rps[29]}</b></div>
             <Spark pts={pts.rps} color="var(--accent)" />
@@ -4897,7 +4919,7 @@ function Admin() {
             <div className="flex justify-between small"><span className="muted">p95 latency</span><b className="num">{pts.lat[29]} <span className="muted tiny">ms</span></b></div>
             <Spark pts={pts.lat} color="var(--l4)" />
           </div>
-          <span className="muted tiny">Simulated figures for the prototype. In production this panel reads real metrics.</span>
+          <span className="muted tiny">Demo figures generated in the browser, not real traffic. Real server metrics are not connected yet.</span>
         </div>
       </div>
 
@@ -4906,28 +4928,28 @@ function Admin() {
       <Section title="Users and roles" sub="Role changes and name verification are recorded in the audit log.">
         <div className="card flush">
           <div className="scroll-x">
-            <table className="tbl">
+            <table className="tbl tbl-stack">
               <thead><tr><th>Real name</th><th>Nickname</th><th>Name check</th><th>Role</th><th>Level</th><th>Status</th></tr></thead>
               <tbody>
                 {users.map(u => {
                   const locked = Object.values(DEMO).indexOf(u.id) >= 0 || u.id === me.id;
                   return (
                     <tr key={u.id}>
-                      <td>{u.name}</td>
-                      <td className="muted">{u.nick || '—'}</td>
-                      <td>
+                      <td data-label="Real name"><b className="tbl-stack-name">{u.name}</b></td>
+                      <td data-label="Nickname" className="muted">{u.nick || '—'}</td>
+                      <td data-label="Name check">
                         {u.role === 'Admin' ? <span className="pill graded">verified</span>
                           : <button className={'pill ' + (u.verified ? 'graded' : 'pending')} aria-pressed={!!u.verified} title="Confirm that the name is real" onClick={() => d({ type: 'verify', id: u.id, verified: !u.verified })}>{u.verified ? 'verified' : 'not verified'}</button>}
                       </td>
-                      <td>
+                      <td data-label="Role">
                         <label className="sr" htmlFor={'role-' + u.id}>Role of {u.name}</label>
-                        <select id={'role-' + u.id} className="inp" value={u.role} disabled={locked} title={locked ? 'Demo account: the role is fixed' : undefined}
+                        <select id={'role-' + u.id} className="inp" value={u.role} disabled={locked} title={locked ? (u.id === me.id ? 'You cannot change your own role' : 'This role is fixed') : undefined}
                           onChange={e => d({ type: 'setRole', id: u.id, role: e.target.value })} style={{ minWidth: 132 }}>
                           {(['Student', 'Teacher', 'Moderator', 'Admin'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                         </select>
                       </td>
-                      <td>{u.role === 'Student' ? <UserLv u={u} /> : '—'}</td>
-                      <td>{restricted(u) ? <span className="pill bad">restricted</span> : <span className="pill graded">active</span>}</td>
+                      <td data-label="Level">{u.role === 'Student' ? <UserLv u={u} /> : '—'}</td>
+                      <td data-label="Status">{restricted(u) ? <span className="pill bad">restricted</span> : <span className="pill graded">active</span>}</td>
                     </tr>
                   );
                 })}
@@ -5788,6 +5810,14 @@ function App() {
     if (me.role === 'Student' && !me.placed && askedTest.current !== me.id) { askedTest.current = me.id; setAskTest(true); }
   }, [s.onboard, me && me.id]);
   const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav({ tab, param }); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  // A page this role may not open (or an unknown page) shows Home: also put #home in the address bar,
+  // so Back/Forward and shared links never point at a forbidden page.
+  const navAllowed = !!me && routesFor(me.role).includes(nav.tab);
+  useEffect(() => {
+    if (!me || navAllowed) return;
+    setNav({ tab: 'home', param: null });
+    if (location.hash !== '#home') history.replaceState(null, '', '#home');
+  }, [me && me.role, nav.tab, navAllowed]);
   const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} /> : null;
   if (!me) {
     return (
