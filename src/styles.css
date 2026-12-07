@@ -1521,6 +1521,18 @@ button.lb-row:hover { background: var(--surface2); }
 .yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--navy); }
 .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
+/* Account type step (Student / Teacher) before the sign-in service form */
+.role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.role-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface2); color: var(--ink); cursor: pointer; min-height: 150px; transition: border-color .15s, background .15s; }
+.role-opt svg { color: var(--accent-t); }
+.role-opt b { font-size: 1.05rem; }
+.role-opt:hover, .role-opt:focus-visible { border-color: var(--accent-t); background: var(--accent-soft); outline: 2px solid transparent; }
+.role-opt:focus-visible { box-shadow: 0 0 0 3px var(--focus); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent-t, var(--coral)); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; font: inherit; }
+.auth-chip { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--page-line); color: var(--page-muted); font-size: .875rem; }
+.auth-chip b { color: var(--page-ink); }
+@media (max-width: 420px) { .role-grid { grid-template-columns: 1fr; } .role-opt { min-height: 0; } }
+
 /* Bottom bar with more items than fit (staff roles on phones): a fade and an arrow show it scrolls.
    data-more is set by Nav() only while the fixed bar overflows. */
 .nav[data-more="end"]::after, .nav[data-more="both"]::after,
