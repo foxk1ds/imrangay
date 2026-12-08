@@ -1657,23 +1657,25 @@ function localOnlyReply(raw: string, ctx: AiCtx): AiReply | null {
 }
 // Gemini through /api/assistant (server-side key). Returns null so the built-in rules answer instead.
 let CLOUD_AI_OFF = false;
+let CLOUD_AI_WHY = '';
 async function cloudReply(text: string, history: any[], ctx: AiCtx): Promise<AiReply | null> {
   if (CLOUD_AI_OFF) return null;
   try {
     const clerk = (window as any).Clerk;
     const token: string | null = clerk && clerk.session ? await clerk.session.getToken() : null;
-    if (!token) return null;
+    if (!token) { CLOUD_AI_WHY = clerk ? 'not signed in' : 'sign-in service not loaded'; return null; }
     const messages = history.slice(1).slice(-8).map(m => ({ role: m.from === 'me' ? 'user' : 'model', text: String(m.text) })).concat([{ role: 'user', text }]);
     const it = ctx.item;
     const task = it ? { level: it.level, skill: it.skill, q: it.q, options: it.options, answered: ctx.answered, explain: ctx.answered ? it.explain : undefined } : undefined;
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 25000);
     const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task }), signal: ctl.signal }).finally(() => clearTimeout(tm));
-    if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; return null; }
-    if (r.status === 429) return { text: 'The smart assistant has reached its limit for now. Try again a little later; meanwhile I can still explain rules and words from my built-in dictionary.' };
-    if (!r.ok) return null;
-    const j = await r.json();
+    if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; CLOUD_AI_WHY = r.status === 503 ? 'service not configured' : 'service not deployed'; return null; }
+    const j = await r.json().catch(() => null);
+    if (r.status === 429) return { text: j && j.error === 'quota' ? 'The smart assistant has used up its free daily quota. Try again later; meanwhile I can explain rules and words from my built-in dictionary.' : 'You have sent a lot of questions this hour. Try again a little later.' };
+    if (!r.ok) { CLOUD_AI_WHY = `error ${r.status}${j && j.error ? ' ' + j.error : ''}${j && j.status ? ' ' + j.status : ''}${j && j.reason ? ': ' + j.reason : ''}`; console.warn('LEVEL UP assistant:', CLOUD_AI_WHY); return null; }
+    CLOUD_AI_WHY = '';
     return j && j.text ? { text: String(j.text) } : null;
-  } catch (e) { return null; }
+  } catch (e: any) { CLOUD_AI_WHY = e && e.name === 'AbortError' ? 'timeout' : 'network error'; return null; }
 }
 function Assistant() {
   const { ctx, go } = useApp();
@@ -1693,9 +1695,9 @@ function Assistant() {
     const history = msgs;
     setMsgs(m => [...m, { from: 'me', text }]); setVal(''); setBusy(true);
     const local = localOnlyReply(text, ctx);
-    let r: AiReply | null = local;
-    if (!r) { const c = await cloudReply(text, history, ctx); r = c || (/[а-яё]/i.test(text) ? { text: 'Переводить и отвечать на русском умеет умный ассистент, но сейчас он недоступен (нужен вход в аккаунт, или сервис ещё не подключён). Пока я могу объяснить грамматику и слова на английском, например: "What does cogent mean?"' } : assistantReply(text, ctx)); }
-    setMsgs(m => [...m, { from: 'ai', text: r!.text, goto: r!.goto }]); setBusy(false);
+    let r: AiReply | null = local; let why = '';
+    if (!r) { const c = await cloudReply(text, history, ctx); why = c ? '' : CLOUD_AI_WHY; r = c || (/[а-яё]/i.test(text) ? { text: 'Переводить и отвечать на русском умеет умный ассистент, но сейчас он недоступен (нужен вход в аккаунт, или сервис ещё не подключён). Пока я могу объяснить грамматику и слова на английском, например: "What does cogent mean?"' } : assistantReply(text, ctx)); }
+    setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? `\n\n(Smart assistant unavailable: ${why}.)` : ''), goto: r!.goto }]); setBusy(false);
   }
   const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests

@@ -99,7 +99,11 @@ export default async function handler(req, res) {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload), signal: ctl.signal
     });
     if (r.status === 429) return res.status(429).json({ error: 'quota' });
-    if (!r.ok) { console.warn('assistant: Gemini HTTP', r.status); return res.status(502).json({ error: 'upstream' }); }
+    if (!r.ok) {
+      let reason = ''; try { const e = await r.json(); reason = String((e.error && (e.error.status || e.error.message)) || '').slice(0, 80); } catch { /* ignore */ }
+      console.warn('assistant: Gemini HTTP', r.status, reason);
+      return res.status(502).json({ error: 'upstream', status: r.status, reason });
+    }
     const data = await r.json();
     const text = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
       .map(p => p.text || '').join('').trim();
