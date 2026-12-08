@@ -849,7 +849,7 @@ input[type="range"] { width: 100%; height: 24px; accent-color: var(--accent); cu
 .ai-head .ai-title b { font-size: .875rem; }
 .ai-head .ai-title span { font-size: .6875rem; color: var(--muted); }
 .ai-body { flex: 1; overflow-y: auto; padding: 13px; display: flex; flex-direction: column; gap: 9px; min-height: 130px; }
-.ai-m { padding: 9px 12px; border-radius: 13px; max-width: 90%; font-size: .875rem; overflow-wrap: anywhere; line-height: 1.5; }
+.ai-m { padding: 9px 12px; border-radius: 13px; max-width: 90%; font-size: .875rem; overflow-wrap: anywhere; line-height: 1.5; white-space: pre-wrap; }
 .ai-m.ai { background: var(--surface2); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 5px; }
 .ai-m.me { background: var(--accent); color: var(--accent-ink); align-self: flex-end; border-bottom-right-radius: 5px; }
 .ai-m .link { display: inline-block; margin-top: 6px; font-size: .8125rem; }

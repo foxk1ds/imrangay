@@ -1528,10 +1528,11 @@ function navFor(role: Role): { id: string; label: string; icon: string }[] {
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  return role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : ids;
+  return role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library'] : ids;
 }
 // Menu item that owns a page, so the right destination stays highlighted.
 function navOwner(role: Role, tab: string) {
+  if (role === 'Teacher' && (tab === 'test' || tab === 'library')) return 'learn';
   if (role !== 'Student') return tab;
   if (tab === 'test' || tab === 'review' || tab === 'speaking') return 'learn';
   if (tab === 'library') return 'home';
@@ -1548,7 +1549,7 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
   ];
   const home = { id: 'home', label: 'Home', icon: 'home' };
   if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'book' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
-  if (role === 'Teacher') return [home, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, ...common];
+  if (role === 'Teacher') return [home, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
   if (role === 'Moderator') return [home, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
   return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
 }
@@ -1645,10 +1646,39 @@ function Toasts() {
 }
 
 // ---------- AI assistant widget ----------
+// Rules that must never depend on the model: no Speaking grades, no ready answers for an unanswered task.
+function localOnlyReply(raw: string, ctx: AiCtx): AiReply | null {
+  const t = raw.toLowerCase();
+  if (ctx.inTest) return assistantReply(raw, ctx);
+  if (/(speaking|speech|pronunciation|oral|говорени|произнош)/.test(t) && /(grade|score|mark|rate|оцен|балл)/.test(t)) return assistantReply('grade speaking', ctx);
+  const askAnswer = /(answer|which option|which one|solve|do it for me|correct option|choose for me|ответ|какой вариант|реши за меня|правильный вариант)/.test(t);
+  if (askAnswer && ctx.item && !ctx.answered) return assistantReply('which option', ctx);
+  return null;
+}
+// Gemini through /api/assistant (server-side key). Returns null so the built-in rules answer instead.
+let CLOUD_AI_OFF = false;
+async function cloudReply(text: string, history: any[], ctx: AiCtx): Promise<AiReply | null> {
+  if (CLOUD_AI_OFF) return null;
+  try {
+    const clerk = (window as any).Clerk;
+    const token: string | null = clerk && clerk.session ? await clerk.session.getToken() : null;
+    if (!token) return null;
+    const messages = history.slice(1).slice(-8).map(m => ({ role: m.from === 'me' ? 'user' : 'model', text: String(m.text) })).concat([{ role: 'user', text }]);
+    const it = ctx.item;
+    const task = it ? { level: it.level, skill: it.skill, q: it.q, options: it.options, answered: ctx.answered, explain: ctx.answered ? it.explain : undefined } : undefined;
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 25000);
+    const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task }), signal: ctl.signal }).finally(() => clearTimeout(tm));
+    if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; return null; }
+    if (r.status === 429) return { text: 'The smart assistant has reached its limit for now. Try again a little later; meanwhile I can still explain rules and words from my built-in dictionary.' };
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.text ? { text: String(j.text) } : null;
+  } catch (e) { return null; }
+}
 function Assistant() {
   const { ctx, go } = useApp();
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your study assistant. I can explain a rule, define a word, hint at the current task or walk through a mistake. Speaking is practised with recording and self-check; a teacher review is optional.' }]);
+  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your study assistant. Ask me anything in English or Russian: translate a phrase, explain a word or a rule, check your sentence, get a hint for the current task or go through a mistake. Speaking is practised with recording and self-check; a teacher review is optional.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1658,10 +1688,14 @@ function Assistant() {
     if (open) document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
-  function send(text: string) {
+  async function send(text: string) {
     if (!text.trim() || busy) return;
+    const history = msgs;
     setMsgs(m => [...m, { from: 'me', text }]); setVal(''); setBusy(true);
-    setTimeout(() => { const r = assistantReply(text, ctx); setMsgs(m => [...m, { from: 'ai', text: r.text, goto: r.goto }]); setBusy(false); }, 450);
+    const local = localOnlyReply(text, ctx);
+    let r: AiReply | null = local;
+    if (!r) { const c = await cloudReply(text, history, ctx); r = c || (/[а-яё]/i.test(text) ? { text: 'Переводить и отвечать на русском умеет умный ассистент, но сейчас он недоступен (нужен вход в аккаунт, или сервис ещё не подключён). Пока я могу объяснить грамматику и слова на английском, например: "What does cogent mean?"' } : assistantReply(text, ctx)); }
+    setMsgs(m => [...m, { from: 'ai', text: r!.text, goto: r!.goto }]); setBusy(false);
   }
   const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests
@@ -1684,12 +1718,12 @@ function Assistant() {
             {busy && <div className="ai-m ai muted"><span className="typing"><i /><i /><i /></span></div>}
           </div>
           <div className="ai-chips">
-            {['Explain Present Perfect', 'What does cogent mean?', 'Give me a hint', 'Go through my mistake', 'Grade my Speaking'].map(c => (
+            {['Переведи: я давно хотел это сказать', 'What does cogent mean?', 'Explain Present Perfect', 'Check: I am agree with you', 'Give me a hint'].map(c => (
               <button key={c} className="chip" onClick={() => send(c)} disabled={ctx.inTest}>{c}</button>
             ))}
           </div>
           <form className="ai-form" onSubmit={e => { e.preventDefault(); send(val); }}>
-            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Ask about a rule or a word" disabled={ctx.inTest} aria-label="Message the study assistant" />
+            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Ask anything, in English or Russian" disabled={ctx.inTest} aria-label="Message the study assistant" />
             <Btn kind="p" icon="send" type="submit" disabled={ctx.inTest || busy || !val.trim()} aria-label="Send" />
           </form>
         </div>
