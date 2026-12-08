@@ -98,7 +98,7 @@ export const LESSON_DEFS: LessonDef[] = [
     theory: { title: 'Going to and will', text: 'Be going to: plans you already made and predictions from what you can see. Will: decisions made now, offers, promises and opinions about the future.', ex: ['I\'m going to visit Paris in May.', 'Look at the clouds — it\'s going to rain.', 'I\'ll help you with that bag.'] },
     rows: [
       ['m', 'I\'ve bought the tickets. We ___ see the concert on Friday.', ['are going to', 'will', 'go', 'going'], 'A plan already made → going to.'],
-      ['m', '— The phone is ringing. — I ___ answer it.', ['will', 'am going to', 'answer', 'going to'], 'Decision at the moment of speaking → will.'],
+      ['m', '— The phone is ringing. — Oh! I ___ answer it.', ['will', 'am', 'answering', 'going to'], 'Decision at the moment of speaking → will.'],
       ['m', 'Look at that man! He ___ fall off the ladder.', ['is going to', 'will', 'falls', 'is falling to'], 'Prediction from what we see → going to.'],
       ['f', 'Don\'t worry, I ___ (not / tell) anyone. (promise)', ["won't tell", 'will not tell'], 'Promise → won\'t + verb.'],
       ['o', 'you / are / going / what / to / do / tonight', ['what are you going to do tonight'], 'What + be + subject + going to + verb.'],
@@ -277,7 +277,7 @@ export const LESSON_DEFS: LessonDef[] = [
       ['f', 'Let\'s not beat about the ___ — what do you want? (idiom)', ['bush'], 'Beat about the bush = avoid the main point.', 'vocab'],
       ['m', 'The results were ___ different from what we expected.', ['strikingly', 'heavily', 'deeply', 'strongly'], 'Strikingly different.', 'vocab'],
       ['m', 'After weeks of talks, the two sides finally reached a ___.', ['compromise', 'commitment', 'competition', 'complement'], 'Reach a compromise.', 'vocab'],
-      ['m', 'Raising the issue now would only add fuel to the ___.', ['fire', 'flame', 'heat', 'smoke'], 'Add fuel to the fire = make a bad situation worse.', 'vocab']] },
+      ['m', 'Raising the issue now would only add fuel to the ___.', ['fire', 'ash', 'heat', 'smoke'], 'Add fuel to the fire = make a bad situation worse.', 'vocab']] },
   { level: 'C1', title: 'Key word transformations', topic: 'transform', skill: 'grammar',
     theory: { title: 'Key word transformations', text: 'Rewrite the sentence so it means the same, using the key word without changing it. Typical changes: active ↔ passive, direct ↔ reported speech, conditionals, wish, phrasal verbs and fixed phrases.', ex: ['I regret not studying. (WISH) → I wish I had studied.', 'They say he is rich. (SAID) → He is said to be rich.'] },
     rows: [

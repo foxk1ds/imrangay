@@ -1,0 +1,146 @@
+// LEVEL UP · school system client: classes, invitation codes, homework, submissions, recordings, feedback.
+// Every call goes to Supabase with the signed-in user's Clerk token. What each user may read or change is decided by
+// Row Level Security and triggers in supabase/migrations/20261209000004_school_classes.sql, not by this file.
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+export interface SchoolClass { id: string; name: string; level: string | null; code: string; archived: boolean; teacher_id: string; created_at: string }
+export interface Member { student_id: string; joined_at: string; name: string; level: string | null }
+export interface Assignment { id: string; class_id: string; kind: 'writing' | 'speaking'; title: string; instructions: string; min_words: number | null; due_at: string | null; created_at: string }
+export interface Submission {
+  id: string; assignment_id: string; student_id: string; body: string | null; words: number | null;
+  recording_bucket: string | null; recording_path: string | null; duration_seconds: number | null;
+  status: 'submitted' | 'graded'; score: number | null; feedback: string | null; graded_at: string | null; submitted_at: string;
+}
+
+const fail = (e: any): never => { throw new Error(friendly(e)); };
+/** Turn database errors into short messages a student or teacher understands. */
+export function friendly(e: any): string {
+  const m = String((e && (e.message || e.error_description)) || e || '');
+  if (/class code not found/i.test(m)) return 'No class with this code. Check the code with your teacher.';
+  if (/your own class/i.test(m)) return 'This is your own class.';
+  if (/already been graded/i.test(m)) return 'This work has already been graded and cannot be changed.';
+  if (/row-level security|permission denied|not allowed|42501/i.test(m)) return 'You do not have permission to do this.';
+  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No connection to the server. Check the internet and try again.';
+  return m || 'Something went wrong. Please try again.';
+}
+
+/** Copy the role from the signed Clerk session token into the database (only if the token carries "levelup_role"). */
+export async function syncRole(sb: SupabaseClient): Promise<string | null> {
+  const r = await sb.rpc('sync_profile_role'); if (r.error) fail(r.error); return (r.data as string) || null;
+}
+export async function myProfileId(sb: SupabaseClient, clerkId: string): Promise<string> {
+  const r = await sb.from('profiles').select('id').eq('clerk_id', clerkId).maybeSingle();
+  if (r.error) fail(r.error); if (!r.data) throw new Error('Your profile is not ready yet. Reload the page.');
+  return (r.data as any).id;
+}
+
+// ---------------------------------------------------------------- classes
+export async function listClasses(sb: SupabaseClient): Promise<SchoolClass[]> {
+  const r = await sb.from('classes').select('id, name, level, code, archived, teacher_id, created_at').order('created_at', { ascending: false });
+  if (r.error) fail(r.error); return (r.data || []) as SchoolClass[];
+}
+export async function createClass(sb: SupabaseClient, teacherId: string, name: string, level: string | null): Promise<SchoolClass> {
+  const clean = name.trim().slice(0, 80); if (!clean) throw new Error('Give the class a name.');
+  const r = await sb.from('classes').insert({ teacher_id: teacherId, name: clean, level: level || null }).select('id, name, level, code, archived, teacher_id, created_at').single();
+  if (r.error) fail(r.error); return r.data as SchoolClass;
+}
+export async function setArchived(sb: SupabaseClient, classId: string, archived: boolean) {
+  const r = await sb.from('classes').update({ archived }).eq('id', classId); if (r.error) fail(r.error);
+}
+export async function joinClass(sb: SupabaseClient, code: string): Promise<{ class_id: string; class_name: string }> {
+  const c = normCode(code); if (!isCodeShape(c)) throw new Error('A class code has 8 letters and digits, for example K7MP2QXA.');
+  const r = await sb.rpc('join_class', { p_code: c }); if (r.error) fail(r.error);
+  const row = Array.isArray(r.data) ? r.data[0] : r.data; return row as { class_id: string; class_name: string };
+}
+export async function leaveClass(sb: SupabaseClient, classId: string, studentId: string) {
+  const r = await sb.from('class_members').delete().eq('class_id', classId).eq('student_id', studentId); if (r.error) fail(r.error);
+}
+export async function listMembers(sb: SupabaseClient, classId: string): Promise<Member[]> {
+  const r = await sb.from('class_members').select('student_id, joined_at').eq('class_id', classId).order('joined_at');
+  if (r.error) fail(r.error);
+  const rows = (r.data || []) as { student_id: string; joined_at: string }[];
+  if (!rows.length) return [];
+  const p = await sb.from('profiles').select('id, display_name, cefr_level').in('id', rows.map(x => x.student_id));
+  if (p.error) fail(p.error);
+  const by = new Map(((p.data || []) as any[]).map(x => [x.id, x]));
+  return rows.map(x => ({ student_id: x.student_id, joined_at: x.joined_at, name: by.get(x.student_id)?.display_name || 'Student', level: by.get(x.student_id)?.cefr_level || null }));
+}
+
+// ---------------------------------------------------------------- homework
+export async function listAssignments(sb: SupabaseClient, classIds: string[]): Promise<Assignment[]> {
+  if (!classIds.length) return [];
+  const r = await sb.from('assignments').select('id, class_id, kind, title, instructions, min_words, due_at, created_at').in('class_id', classIds).order('due_at', { ascending: true, nullsFirst: false });
+  if (r.error) fail(r.error); return (r.data || []) as Assignment[];
+}
+export async function createAssignment(sb: SupabaseClient, a: { class_id: string; created_by: string; kind: 'writing' | 'speaking'; title: string; instructions: string; min_words: number | null; due_at: string | null }) {
+  if (!a.title.trim()) throw new Error('Give the homework a title.');
+  if (a.due_at && Date.parse(a.due_at) < Date.now() - 60e3) throw new Error('The deadline is in the past.');
+  const r = await sb.from('assignments').insert({ ...a, title: a.title.trim().slice(0, 120), instructions: a.instructions.slice(0, 4000) }).select('id').single();
+  if (r.error) fail(r.error); return (r.data as any).id as string;
+}
+export async function deleteAssignment(sb: SupabaseClient, id: string) {
+  const r = await sb.from('assignments').delete().eq('id', id); if (r.error) fail(r.error);
+}
+
+// ---------------------------------------------------------------- submissions
+export async function listSubmissions(sb: SupabaseClient, assignmentIds: string[]): Promise<Submission[]> {
+  if (!assignmentIds.length) return [];
+  const r = await sb.from('submissions').select('id, assignment_id, student_id, body, words, recording_bucket, recording_path, duration_seconds, status, score, feedback, graded_at, submitted_at').in('assignment_id', assignmentIds);
+  if (r.error) fail(r.error); return (r.data || []) as Submission[];
+}
+export async function submitWriting(sb: SupabaseClient, assignmentId: string, studentId: string, body: string, existing?: Submission | null) {
+  const text = body.trim(); if (!text) throw new Error('Write your answer first.');
+  if (text.length > 12000) throw new Error('The text is too long (maximum 12,000 characters).');
+  const words = wordCount(text);
+  const r = existing
+    ? await sb.from('submissions').update({ body: text, words }).eq('id', existing.id)
+    : await sb.from('submissions').insert({ assignment_id: assignmentId, student_id: studentId, body: text, words });
+  if (r.error) fail(r.error);
+}
+/** Upload the recording to the private "recordings" bucket in the student's own folder, then attach it to the homework. */
+export async function submitSpeaking(sb: SupabaseClient, assignmentId: string, studentId: string, clerkId: string, audio: Blob, seconds: number, existing?: Submission | null) {
+  if (!audio || !audio.size) throw new Error('Record or choose an audio file first.');
+  if (audio.size > 20 * 1024 * 1024) throw new Error('The recording is larger than 20 MB. Record a shorter answer.');
+  const type = audioType(audio.type);
+  if (!type) throw new Error('This file type is not supported. Use a recording from the page, or an MP3, M4A, OGG or WebM file.');
+  const path = recordingPath(clerkId, assignmentId, type);
+  const up = await sb.storage.from('recordings').upload(path, audio, { contentType: type, upsert: true });
+  if (up.error) fail(up.error);
+  const row = { recording_bucket: 'recordings', recording_path: path, duration_seconds: Math.max(0, Math.min(1800, Math.round(seconds || 0))) };
+  const r = existing
+    ? await sb.from('submissions').update(row).eq('id', existing.id)
+    : await sb.from('submissions').insert({ assignment_id: assignmentId, student_id: studentId, ...row });
+  if (r.error) fail(r.error);
+}
+/** A short-lived link to listen to a recording (works only for the owner and the class teacher, by policy). */
+export async function recordingUrl(sb: SupabaseClient, path: string): Promise<string> {
+  const r = await sb.storage.from('recordings').createSignedUrl(path, 600); if (r.error) fail(r.error); return (r.data as any).signedUrl;
+}
+export async function gradeSubmission(sb: SupabaseClient, id: string, score: number | null, feedback: string) {
+  if (score !== null && (!Number.isFinite(score) || score < 0 || score > 100)) throw new Error('The score must be between 0 and 100.');
+  const r = await sb.from('submissions').update({ score, feedback: feedback.trim().slice(0, 4000) || null }).eq('id', id);
+  if (r.error) fail(r.error);
+}
+
+// ---------------------------------------------------------------- small pure helpers (tested in scripts/check-school.ts)
+export const normCode = (c: string) => String(c || '').toUpperCase().replace(/[\s-]/g, '');
+export const isCodeShape = (c: string) => /^[A-HJ-NP-Z2-9]{8}$/.test(c);
+export const wordCount = (t: string) => (String(t || '').trim().match(/[A-Za-zÀ-ÿ0-9'’-]+/g) || []).length;
+export function audioType(t: string): string | null {
+  const base = String(t || '').split(';')[0].trim().toLowerCase();
+  if (base === 'audio/webm' || base === 'video/webm') return 'audio/webm';
+  if (base === 'audio/mp4' || base === 'audio/x-m4a' || base === 'audio/m4a' || base === 'video/mp4' || base === 'audio/aac') return 'audio/mp4';
+  if (base === 'audio/ogg') return 'audio/ogg';
+  if (base === 'audio/mpeg' || base === 'audio/mp3') return 'audio/mpeg';
+  return null;
+}
+export function recordingPath(clerkId: string, assignmentId: string, type: string): string {
+  const ext = type === 'audio/mp4' ? 'm4a' : type === 'audio/ogg' ? 'ogg' : type === 'audio/mpeg' ? 'mp3' : 'webm';
+  if (!/^[A-Za-z0-9_]+$/.test(clerkId) || !/^[0-9a-f-]{36}$/i.test(assignmentId)) throw new Error('Invalid account or homework id.');
+  return `${clerkId}/${assignmentId}/answer-${Date.now()}.${ext}`;
+}
+export type DueState = 'none' | 'open' | 'soon' | 'late';
+export function dueState(due: string | null, now = Date.now()): DueState {
+  if (!due) return 'none'; const t = Date.parse(due); if (!Number.isFinite(t)) return 'none';
+  if (t < now) return 'late'; if (t - now < 48 * 3600e3) return 'soon'; return 'open';
+}

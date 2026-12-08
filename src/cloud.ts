@@ -19,11 +19,15 @@ function decodeJwtPayload(t: string): string {
 }
 
 let client: SupabaseClient | null = null;
+// the client is shared, but the token getter always belongs to the account that is signed in now
+// (otherwise the next student on a shared computer would send the previous student's session)
+let tokenFn: () => Promise<string | null> = async () => null;
 export async function cloudClient(getToken: () => Promise<string | null>): Promise<SupabaseClient | null> {
   if (!CLOUD_ON) return null;
+  tokenFn = getToken;
   if (client) return client;
   const { createClient } = await import('@supabase/supabase-js'); // loaded only when cloud sync is configured
-  client = createClient(SUPABASE_URL.replace(/\/$/, ''), SUPABASE_KEY, { accessToken: getToken, auth: { persistSession: false } });
+  client = createClient(SUPABASE_URL.replace(/\/$/, ''), SUPABASE_KEY, { accessToken: () => tokenFn(), auth: { persistSession: false } });
   return client;
 }
 

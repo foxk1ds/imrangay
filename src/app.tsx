@@ -1,6 +1,10 @@
 import { SignIn, SignUp, useUser, useClerk, useSession } from '@clerk/react';
 import { CLOUD_ON, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
+import { saveClip, loadClip } from './localAudio';
+import { canOpen, distrustRoles, pickPublic } from './access';
+import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import type { SchoolClass, Member, Assignment, Submission } from './school';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
@@ -326,7 +330,7 @@ type Avatar = { kind: 'preset'; id: number } | { kind: 'image'; data: string; st
 interface Cmt { id: string; by: string; text: string; t: number; hidden: boolean }
 interface Post { id: string; by: string; text: string; t: number; kind: 'text' | 'achievement'; react: Record<string, string[]>; comments: Cmt[]; hidden: boolean }
 interface Msg { id: string; from: string; to: string; text: string; t: number; status: 'sent' | 'read' }
-interface Sub { id: string; student: string; teacher: string; prompt: string; text: string; file: string; t: number; level: Level; status: 'pending' | 'graded'; score: number; comment: string }
+interface Sub { id: string; student: string; teacher: string; prompt: string; text: string; file: string; audio?: string; t: number; level: Level; status: 'pending' | 'graded'; score: number; comment: string }
 interface Report { id: string; kind: 'post' | 'comment' | 'profile'; targetId: string; postId: string; by: string; reason: string; status: 'open' | 'resolved' | 'dismissed'; t: number }
 interface State {
   v: number; meId: string; users: Record<string, User>; posts: Post[]; msgs: Msg[]; subs: Sub[]; reports: Report[];
@@ -360,6 +364,10 @@ function mkUser(p: Partial<User> & { id: string; name: string; role: Role }): Us
     autoShare: false, bio: '', test: null, ...p
   };
 }
+// Public profile fields that other people on the device may still see after the owner signs out (cloud mode only).
+function publicCard(u: User): User {
+  return { ...mkUser({ id: u.id, name: u.name, role: u.role }), ...pickPublic(u), purged: true } as User;
+}
 function initialState(): State {
   // No demo people: every account is a real Clerk user who signed in on this device.
   return { v: 5, meId: '', users: {}, posts: [], msgs: [], subs: [], reports: [], audit: [], events: [], accounts: {}, codes: {}, mail: [], authMsg: null, freqs: [], wk: weekKey() };
@@ -386,7 +394,7 @@ function stripSeed(o: State): State {
 function loadState(): State {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { const o = JSON.parse(raw); if (o && (o.v === 4 || o.v === 5) && o.users) return rollWeek(stripSeed({ ...o, v: 5, freqs: Array.isArray(o.freqs) ? o.freqs : [], events: [], authMsg: null })); }
+    if (raw) { const o = JSON.parse(raw); if (o && (o.v === 4 || o.v === 5) && o.users) return distrustRoles(rollWeek(stripSeed({ ...o, v: 5, freqs: Array.isArray(o.freqs) ? o.freqs : [], events: [], authMsg: null })), CLERK_ON); }
   } catch (e) { /* хранилище может быть недоступно */ }
   return initialState();
 }
@@ -398,7 +406,14 @@ function rollWeek(o: State): State {
   Object.keys(o.users).forEach(id => { users[id] = o.wk ? { ...o.users[id], xpWeek: 0, tasksWeek: 0 } : o.users[id]; });
   return { ...o, users, wk };
 }
-function saveState(s: State) { try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...s, events: [] })); } catch (e) { /* ignore */ } }
+let SAVE_FAILED = false;
+function saveState(s: State) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...s, events: [] })); SAVE_FAILED = false; }
+  catch (e) {
+    // storage full or blocked (private mode): tell the learner once instead of silently losing progress
+    if (!SAVE_FAILED) { SAVE_FAILED = true; try { window.alert('LEVEL UP could not save your progress in this browser (storage is full or blocked). Free some space or leave private mode, otherwise new progress may be lost.'); } catch (x) { /* ignore */ } }
+  }
+}
 
 // ---------- Учётные записи: хэш пароля, коды из письма, проверки ----------
 const SHA_K: number[] = (() => { const k: number[] = []; let n = 2; while (k.length < 64) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) { p = false; break; } if (p) k.push(Math.floor((Math.cbrt(n) % 1) * 4294967296)); n++; } return k; })();
@@ -729,6 +744,13 @@ function reducer(s: State, a: Action): State {
   switch (a.type) {
     case 'authClear': return { ...s, authMsg: null };
     case 'signout': return { ...s, meId: '', authMsg: null };
+    case 'purgeLocal': {
+      // Shared computers: after the account was saved to the shared database, keep only the public card of a signed-out
+      // user on this device. Progress, mistakes, test results and texts come back from the database at the next sign-in.
+      const u = s.users[a.id];
+      if (!u || s.meId === a.id) return s;
+      return setU(s, publicCard(u));
+    }
     case 'cloudLoad': {
       // newer copy from Supabase (another device): adopt it, but never let it change identity or role
       const r = a.data; if (!r || typeof r !== 'object' || Array.isArray(r)) return s;
@@ -737,7 +759,7 @@ function reducer(s: State, a: Action): State {
       for (const [k, v] of Object.entries(me.topics || {})) { const seen = new Set((topics[k] || []).map(x => x.t)); topics[k] = [...(topics[k] || []), ...v.filter(x => !seen.has(x.t))].sort((x, y) => x.t - y.t).slice(-10); }
       const lmSeen = new Set((r.levelMocks || []).map((x: LevelMockAttempt) => x.id));
       const levelMocks = [...(r.levelMocks || []), ...(me.levelMocks || []).filter(x => !lmSeen.has(x.id))].sort((x, y) => x.t - y.t).slice(-30);
-      return ev(setU(s, { ...me, ...r, topics, levelMocks, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl }), 'Progress restored from your account', 'good');
+      return ev(setU(s, { ...me, ...r, topics, levelMocks, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl, purged: false } as User), 'Progress restored from your account', 'good');
     }
     case 'clerkLogin': {
       // Clerk has already verified the email (or the Google/Apple account).
@@ -943,7 +965,7 @@ function reducer(s: State, a: Action): State {
     }
     case 'autoShare': return setU(s, { ...me, autoShare: !me.autoShare });
     case 'speakSubmit': {
-      const sub: Sub = { id: uid('sp'), student: me.id, teacher: a.teacher, prompt: a.prompt, text: a.text, file: a.file || '', t: Date.now(), level: a.level, status: 'pending', score: 0, comment: '' };
+      const sub: Sub = { id: uid('sp'), student: me.id, teacher: a.teacher, prompt: a.prompt, text: a.text, file: a.file || '', audio: typeof a.audio === 'string' ? a.audio : undefined, t: Date.now(), level: a.level, status: 'pending', score: 0, comment: '' };
       return ev({ ...s, subs: [sub, ...s.subs] }, 'Speaking sent to the teacher. The scale stays at 0 until it is graded', 'good');
     }
     case 'speakGrade': {
@@ -1156,10 +1178,11 @@ function parseHash(h: string): { tab: string; param: any } | null {
   const m = h.match(/^([a-z]+)(?:\/(.+))?$/); if (!m || m[1] === 'main') return null;
   const sub = m[2] || '';
   if (m[1] === 'test' && sub === 'mock') return { tab: 'test', param: { mock: true } };
+  if (m[1] === 'profile' && /^[A-Za-z0-9_-]+$/.test(sub)) return { tab: 'profile', param: { id: sub } };
   const t = sub.match(/^topic\/([A-C][12])\/([a-z0-9-]+)$/); if (m[1] === 'learn' && t) return { tab: 'learn', param: { topic: t[2], l: t[1] } };
   return { tab: m[1], param: null };
 }
-function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : ''); }
+function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
 const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
@@ -1549,10 +1572,10 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
     { id: 'profile', label: 'Profile', icon: 'user' }
   ];
   const home = { id: 'home', label: 'Home', icon: 'home' };
-  if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'book' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
-  if (role === 'Teacher') return [home, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
+  if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'book' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
+  if (role === 'Teacher') return [home, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
   if (role === 'Moderator') return [home, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
-  return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
+  return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
 }
 function Nav() {
   const { me, tab, go, s, d, prefs } = useApp();
@@ -1999,7 +2022,7 @@ function StaffHome() {
             {quick('Student database', 'Search, inspect and export student records.', 'db', 'database', 'Open database')}
             {quick('Moderation', 'Reports, profiles, content and restrictions.', 'shield', 'moderation', 'Open moderation')}
           </>}
-          {me.role === 'Teacher' ? quick('Profile', 'Your public teacher profile and activity.', 'user', 'profile', 'Open profile') : quick('Telemetry', 'Live request rate and p95 latency.', 'chart', 'admin', 'Open administration')}
+          {me.role !== 'Admin' ? quick('Profile', me.role === 'Teacher' ? 'Your public teacher profile and activity.' : 'Your public profile and activity.', 'user', 'profile', 'Open profile') : quick('Telemetry', 'Live request rate and p95 latency.', 'chart', 'admin', 'Open administration')}
         </div>
       </div>
 
@@ -2423,7 +2446,11 @@ function PlacementWriting() {
   const t = me.test as TestState;
   const est = computePlacement(t.answers as PAns[], null);
   const task = writingTaskFor(est.cefr);
-  const [text, setText] = useState('');
+  // the draft is kept on this device until the test is finished, so leaving the page does not lose it
+  const draftKey = 'levelup-placement-draft-' + me.id;
+  const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) || ''; } catch (e) { return ''; } });
+  useEffect(() => { try { text ? localStorage.setItem(draftKey, text) : localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } }, [text]);
+  const finish = (a: Action) => { try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } d(a); };
   const words = wordsIn(text);
   return (
     <Page title="Last step: a short writing task" subtitle="This text gets an automatic writing estimate. It is reported separately and does not change your overall level.">
@@ -2434,8 +2461,8 @@ function PlacementWriting() {
         <div className="flex justify-between flex-wrap gap-2 items-center">
           <span className="tiny muted num">{words} words · aim for {task.minWords}–{task.maxWords}</span>
           <div className="row">
-            <Btn onClick={() => d({ type: 'placementFinish', skipWriting: true })}>Skip writing</Btn>
-            <Btn kind="p" disabled={words < 10} onClick={() => d({ type: 'placementFinish', text })}>Submit and see result</Btn>
+            <Btn onClick={() => { if (!text.trim() || window.confirm('Skip the writing task? Your text will not be assessed.')) finish({ type: 'placementFinish', skipWriting: true }); }}>Skip writing</Btn>
+            <Btn kind="p" disabled={words < 10} onClick={() => finish({ type: 'placementFinish', text })}>Submit and see result</Btn>
           </div>
         </div>
       </div>
@@ -2733,6 +2760,21 @@ function MockWriting({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
           {!res && <Btn kind="p" disabled={words < 20} onClick={submit}>Submit for feedback</Btn>}
         </div>
       </div>
+    </div>
+  );
+}
+function SubAudio({ x }: { x: Sub }) {
+  const [url, setUrl] = useState(''); const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    let u = ''; if (!x.audio) { setMissing(true); return; }
+    loadClip(x.audio).then(b => { if (b) { u = URL.createObjectURL(b); setUrl(u); } else setMissing(true); }).catch(() => setMissing(true));
+    return () => { if (u) URL.revokeObjectURL(u); };
+  }, [x.audio]);
+  return (
+    <div className="flex flex-col gap-1">
+      {url ? <audio controls preload="none" src={url} style={{ width: '100%', maxWidth: 420 }} aria-label={'Voice answer ' + x.file} />
+        : <div className="row"><span className="pill"><Ic n="play" s={12} /> {x.file}</span>
+          <span className="muted tiny">{missing ? (x.audio ? 'The recording is stored only in the browser where it was recorded.' : 'Only the file name was saved (sent with an older version).') : 'Loading the recording…'}</span></div>}
     </div>
   );
 }
@@ -3382,6 +3424,8 @@ function TopicTest({ t, next, onExit, onNext }: { t: Topic; next: Topic | null; 
   const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
   const hasR = qs.some(q => q.skill === 'reading'), hasL = qs.some(q => q.skill === 'listening');
   function submit() {
+    const left = qs.length - answered;
+    if (left > 0 && !window.confirm(`${left} of ${qs.length} questions are still unanswered and will count as wrong. Submit anyway?`)) return;
     const pts = (q: TQ) => q.points || 1;
     const max = qs.reduce((a, q) => a + pts(q), 0);
     const score = qs.reduce((a, q) => a + (tqRight(q, ans[q.id]) ? pts(q) : 0), 0);
@@ -4085,7 +4129,7 @@ function SubCard({ x }: { x: Sub }) {
       </div>
       <p className="muted small">{x.prompt}</p>
       <p className="small">{x.text}</p>
-      {x.file && <div className="row"><span className="pill"><Ic n="play" s={12} /> {x.file}</span><span className="muted tiny">audio attachment</span></div>}
+      {x.file && <SubAudio x={x} />}
       {x.status === 'graded' && (
         <div className="fb ok"><b className="small">Teacher's feedback</b><div className="small">{x.comment}</div></div>
       )}
@@ -4100,21 +4144,28 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
   const [teacher, setTeacher] = useState<string>((param && param.teacher) || (teachers[0] ? teachers[0].id : ''));
   const [text, setText] = useState('');
   const [file, setFile] = useState('');
+  const [blob, setBlob] = useState<File | null>(null);
   const [fileErr, setFileErr] = useState('');
   const mine = s.subs.filter((x: Sub) => x.student === me.id);
   const sp = speakingOf(s, me.id);
   const prompt = SPEAKING_PROMPTS[lvl];
   const ready = !!teacher && text.trim().length >= 20;
   function pickFile(f?: File) {
-    if (!f) { setFile(''); setFileErr(''); return; }
+    if (!f) { setFile(''); setBlob(null); setFileErr(''); return; }
     if (!/^audio\//.test(f.type) && !/\.(mp3|m4a|wav|ogg|webm)$/i.test(f.name)) { setFileErr('Please choose an audio file (MP3, M4A, WAV, OGG).'); return; }
     if (f.size > 15 * 1024 * 1024) { setFileErr('The recording must be smaller than 15 MB.'); return; }
-    setFileErr(''); setFile(f.name);
+    setFileErr(''); setFile(f.name); setBlob(f);
   }
-  function submit() {
+  async function submit() {
     if (!ready) return;
-    d({ type: 'speakSubmit', teacher, prompt, text: text.trim(), file, level: lvl });
-    setText(''); setFile(''); setFileErr('');
+    // keep the recording itself (not only its name) in this browser, so the teacher can listen on this device
+    let audio: string | undefined;
+    if (blob) {
+      audio = 'clip-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      try { await saveClip(audio, blob); } catch (e) { setFileErr('The recording could not be saved in this browser. Your text was not sent; try again or send it without the recording.'); return; }
+    }
+    d({ type: 'speakSubmit', teacher, prompt, text: text.trim(), file, audio, level: lvl });
+    setText(''); setFile(''); setBlob(null); setFileErr('');
   }
   return (
     <PageOr embedded={embedded} eyebrow="Speaking studio" title="Speak with a live teacher" subtitle="A teacher reads or listens to your answer and gives a real score. Preset tasks follow your level and the teacher you pick.">
@@ -4147,7 +4198,7 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
             <label className="fld">Voice answer (optional)
               <input id="sp-file" type="file" accept="audio/*" className="inp" onChange={e => { pickFile(e.target.files && e.target.files[0]); }} />
             </label>
-            {file && <div className="row"><span className="pill graded"><Ic n="check" s={12} /> {file}</span><button className="link small" onClick={() => setFile('')}>Remove</button></div>}
+            {file && <div className="row"><span className="pill graded"><Ic n="check" s={12} /> {file}</span><button className="link small" onClick={() => { setFile(''); setBlob(null); }}>Remove</button></div>}
             {fileErr && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{fileErr}</p>}
             <div className="row">
               <Btn kind="p" icon="send" disabled={!ready} onClick={submit}>Submit for review</Btn>
@@ -4191,7 +4242,7 @@ function GradeCard({ x }: { x: Sub }) {
       </div>
       <p className="muted small">{x.prompt}</p>
       <blockquote className="passage">{x.text}</blockquote>
-      {x.file && <div className="row"><span className="pill"><Ic n="play" s={12} /> {x.file}</span><span className="muted tiny">audio attachment</span></div>}
+      {x.file && <SubAudio x={x} />}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <label className="fld">Score: <b className="num" style={{ color: 'var(--ink)', fontSize: '1rem' }}>{score}</b> / 100
           <input id={'g-' + x.id} type="range" min={0} max={100} step={1} value={score} onChange={e => setScore(+e.target.value)} aria-label={`Score for ${dname(st)}`} />
@@ -4722,11 +4773,19 @@ function Profile() {
   const { me, s, d, go, param } = useApp();
   const u: User = (param && param.id && s.users[param.id]) || me;
   const own = u.id === me.id, fr = me.friends.includes(u.id);
+  const sentReq = (s.freqs || []).some((r: FriendReq) => r.from === me.id && r.to === u.id);
+  const gotReq = (s.freqs || []).some((r: FriendReq) => r.from === u.id && r.to === me.id);
+  const friendClick = () => {
+    if (fr) { if (window.confirm(`Remove ${dn(u)} from your friends?`)) d({ type: 'friend', id: u.id, on: false }); return; }
+    if (sentReq) { d({ type: 'freqCancel', to: u.id }); return; }
+    if (gotReq) { d({ type: 'freqAccept', from: u.id }); return; }
+    d({ type: 'friend', id: u.id, on: true });
+  };
   const [report, setReport] = useState(false);
   const [why, setWhy] = useState('The nickname or avatar breaks the rules');
   return (
     <Page eyebrow="Identity" title={dn(u)} subtitle={u.bio || (own ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'This person has not added a bio yet.')}
-      actions={!own ? <><Btn icon={fr ? 'check' : 'plus'} onClick={() => d({ type: 'friend', id: u.id, on: !fr })}>{fr ? 'Friends' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
+      actions={!own ? <><Btn icon={fr || sentReq ? 'check' : 'plus'} onClick={friendClick} title={fr ? 'Remove from friends' : undefined}>{fr ? 'Friends' : sentReq ? 'Request sent · cancel' : gotReq ? 'Accept request' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
@@ -5485,7 +5544,7 @@ function StudentDb() {
                 {sel.test ? (
                   <div className="small">
                     <b>Placement test:</b> {sel.test.level} · accuracy {sel.test.confidence}%
-                    <div className="muted tiny mt-1">{(['vocab', 'grammar', 'reading', 'context'] as Skill[]).map(k => `${SKILL_LABEL[k]} ${sel.test[k][0]}/${sel.test[k][1]}`).join(' · ')}</div>
+                    <div className="muted tiny mt-1">{(['vocab', 'grammar', 'reading', 'listening', 'context'] as Skill[]).filter(k => Array.isArray(sel.test[k])).map(k => `${SKILL_LABEL[k] || k} ${sel.test[k][0]}/${sel.test[k][1]}`).join(' · ')}</div>
                   </div>
                 ) : <p className="muted small">No placement test on record.</p>}
                 <div><Btn className="btn-sm" icon="user" onClick={() => go('profile', { id: sel.id })}>Open profile</Btn></div>
@@ -5768,6 +5827,18 @@ function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
   const pushed = useRef('');
   const key = 'levelup-cloud-' + me.clerkId;
   const token = useCallback(async () => (session ? await session.getToken() : null), [session && session.id]);
+  const last = useRef<{ id: string; key: string; pid: string | null; copy: any; token: () => Promise<string | null> }>({ id: me.id, key, pid: null, copy: cloudCopy(me), token });
+  last.current = { id: me.id, key, pid, copy: cloudCopy(me), token };
+  useEffect(() => () => {
+    // Signing out (or switching account): save the latest copy, then remove the private data from this device.
+    const l = last.current; if (!l.pid) return;
+    (async () => {
+      const json = JSON.stringify(l.copy);
+      if (json !== pushed.current) { const sb = await cloudClient(l.token); if (!sb) return; await pushState(sb, l.pid as string, l.copy); }
+      d({ type: 'purgeLocal', id: l.id });
+      try { localStorage.removeItem(l.key); } catch (e) { /* ignore */ }
+    })().catch(e => console.warn('LEVEL UP: could not save before sign-out, the data stays on this device:', e && e.message ? e.message : e));
+  }, [me.id]);
   useEffect(() => {
     if (!session || !me.clerkId) return;
     let live = true; setPid(null);
@@ -5778,6 +5849,8 @@ function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
       const last = Number(localStorage.getItem(key) || 0);
       if (!live) return;
       if (remote && remote.updatedAt > last) { pushed.current = JSON.stringify(remote.data); d({ type: 'cloudLoad', data: remote.data }); localStorage.setItem(key, String(remote.updatedAt)); }
+      // a device copy that was cleared at sign-out must never overwrite the saved account
+      if ((me as any).purged && !remote) { console.warn('LEVEL UP: the saved copy of this account was not found; nothing was overwritten.'); return; }
       setPid(id);
     })().catch(e => console.warn('LEVEL UP cloud sync is unavailable:', e && e.message ? e.message : e));
     return () => { live = false; };
@@ -5793,6 +5866,290 @@ function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
     return () => clearTimeout(h);
   }, [me, pid]);
   return null;
+}
+
+// ============================================================
+// CLASSES · school classes, codes, homework, submissions and feedback (needs the shared database)
+// ============================================================
+function Classes() {
+  const { me } = useApp();
+  const staff = me.role === 'Teacher' || me.role === 'Admin';
+  if (!CLOUD_ON || !CLERK_ON) {
+    return (
+      <Page eyebrow="School" title="Classes" subtitle={staff ? 'Create a class, share its code with students, set homework with deadlines and give feedback.' : 'Join your teacher\'s class with a code, see your homework and get feedback.'}>
+        <div className="card"><Empty icon="users" title="Classes need the shared database"
+          text="Classes, homework and feedback work across devices only when the school database (Supabase) is connected. Nothing is saved here until then, so this page shows no classes. The administrator connects it in the hosting settings." /></div>
+      </Page>
+    );
+  }
+  return <ClassesLive staff={staff} />;
+}
+const fmtDue = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No deadline';
+function DuePill({ due }: { due: string | null }) {
+  const st = dueState(due);
+  return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</span>;
+}
+function ClassesLive({ staff }: { staff: boolean }) {
+  const { me } = useApp();
+  const { session } = useSession();
+  const token = useCallback(async () => (session ? await session.getToken() : null), [session && session.id]);
+  const [sb, setSb] = useState<any>(null);
+  const [pid, setPid] = useState('');
+  const [classes, setClasses] = useState<SchoolClass[]>([]);
+  const [tasks, setTasks] = useState<Assignment[]>([]);
+  const [subs, setSubs] = useState<Submission[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
+  const [sel, setSel] = useState('');
+  async function load(client?: any) {
+    const c = client || sb; if (!c) return;
+    const list = await listClasses(c); setClasses(list);
+    const t = await listAssignments(c, list.map(x => x.id)); setTasks(t);
+    setSubs(await listSubmissions(c, t.map(x => x.id)));
+    if (staff && !sel && list.length) setSel(list[0].id);
+  }
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    (async () => {
+      setBusy(true); setErr('');
+      const c = await cloudClient(token); if (!c || !live) return;
+      await ensureProfile(c, { id: me.id, clerkId: me.clerkId, name: me.name, level: me.level, placed: me.placed });
+      try { await syncRole(c); } catch (e) { /* claim not configured: the role set by the administrator stays */ }
+      const id = await myProfileId(c, me.clerkId || ''); if (!live) return;
+      setSb(c); setPid(id); await load(c);
+    })().catch(e => live && setErr(friendly(e))).finally(() => live && setBusy(false));
+    return () => { live = false; };
+  }, [session && session.id]);
+  const run = async (f: () => Promise<any>, ok?: string) => {
+    setErr(''); setNote('');
+    try { await f(); await load(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); }
+  };
+  if (busy) return <Page eyebrow="School" title="Classes"><div className="card muted">Loading your classes…</div></Page>;
+  return (
+    <Page eyebrow="School" title="Classes" subtitle={staff ? 'Create a class, share its code, set homework with deadlines and review the work of your students.' : 'Join your teacher\'s class with a code, do your homework and read the feedback.'}>
+      {err && <div className="card" role="alert" style={{ borderColor: 'var(--bad)' }}><b>Could not complete this.</b> <span className="muted">{err}</span></div>}
+      {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
+      {staff
+        ? <TeacherClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} sel={sel} setSel={setSel} run={run} />
+        : <StudentClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} run={run} />}
+    </Page>
+  );
+}
+type Run = (f: () => Promise<any>, ok?: string) => Promise<void>;
+function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; sel: string; setSel: (id: string) => void; run: Run }) {
+  const [name, setName] = useState('');
+  const [lvl, setLvl] = useState('');
+  const [members, setMembers] = useState<Member[]>([]);
+  const cls = classes.find(c => c.id === sel) || null;
+  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [sel, classes.length]);
+  const mine = classes.filter(c => c.teacher_id === pid);
+  return (
+    <>
+      <div className="card flex flex-col gap-3">
+        <h2 className="h2">Create a class</h2>
+        <div className="row flex-wrap">
+          <input className="inp" style={{ maxWidth: 280 }} value={name} onChange={e => setName(e.target.value)} placeholder="Class name, e.g. 7A English" aria-label="Class name" maxLength={80} />
+          <select className="inp" style={{ maxWidth: 140 }} value={lvl} onChange={e => setLvl(e.target.value)} aria-label="Class level">
+            <option value="">Mixed level</option>{(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as Level[]).map(l => <option key={l} value={l}>{l}</option>)}
+          </select>
+          <Btn kind="p" icon="plus" disabled={!name.trim()} onClick={() => run(async () => { const c = await createClass(sb, pid, name, lvl || null); setName(''); setSel(c.id); }, 'Class created. Share its code with your students.')}>Create class</Btn>
+        </div>
+      </div>
+      {!mine.length ? <div className="card"><Empty icon="users" title="No classes yet" text="Create your first class above. Students join it with the 8-character code." /></div> : (
+        <div className="flex flex-col gap-3">
+          <div className="row flex-wrap" role="tablist" aria-label="Your classes">
+            {mine.map(c => <Btn key={c.id} kind={c.id === sel ? 'p' : 'g'} className="btn-sm" onClick={() => setSel(c.id)} aria-pressed={c.id === sel}>{c.name}{c.archived ? ' (archived)' : ''}</Btn>)}
+          </div>
+          {cls && <>
+            <div className="card flex flex-col gap-2">
+              <div className="row flex-wrap justify-between">
+                <h2 className="h2">{cls.name} {cls.level && <span className="pill">{cls.level}</span>}</h2>
+                <Btn className="btn-sm" onClick={() => run(() => setArchived(sb, cls.id, !cls.archived), cls.archived ? 'Class reopened.' : 'Class archived: new students can no longer join.')}>{cls.archived ? 'Reopen class' : 'Archive class'}</Btn>
+              </div>
+              <div className="row flex-wrap">
+                <span className="muted">Invitation code:</span>
+                <b className="num" style={{ fontSize: 22, letterSpacing: 2 }} aria-label={'Class code ' + cls.code.split('').join(' ')}>{cls.code}</b>
+                <Btn className="btn-sm" onClick={() => { try { navigator.clipboard.writeText(cls.code); } catch (e) { /* ignore */ } }}>Copy</Btn>
+              </div>
+              <p className="muted tiny">Students open Classes → Join a class and type this code. Archive the class to stop new students joining.</p>
+              <h3 className="h3 mt-2">Students ({members.length})</h3>
+              {!members.length ? <p className="muted">No students have joined yet.</p> : (
+                <ul className="flex flex-col gap-1">{members.map(m => (
+                  <li key={m.student_id} className="row justify-between"><span>{m.name} {m.level && <span className="pill">{m.level}</span>}</span>
+                    <Btn className="btn-sm" onClick={() => { if (window.confirm(`Remove ${m.name} from ${cls.name}?`)) run(() => leaveClass(sb, cls.id, m.student_id), 'Student removed.'); }}>Remove</Btn></li>))}
+                </ul>)}
+            </div>
+            <NewHomework sb={sb} pid={pid} classId={cls.id} run={run} />
+            <div className="flex flex-col gap-3">
+              <h2 className="h2">Homework</h2>
+              {!tasks.filter(t => t.class_id === cls.id).length && <div className="card"><Empty icon="file" title="No homework yet" text="Set a Writing or Speaking task above." /></div>}
+              {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members} run={run} />)}
+            </div>
+          </>}
+        </div>
+      )}
+    </>
+  );
+}
+function NewHomework({ sb, pid, classId, run }: { sb: any; pid: string; classId: string; run: Run }) {
+  const [kind, setKind] = useState<'writing' | 'speaking'>('writing');
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [minW, setMinW] = useState('');
+  const [due, setDue] = useState('');
+  return (
+    <div className="card flex flex-col gap-3">
+      <h2 className="h2">Set homework</h2>
+      <div className="row flex-wrap">
+        <select className="inp" style={{ maxWidth: 160 }} value={kind} onChange={e => setKind(e.target.value as any)} aria-label="Homework type"><option value="writing">Writing</option><option value="speaking">Speaking</option></select>
+        <input className="inp" style={{ maxWidth: 360 }} value={title} onChange={e => setTitle(e.target.value)} placeholder="Title, e.g. Describe your weekend" aria-label="Homework title" maxLength={120} />
+      </div>
+      <textarea className="inp" rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="Instructions for students" aria-label="Instructions" maxLength={4000} />
+      <div className="row flex-wrap">
+        <label className="row tiny muted">Deadline <input className="inp" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} aria-label="Deadline" /></label>
+        {kind === 'writing' && <label className="row tiny muted">Minimum words <input className="inp" style={{ maxWidth: 100 }} type="number" min={0} max={2000} value={minW} onChange={e => setMinW(e.target.value)} aria-label="Minimum words" /></label>}
+        <Btn kind="p" icon="send" disabled={!title.trim()} onClick={() => run(async () => {
+          await createAssignment(sb, { class_id: classId, created_by: pid, kind, title, instructions: text, min_words: kind === 'writing' && minW ? Math.max(0, Math.min(2000, Number(minW))) : null, due_at: due ? new Date(due).toISOString() : null });
+          setTitle(''); setText(''); setMinW(''); setDue('');
+        }, 'Homework set. Students in this class can see it now.')}>Set homework</Btn>
+      </div>
+    </div>
+  );
+}
+function TeacherTask({ sb, task, subs, members, run }: { sb: any; task: Assignment; subs: Submission[]; members: Member[]; run: Run }) {
+  const [open, setOpen] = useState(false);
+  const name = (id: string) => (members.find(m => m.student_id === id) || { name: 'Former member' }).name;
+  const waiting = subs.filter(x => x.status === 'submitted').length;
+  return (
+    <div className="card flex flex-col gap-2">
+      <div className="row flex-wrap justify-between">
+        <div className="min-w-0"><b>{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> <DuePill due={task.due_at} /></div>
+        <div className="row">
+          <span className="muted tiny">{subs.length} of {members.length} handed in{waiting ? ` · ${waiting} to review` : ''}</span>
+          <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide work' : 'Review work'}</Btn>
+          <Btn className="btn-sm" icon="trash" aria-label={'Delete homework ' + task.title} onClick={() => { if (window.confirm(`Delete "${task.title}" and all work handed in for it? This cannot be undone.`)) run(() => deleteAssignment(sb, task.id), 'Homework deleted.'); }} />
+        </div>
+      </div>
+      {task.instructions && <p className="muted small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
+      {open && (!subs.length ? <p className="muted">Nothing handed in yet.</p> : subs.map(x => <ReviewItem key={x.id} sb={sb} sub={x} who={name(x.student_id)} late={!!task.due_at && Date.parse(x.submitted_at) > Date.parse(task.due_at)} run={run} />))}
+    </div>
+  );
+}
+function Recording({ sb, path }: { sb: any; path: string }) {
+  const [url, setUrl] = useState(''); const [err, setErr] = useState('');
+  useEffect(() => { recordingUrl(sb, path).then(setUrl).catch(e => setErr(friendly(e))); }, [path]);
+  return err ? <span className="muted tiny">Recording unavailable: {err}</span> : url ? <audio controls preload="none" src={url} style={{ width: '100%', maxWidth: 420 }} aria-label="Student recording" /> : <span className="muted tiny">Loading recording…</span>;
+}
+function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who: string; late: boolean; run: Run }) {
+  const [score, setScore] = useState(sub.score === null ? '' : String(sub.score));
+  const [fb, setFb] = useState(sub.feedback || '');
+  return (
+    <div className="card flex flex-col gap-2" style={{ background: 'var(--surface-2, transparent)' }}>
+      <div className="row flex-wrap justify-between"><b>{who}</b>
+        <span className="row">{late && <span className="pill bad">late</span>}<span className={'pill ' + (sub.status === 'graded' ? 'graded' : 'pending')}>{sub.status === 'graded' ? `graded ${sub.score ?? ''}` : 'to review'}</span>
+          <span className="muted tiny">{new Date(sub.submitted_at).toLocaleString('en-GB')}</span></span></div>
+      {sub.body && <p className="small" style={{ whiteSpace: 'pre-line' }}>{sub.body}</p>}
+      {sub.body && <span className="muted tiny">{sub.words ?? wordCount(sub.body)} words</span>}
+      {sub.recording_path && <Recording sb={sb} path={sub.recording_path} />}
+      <div className="row flex-wrap">
+        <input className="inp" style={{ maxWidth: 110 }} type="number" min={0} max={100} value={score} onChange={e => setScore(e.target.value)} placeholder="Score /100" aria-label={'Score for ' + who} />
+        <input className="inp grow" value={fb} onChange={e => setFb(e.target.value)} placeholder="Feedback for the student" aria-label={'Feedback for ' + who} maxLength={4000} />
+        <Btn kind="p" className="btn-sm" disabled={!score && !fb.trim()} onClick={() => run(() => gradeSubmission(sb, sub.id, score === '' ? null : Number(score), fb), 'Feedback saved. The student can see it now.')}>Save feedback</Btn>
+      </div>
+    </div>
+  );
+}
+function StudentClasses({ sb, pid, classes, tasks, subs, run }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
+  const [code, setCode] = useState('');
+  const todo = tasks.filter(t => !subs.some(x => x.assignment_id === t.id));
+  return (
+    <>
+      <div className="card flex flex-col gap-3">
+        <h2 className="h2">Join a class</h2>
+        <div className="row flex-wrap">
+          <input className="inp num" style={{ maxWidth: 220, letterSpacing: 2, textTransform: 'uppercase' }} value={code} onChange={e => setCode(e.target.value)} placeholder="8-character code" aria-label="Class code" maxLength={12} autoComplete="off" />
+          <Btn kind="p" disabled={!isCodeShape(normCode(code))} onClick={() => run(async () => { const r = await joinClass(sb, code); setCode(''); return r; }, 'You joined the class.')}>Join</Btn>
+        </div>
+        <p className="muted tiny">Your teacher gives you the code. Joining lets the teacher see your homework and your name, level and handed-in work for this class.</p>
+      </div>
+      {!classes.length ? <div className="card"><Empty icon="users" title="You are not in a class yet" text="Ask your teacher for the class code." /></div> : <>
+        <div className="row flex-wrap">{classes.map(c => (
+          <span key={c.id} className="pill">{c.name}{c.level ? ' · ' + c.level : ''}
+            <button className="link tiny" style={{ marginLeft: 8 }} onClick={() => { if (window.confirm(`Leave ${c.name}? Your teacher will no longer see your new work.`)) run(() => leaveClass(sb, c.id, pid), 'You left the class.'); }}>leave</button></span>))}
+        </div>
+        <h2 className="h2">Homework {todo.length > 0 && <span className="pill pending">{todo.length} to do</span>}</h2>
+        {!tasks.length && <div className="card"><Empty icon="file" title="No homework yet" text="Homework from your teacher appears here." /></div>}
+        {tasks.map(t => <StudentTask key={t.id} sb={sb} pid={pid} task={t} cls={classes.find(c => c.id === t.class_id)} sub={subs.find(x => x.assignment_id === t.id) || null} run={run} />)}
+      </>}
+    </>
+  );
+}
+function StudentTask({ sb, pid, task, cls, sub, run }: { sb: any; pid: string; task: Assignment; cls?: SchoolClass; sub: Submission | null; run: Run }) {
+  const { me } = useApp();
+  const [open, setOpen] = useState(false);
+  const draftKey = `levelup-hw-${me.id}-${task.id}`;
+  const [text, setText] = useState(() => { try { return localStorage.getItem(draftKey) || sub?.body || ''; } catch (e) { return sub?.body || ''; } });
+  useEffect(() => { try { if (text && text !== (sub?.body || '')) localStorage.setItem(draftKey, text); else localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } }, [text]);
+  const [audio, setAudio] = useState<{ blob: Blob; url: string; secs: number } | null>(null);
+  const graded = sub && sub.status === 'graded';
+  const words = wordCount(text);
+  const short = task.kind === 'writing' && !!task.min_words && words < task.min_words;
+  return (
+    <div className="card flex flex-col gap-2">
+      <div className="row flex-wrap justify-between">
+        <div className="min-w-0"><b>{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> {cls && <span className="muted tiny">{cls.name}</span>}</div>
+        <div className="row"><DuePill due={task.due_at} />
+          <span className={'pill ' + (graded ? 'graded' : sub ? 'accent' : 'pending')}>{graded ? `graded${sub!.score !== null ? ' · ' + sub!.score + '/100' : ''}` : sub ? 'handed in' : 'to do'}</span>
+          <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : graded ? 'See feedback' : sub ? 'View or change' : 'Start'}</Btn></div>
+      </div>
+      {open && <>
+        {task.instructions && <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
+        {graded && <div className="card" style={{ borderColor: 'var(--good)' }}><b>Teacher feedback</b>{sub!.score !== null && <span className="pill graded" style={{ marginLeft: 8 }}>{sub!.score}/100</span>}<p className="small mt-1" style={{ whiteSpace: 'pre-line' }}>{sub!.feedback || 'No comment.'}</p></div>}
+        {task.kind === 'writing' ? <>
+          <textarea className="inp" rows={8} value={text} disabled={!!graded} onChange={e => setText(e.target.value)} aria-label={'Your answer: ' + task.title} placeholder="Write your answer here" maxLength={12000} />
+          <span className="tiny muted num">{words} words{task.min_words ? ` · at least ${task.min_words}` : ''}</span>
+          {!graded && <Btn kind="p" icon="send" disabled={!text.trim()} onClick={() => { if (short && !window.confirm(`Your text has ${words} words; the task asks for at least ${task.min_words}. Hand it in anyway?`)) return; run(async () => { await submitWriting(sb, task.id, pid, text, sub); try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } }, sub ? 'Your new version was handed in.' : 'Handed in. Your teacher will see it.'); }}>{sub ? 'Hand in new version' : 'Hand in'}</Btn>}
+        </> : <>
+          {sub && sub.recording_path && <div><span className="muted tiny">Your handed-in recording:</span><Recording sb={sb} path={sub.recording_path} /></div>}
+          {!graded && <HomeworkRecorder value={audio} onChange={setAudio} />}
+          {!graded && <Btn kind="p" icon="send" disabled={!audio} onClick={() => audio && run(async () => { await submitSpeaking(sb, task.id, pid, me.clerkId || '', audio.blob, audio.secs, sub); setAudio(null); }, 'Recording handed in. Your teacher can listen to it.')}>{sub ? 'Hand in new recording' : 'Hand in recording'}</Btn>}
+        </>}
+      </>}
+    </div>
+  );
+}
+function HomeworkRecorder({ value, onChange }: { value: { blob: Blob; url: string; secs: number } | null; onChange: (v: { blob: Blob; url: string; secs: number } | null) => void }) {
+  const supported = typeof window !== 'undefined' && !!(navigator.mediaDevices && (window as any).MediaRecorder);
+  const [on, setOn] = useState(false); const [err, setErr] = useState('');
+  const rec = useRef<any>(null), chunks = useRef<Blob[]>([]), t0 = useRef(0), stream = useRef<MediaStream | null>(null);
+  const release = () => { if (stream.current) { stream.current.getTracks().forEach(t => t.stop()); stream.current = null; } };
+  const set = (blob: Blob, secs: number) => { if (value) URL.revokeObjectURL(value.url); onChange({ blob, url: URL.createObjectURL(blob), secs }); };
+  async function start() {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.current = st;
+      const r = new (window as any).MediaRecorder(st); chunks.current = [];
+      r.ondataavailable = (e: any) => e.data && e.data.size && chunks.current.push(e.data);
+      r.onstop = () => { set(new Blob(chunks.current, { type: r.mimeType || 'audio/webm' }), (Date.now() - t0.current) / 1000); release(); };
+      t0.current = Date.now(); r.start(); rec.current = r; setOn(true); setErr('');
+    } catch (e) { release(); setErr('The microphone is not available or permission was denied. You can choose an audio file instead.'); }
+  }
+  function stop() { if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); setOn(false); }
+  useEffect(() => () => { if (rec.current && rec.current.state !== 'inactive') rec.current.stop(); release(); }, []);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="row flex-wrap">
+        {supported && (on ? <Btn kind="p" icon="mic" onClick={stop}>Stop recording</Btn> : <Btn icon="mic" onClick={start}>{value ? 'Record again' : 'Record answer'}</Btn>)}
+        <label className="btn btn-g btn-sm" style={{ cursor: 'pointer' }}>Choose audio file
+          <input type="file" accept="audio/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files && e.target.files[0]; if (!f) return; if (!audioType(f.type)) { setErr('This file type is not supported. Use MP3, M4A, OGG or WebM.'); return; } setErr(''); set(f, 0); }} />
+        </label>
+        {on && <span className="pill bad" role="status">recording…</span>}
+      </div>
+      {err && <span className="tiny" style={{ color: 'var(--bad)' }}>{err}</span>}
+      {value && <audio controls src={value.url} style={{ width: '100%', maxWidth: 420 }} aria-label="Your recording before handing in" />}
+    </div>
+  );
 }
 
 // ============================================================
@@ -6089,7 +6446,7 @@ function App() {
     );
   }
   VIEWER_ROLE = me.role;
-  const allowed = routesFor(me.role).includes(nav.tab);
+  const allowed = routesFor(me.role).includes(nav.tab) && canOpen(me.role, nav.tab);
   const tab = allowed ? nav.tab : 'home';
   const val = { s, d, me, tab, param: nav.param, go, ctx, setCtx, dbx, ...pf };
   const studentView = me.role !== 'Student' ? null
@@ -6099,7 +6456,7 @@ function App() {
   const view = studentView || (tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
     : tab === 'speaking' ? <Speaking /> : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
-        : tab === 'database' ? <StudentDb /> : <Dashboard />);
+        : tab === 'database' ? <StudentDb /> : tab === 'classes' ? <Classes /> : <Dashboard />);
   return (
     <AppCtx.Provider value={val}>
       {bridge}

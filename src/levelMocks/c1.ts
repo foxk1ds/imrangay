@@ -14,7 +14,7 @@ export const MOCK: LevelMock = {
         { id: 'mock-c1-cloze-2', skill: 'grammar', type: 'gap', q: '___ was not until the eighteenth century that longitude could be measured accurately at sea.', answer: ['It'], explain: 'It-cleft: It was not until… that…', difficulty: 1 },
         { id: 'mock-c1-cloze-3', skill: 'grammar', type: 'gap', q: 'Maps were valued not only as practical tools ___ also as symbols of royal power.', answer: ['but'], explain: 'Not only… but also…', difficulty: 1 },
         { id: 'mock-c1-cloze-4', skill: 'grammar', type: 'gap', q: 'The more detailed a map became, the ___ it cost to engrave and print.', answer: ['more'], explain: 'The + comparative…, the + comparative…', difficulty: 2 },
-        { id: 'mock-c1-cloze-5', skill: 'grammar', type: 'gap', q: 'Some mapmakers were accused of inventing islands to attract funding, a charge ___ was occasionally justified.', answer: ['which'], explain: 'A non-defining relative clause after a noun in apposition needs which (that is not used after a comma).', difficulty: 2 },
+        { id: 'mock-c1-cloze-5', skill: 'grammar', type: 'gap', q: 'Some mapmakers were accused of inventing islands to attract funding, a charge ___ was occasionally justified.', answer: ['which', 'that'], explain: 'A relative pronoun for a thing: a charge which (or that) was occasionally justified.', difficulty: 2 },
         { id: 'mock-c1-cloze-6', skill: 'grammar', type: 'gap', q: 'No ___ had satellite images become freely available than sales of paper road atlases began to collapse.', answer: ['sooner'], explain: 'No sooner had… than… (inversion after a negative adverbial).', difficulty: 3 },
       ],
     },

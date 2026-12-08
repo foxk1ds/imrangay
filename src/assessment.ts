@@ -50,6 +50,8 @@ export interface AItem {
 }
 const SRC = 'LEVEL UP original item, written 2026';
 export const BANK: AItem[] = [];
+// filled by add(), so items added later in this file (batch 3) are indexed too
+export const BANK_BY_ID: Record<string, AItem> = {};
 const TFNG = ['True', 'False', 'Not Given'];
 // Options are written with the key first for readability, then shuffled with a fixed
 // per-item seed so the correct letter varies without changing between sessions.
@@ -67,6 +69,7 @@ function add(i: Omit<AItem, 'source' | 'time'> & { time?: number }) {
     item = { ...item, options: items, answer: order.indexOf(item.answer) };
   }
   BANK.push(item);
+  BANK_BY_ID[item.id] = item;
 }
 
 // ------------------------------------------------------------------ A1
@@ -152,7 +155,7 @@ add({ id: 'p-B2-l2', level: 'B2', skill: 'listening', sub: 'attitude', difficult
 
 // ------------------------------------------------------------------ C1
 add({ id: 'p-C1-g1', level: 'C1', skill: 'grammar', sub: 'negative inversion', difficulty: 1, type: 'mcq', q: 'Rarely ___ such a clear explanation of a complex topic.', options: ['have I heard', 'I have heard', 'did I heard', 'I heard'], answer: 0, explain: 'After a negative adverbial at the start (rarely), the auxiliary comes before the subject.', criteria: 'Inversion after negative adverbials' });
-add({ id: 'p-C1-g2', level: 'C1', skill: 'grammar', sub: 'relative clauses', difficulty: 2, type: 'mcq', q: 'The project, ___ funding was cut last spring, has finally been completed.', options: ['whose', 'which', 'that', 'of which the'], answer: 0, explain: 'Whose shows possession: the project\'s funding.', criteria: 'Possessive relative in a non-defining clause' });
+add({ id: 'p-C1-g2', level: 'C1', skill: 'grammar', sub: 'relative clauses', difficulty: 2, type: 'mcq', q: 'The project, ___ funding was cut last spring, has finally been completed.', options: ['whose', 'which', 'that', 'who'], answer: 0, explain: 'Whose shows possession: the project\'s funding.', criteria: 'Possessive relative in a non-defining clause' });
 add({ id: 'p-C1-g3', level: 'C1', skill: 'grammar', sub: "would rather + past", difficulty: 3, type: 'gap', q: "Type the missing words: I'd rather you ___ (not / mention) this to anyone yet.", answer: ["didn't mention", 'did not mention'], explain: 'Would rather + another subject + past simple for present or future preference.', criteria: 'Unreal past after would rather' });
 add({ id: 'p-C1-v1', level: 'C1', skill: 'vocab', sub: 'collocation', difficulty: 2, type: 'mcq', q: "The minister's speech was full of ___ promises that were never likely to be kept.", options: ['hollow', 'vacant', 'bare', 'plain'], answer: 0, explain: 'Hollow promises = promises without real value or intention.', criteria: 'Advanced collocation' });
 add({ id: 'p-C1-v2', level: 'C1', skill: 'vocab', sub: 'nuanced adjectives', difficulty: 2, type: 'mcq', q: 'Despite the setback, the team remained ___ about meeting the deadline.', options: ['sanguine', 'sombre', 'indignant', 'wary'], answer: 0, explain: '"Despite the setback" signals optimism: sanguine = optimistic.', criteria: 'Precise vocabulary with a contrast signal' });
@@ -224,7 +227,6 @@ const C2P2 = 'There is a peculiar modesty to the way scientists describe their m
 add({ id: 'p-C2-r4', level: 'C2', skill: 'reading', sub: 'implicit meaning', difficulty: 3, type: 'mcq', passage: C2P2, group: 'C2P2', q: 'What problem does the writer identify?', options: ['Scientific caution can be misread by the public as uncertainty or evasion.', 'Scientists deliberately exaggerate their results.', 'Newspapers refuse to report scientific findings.', 'Scientific papers are too short to be useful.'], answer: 0, explain: '"careful hedging can look like evasion, and the most reliable voices may seem the least sure."', criteria: 'Grasps implicit argument' });
 add({ id: 'p-C2-r5', level: 'C2', skill: 'reading', sub: 'precise interpretation', difficulty: 3, type: 'mcq', passage: C2P2, group: 'C2P2', q: 'The writer describes scientific understatement as "not false modesty so much as a professional code". This means it is…', options: ['a shared convention that protects credibility', 'a sign that scientists lack confidence', 'a trick to avoid criticism', 'a rule imposed by newspapers'], answer: 0, explain: '"claims are expected to be smaller than the evidence, so that the evidence can be trusted."', criteria: 'Interprets a nuanced distinction' });
 
-export const BANK_BY_ID: Record<string, AItem> = Object.fromEntries(BANK.map(i => [i.id, i]));
 
 // ------------------------------------------------------------------ batch 3 (2026-12-07): A1/A2 were the smallest levels and C1/C2
 // ran out before a decision; each gains typed and multiple-choice grammar/vocabulary and (A1/A2) a short reading text.
@@ -247,7 +249,7 @@ add({ id: 'p-C1-g7', level: 'C1', skill: 'grammar', sub: 'cleft sentences', diff
 add({ id: 'p-C1-v5', level: 'C1', skill: 'vocab', sub: 'collocations', difficulty: 2, type: 'mcq', q: 'The new policy has come in for ___ criticism from teachers.', options: ['fierce', 'tough', 'loud', 'hard'], answer: 0, explain: 'Fixed collocation: fierce criticism.', criteria: 'Adjective + noun collocations' });
 add({ id: 'p-C1-v6', level: 'C1', skill: 'vocab', sub: 'word formation', difficulty: 3, type: 'gap', q: 'Type the correct form: The results were ___ ; nobody expected such a large rise. (precedent)', answer: ['unprecedented'], explain: 'Never seen before → unprecedented.', criteria: 'Prefix + suffix word formation' });
 add({ id: 'p-C2-g6', level: 'C2', skill: 'grammar', sub: 'subjunctive', difficulty: 2, type: 'mcq', q: 'The committee insisted that the report ___ published before the vote.', options: ['be', 'is', 'was', 'will be'], answer: 0, explain: 'Mandative subjunctive after insist that: bare infinitive be.', criteria: 'Mandative subjunctive' });
-add({ id: 'p-C2-g7', level: 'C2', skill: 'grammar', sub: 'inversion with conditionals', difficulty: 3, type: 'gap', q: 'Type one word: ___ the minister resign, the coalition would almost certainly collapse.', answer: ['should', 'were'], explain: 'Inverted conditional: Should the minister resign … (= If the minister resigned …). "Were … to resign" also inverts, but needs "to".', criteria: 'Inverted first/second conditional' });
+add({ id: 'p-C2-g7', level: 'C2', skill: 'grammar', sub: 'inversion with conditionals', difficulty: 3, type: 'gap', q: 'Type one word: ___ the minister resign, the coalition would almost certainly collapse.', answer: ['should'], explain: 'Inverted conditional: Should the minister resign … (= If the minister resigned …). "Were" would need "to": Were the minister to resign …, so it does not fit this gap.', criteria: 'Inverted first/second conditional' });
 add({ id: 'p-C2-v6', level: 'C2', skill: 'vocab', sub: 'idiom', difficulty: 2, type: 'mcq', q: 'After months of talks, the two sides finally agreed to ___ and start afresh.', options: ['bury the hatchet', 'cut corners', 'break the ice', 'pull strings'], answer: 0, explain: 'Bury the hatchet = end a quarrel.', criteria: 'Idiomatic expressions' });
 add({ id: 'p-C2-v7', level: 'C2', skill: 'vocab', sub: 'precise vocabulary', difficulty: 3, type: 'mcq', q: 'Her account of events was so ___ that even sceptical listeners found it hard to doubt.', options: ['cogent', 'tenuous', 'cursory', 'facetious'], answer: 0, explain: 'Cogent = clear, logical and convincing.', criteria: 'Low-frequency evaluative adjectives' });
 add({ id: 'p-C2-v8', level: 'C2', skill: 'vocab', sub: 'word formation', difficulty: 3, type: 'gap', q: 'Type the correct form: The scandal did ___ damage to the firm\'s reputation. (repair)', answer: ['irreparable'], explain: 'Cannot be repaired → irreparable (note the stress shift and spelling).', criteria: 'Irregular word formation' });

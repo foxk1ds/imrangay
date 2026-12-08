@@ -1,0 +1,144 @@
+// Row Level Security tests for the school system (migration 4: classes, codes, homework, submissions, recordings).
+// Same approach as rls.test.mjs: the real migrations run on PGlite with small stand-ins for Supabase, and every
+// check switches to the "authenticated" role with a fake Clerk JWT, as PostgREST does.
+// Run: npm run test:school
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const db = new PGlite();
+let pass = 0, fail = 0;
+const ok = (name, cond, extra = '') => { if (cond) { pass++; console.log('  ✓', name); } else { fail++; console.log('  ✗', name, extra); } };
+
+await db.exec(`
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
+  grant usage on schema public to anon, authenticated, service_role;
+  create schema auth;
+  create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
+  grant usage on schema auth to anon, authenticated; grant execute on function auth.jwt() to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null, owner text);
+  create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to authenticated; grant select on storage.buckets to anon, authenticated;
+`);
+const files = readdirSync(join(here, '..', 'migrations')).sort();
+for (const f of files) {
+  try { await db.exec(readFileSync(join(here, '..', 'migrations', f), 'utf8')); }
+  catch (e) { console.error('migration failed:', f, '-', e.message); process.exit(1); }
+}
+for (const f of files) await db.exec(readFileSync(join(here, '..', 'migrations', f), 'utf8'));
+console.log('migrations applied twice without errors');
+
+async function as(sub, sql, params = [], extra = {}) {
+  await db.exec('begin');
+  try {
+    await db.query(`select set_config('request.jwt.claims', $1, true)`, [sub ? JSON.stringify({ sub, role: 'authenticated', ...extra }) : '']);
+    await db.exec(`set local role ${sub ? 'authenticated' : 'anon'}`);
+    const r = await db.query(sql, params);
+    await db.exec('commit');
+    return { rows: r.rows, count: r.affectedRows ?? r.rows.length, error: null };
+  } catch (e) { await db.exec('rollback'); return { rows: [], count: 0, error: String(e.message || e) }; }
+}
+const su = (sql, p) => db.query(sql, p);
+const S1 = 'user_s1', S2 = 'user_s2', S3 = 'user_s3', T1 = 'user_t1', T2 = 'user_t2';
+for (const [c, n] of [[S1, 'Aida'], [S2, 'Bek'], [S3, 'Dana'], [T1, 'Ms Smith'], [T2, 'Mr Brown']]) await as(c, `insert into profiles (clerk_id, display_name) values ($1, $2)`, [c, n]);
+await su(`update profiles set role = 'Teacher' where clerk_id = $1`, [T2]);
+const pid = async c => (await su(`select id from profiles where clerk_id = $1`, [c])).rows[0].id;
+const [pS1, pS2, pS3, pT1, pT2] = [await pid(S1), await pid(S2), await pid(S3), await pid(T1), await pid(T2)];
+
+console.log('\nroles from the Clerk session token');
+ok('student cannot create a class', !!(await as(T1, `insert into classes (teacher_id, name) values ($1, '7A')`, [pT1])).error);
+ok('a forged "role" column in the request is refused', !!(await as(S1, `update profiles set role = 'Teacher' where clerk_id = $1`, [S1])).error);
+ok('without the levelup_role claim, sync keeps the current role', (await as(T1, `select public.sync_profile_role() r`)).rows[0]?.r === 'Student');
+ok('signed claim levelup_role=Teacher makes the account a Teacher', (await as(T1, `select public.sync_profile_role() r`, [], { levelup_role: 'Teacher' })).rows[0]?.r === 'Teacher');
+ok('an invalid claim value becomes Student', (await as(S3, `select public.sync_profile_role() r`, [], { levelup_role: 'Superuser' })).rows[0]?.r === 'Student');
+
+console.log('\nclasses and invitation codes');
+const c1 = await as(T1, `insert into classes (teacher_id, name, level) values ($1, '7A English', 'B1') returning id, code`, [pT1]);
+ok('teacher creates a class', !c1.error && c1.rows.length === 1, c1.error || '');
+const class1 = c1.rows[0]?.id, code1 = c1.rows[0]?.code;
+ok('the database generates an 8-character code', /^[A-HJ-NP-Z2-9]{8}$/.test(code1 || ''), code1);
+ok('teacher cannot choose the code', !!(await as(T1, `insert into classes (teacher_id, name, code) values ($1, 'X', 'AAAAAAAA')`, [pT1])).error);
+ok('teacher cannot create a class in another teacher\'s name', !!(await as(T1, `insert into classes (teacher_id, name) values ($1, 'Fake')`, [pT2])).error);
+const c2 = await as(T2, `insert into classes (teacher_id, name) values ($1, '8B English') returning id, code`, [pT2]);
+const class2 = c2.rows[0]?.id, code2 = c2.rows[0]?.code;
+ok('codes are unique', code1 !== code2);
+const many = new Set(); for (let i = 0; i < 40; i++) many.add((await su(`select public.new_class_code() c`)).rows[0].c);
+ok('40 generated codes are all different', many.size === 40);
+ok('teacher sees only their own classes', (await as(T1, `select id from classes`)).rows.every(r => r.id === class1));
+ok('student outside the class sees no classes', (await as(S1, `select id from classes`)).rows.length === 0);
+ok('student cannot add themself to a class directly', !!(await as(S1, `insert into class_members (class_id, student_id) values ($1, $2)`, [class1, pS1])).error);
+
+console.log('\njoining by code');
+ok('wrong code is refused', !!(await as(S1, `select * from public.join_class('ZZZZZZZZ')`)).error);
+const j = await as(S1, `select * from public.join_class($1)`, [code1.toLowerCase() + ' ']);
+ok('student joins with the code (case and spaces ignored)', !j.error && j.rows[0]?.class_name === '7A English', j.error || '');
+ok('joining twice is harmless', !(await as(S1, `select * from public.join_class($1)`, [code1])).error);
+await as(S2, `select * from public.join_class($1)`, [code1]);
+await as(S3, `select * from public.join_class($1)`, [code2]);
+ok('student now sees the class', (await as(S1, `select id from classes`)).rows.some(r => r.id === class1));
+ok('student does not see another class', (await as(S1, `select id from classes where id = $1`, [class2])).rows.length === 0);
+ok('teacher sees the members of their class', (await as(T1, `select student_id from class_members where class_id = $1`, [class1])).rows.length === 2);
+ok('teacher does not see members of another class', (await as(T1, `select * from class_members where class_id = $1`, [class2])).rows.length === 0);
+ok('teacher sees their students\' names', (await as(T1, `select display_name from profiles where id = $1`, [pS1])).rows[0]?.display_name === 'Aida');
+ok('teacher cannot see a student from another class', (await as(T1, `select * from profiles where id = $1`, [pS3])).rows.length === 0);
+ok('student sees their teacher\'s name', (await as(S1, `select display_name from profiles where id = $1`, [pT1])).rows.length === 1);
+ok('student cannot see classmates\' profiles', (await as(S1, `select * from profiles where id = $1`, [pS2])).rows.length === 0);
+await su(`update classes set archived = true where id = $1`, [class2]);
+ok('an archived class cannot be joined', !!(await as(S1, `select * from public.join_class($1)`, [code2])).error);
+await su(`update classes set archived = false where id = $1`, [class2]);
+ok('teacher cannot join their own class as a student', !!(await as(T1, `select * from public.join_class($1)`, [code1])).error);
+
+console.log('\nhomework with deadlines');
+const a1 = await as(T1, `insert into assignments (class_id, created_by, kind, title, instructions, min_words, due_at) values ($1, $2, 'writing', 'My weekend', 'Write 120 words', 100, now() + interval '7 days') returning id`, [class1, pT1]);
+ok('teacher sets writing homework with a deadline', !a1.error, a1.error || '');
+const a2 = await as(T1, `insert into assignments (class_id, created_by, kind, title, due_at) values ($1, $2, 'speaking', 'Describe your town', now() + interval '3 days') returning id`, [class1, pT1]);
+const aW = a1.rows[0]?.id, aS = a2.rows[0]?.id;
+ok('teacher cannot set homework for another teacher\'s class', !!(await as(T1, `insert into assignments (class_id, created_by, kind, title) values ($1, $2, 'writing', 'x')`, [class2, pT1])).error);
+ok('student cannot create homework', !!(await as(S1, `insert into assignments (class_id, created_by, kind, title) values ($1, $2, 'writing', 'x')`, [class1, pS1])).error);
+ok('student sees the homework of their class', (await as(S1, `select id from assignments`)).rows.length === 2);
+ok('student in another class sees none of it', (await as(S3, `select id from assignments where class_id = $1`, [class1])).rows.length === 0);
+ok('student cannot change a deadline', (await as(S1, `update assignments set due_at = now() + interval '30 days' where id = $1`, [aW])).count === 0);
+
+console.log('\nsubmissions: writing and speaking');
+const w = await as(S1, `insert into submissions (assignment_id, student_id, body, words) values ($1, $2, 'On Saturday I went to the market with my sister.', 10) returning id, status`, [aW, pS1]);
+ok('student submits writing', !w.error && w.rows[0]?.status === 'submitted', w.error || '');
+const subW = w.rows[0]?.id;
+ok('student cannot submit in another student\'s name', !!(await as(S2, `insert into submissions (assignment_id, student_id, body) values ($1, $2, 'fake')`, [aS, pS1])).error);
+ok('student outside the class cannot submit', !!(await as(S3, `insert into submissions (assignment_id, student_id, body) values ($1, $2, 'x')`, [aW, pS3])).error);
+ok('student cannot give themself a score on insert', (await as(S2, `insert into submissions (assignment_id, student_id, body, words) values ($1, $2, 'x', 1) returning score`, [aW, pS2])).rows[0]?.score == null);
+ok('student cannot grade their own work', !!(await as(S1, `update submissions set score = 100 where id = $1`, [subW])).error);
+ok('classmates cannot read each other\'s work', (await as(S2, `select * from submissions where id = $1`, [subW])).rows.length === 0);
+await su(`insert into storage.objects (bucket_id, name) values ('recordings', $1), ('recordings', $2)`, [`${S1}/${aS}/answer.webm`, `${S2}/${aS}/answer.webm`]);
+ok('speaking must point at the student\'s own folder', !!(await as(S1, `insert into submissions (assignment_id, student_id, recording_bucket, recording_path) values ($1, $2, 'recordings', $3)`, [aS, pS1, `${S2}/${aS}/answer.webm`])).error);
+const sp = await as(S1, `insert into submissions (assignment_id, student_id, recording_bucket, recording_path, duration_seconds) values ($1, $2, 'recordings', $3, 42) returning id`, [aS, pS1, `${S1}/${aS}/answer.webm`]);
+ok('student submits a speaking recording', !sp.error, sp.error || '');
+const subS = sp.rows[0]?.id;
+ok('student may resubmit before grading', (await as(S1, `update submissions set body = 'On Saturday I went to the big market with my sister.', words = 11 where id = $1`, [subW])).count === 1);
+
+console.log('\nteacher review and feedback');
+ok('teacher reads the writing of their student', (await as(T1, `select body from submissions where id = $1`, [subW])).rows.length === 1);
+ok('teacher can open the student\'s recording', (await as(T1, `select name from storage.objects where name = $1`, [`${S1}/${aS}/answer.webm`])).rows.length === 1);
+ok('teacher cannot open a recording not attached to their homework', (await as(T1, `select name from storage.objects where name = $1`, [`${S2}/${aS}/answer.webm`])).rows.length === 0);
+ok('another teacher cannot read the work', (await as(T2, `select * from submissions where id = $1`, [subW])).rows.length === 0);
+ok('another teacher cannot open the recording', (await as(T2, `select name from storage.objects where name = $1`, [`${S1}/${aS}/answer.webm`])).rows.length === 0);
+const g = await as(T1, `update submissions set score = 78, feedback = 'Good past tense. Check articles.' where id = $1 returning status, graded_by`, [subW]);
+ok('teacher grades with feedback', !g.error && g.rows[0]?.status === 'graded' && g.rows[0]?.graded_by === pT1, g.error || '');
+ok('teacher cannot change the student\'s text', !!(await as(T1, `update submissions set body = 'changed' where id = $1`, [subW])).error);
+ok('another teacher cannot grade', (await as(T2, `update submissions set score = 10 where id = $1`, [subS])).count === 0);
+ok('student sees the score and feedback', (await as(S1, `select score, feedback from submissions where id = $1`, [subW])).rows[0]?.score === 78);
+ok('student cannot change graded work', !!(await as(S1, `update submissions set body = 'new' where id = $1`, [subW])).error);
+ok('student cannot withdraw graded work', (await as(S1, `delete from submissions where id = $1`, [subW])).count === 0);
+
+console.log('\nleaving and removing');
+ok('teacher removes a student from the class', (await as(T1, `delete from class_members where class_id = $1 and student_id = $2`, [class1, pS2])).count === 1);
+ok('a removed student no longer sees the homework', (await as(S2, `select * from assignments where class_id = $1`, [class1])).rows.length === 0);
+ok('anon sees nothing', !!(await as(null, `select * from classes`)).error || (await as(null, `select * from classes`)).rows.length === 0);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

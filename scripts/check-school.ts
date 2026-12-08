@@ -1,0 +1,24 @@
+// Pure helpers of the school client (codes, word counts, audio types, recording paths, deadlines, error messages).
+import { normCode, isCodeShape, wordCount, audioType, recordingPath, dueState, friendly } from '../src/school';
+let pass = 0, fail = 0;
+const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
+ok(normCode(' k7mp-2qxa ') === 'K7MP2QXA', 'codes are normalised (case, spaces, dashes)');
+ok(isCodeShape('K7MP2QXA') && !isCodeShape('K7MP2QX') && !isCodeShape('K7MP2QXO') && !isCodeShape('K7MP2QX1'), 'code shape matches the database rule (no O, I, 0, 1)');
+ok(wordCount('On Saturday I went to the market.') === 7 && wordCount('  ') === 0 && wordCount("It's a well-known café") === 3 + 1, 'word count');
+ok(audioType('audio/webm;codecs=opus') === 'audio/webm' && audioType('audio/x-m4a') === 'audio/mp4' && audioType('audio/mpeg') === 'audio/mpeg', 'audio types accepted by the bucket');
+ok(audioType('image/png') === null && audioType('') === null, 'other file types refused');
+const id = '3f2b1c4d-1111-4222-8333-944455556666';
+const path = recordingPath('user_2abc', id, 'audio/webm');
+ok(path.startsWith('user_2abc/' + id + '/answer-') && path.endsWith('.webm'), 'recording path starts with the owner\'s folder (required by storage policy)');
+ok(recordingPath('user_2abc', id, 'audio/mp4').endsWith('.m4a'), 'm4a extension');
+let threw = false; try { recordingPath('../evil', id, 'audio/webm'); } catch { threw = true; }
+ok(threw, 'path traversal in the account id is refused');
+threw = false; try { recordingPath('user_2abc', 'x/../y', 'audio/webm'); } catch { threw = true; }
+ok(threw, 'invalid homework id is refused');
+const now = Date.parse('2026-12-09T10:00:00Z');
+ok(dueState(null, now) === 'none' && dueState('2026-12-08T10:00:00Z', now) === 'late' && dueState('2026-12-10T09:00:00Z', now) === 'soon' && dueState('2026-12-20T10:00:00Z', now) === 'open', 'deadline states');
+ok(/No class with this code/.test(friendly({ message: 'class code not found' })), 'friendly: wrong code');
+ok(/permission/.test(friendly({ message: 'new row violates row-level security policy' })), 'friendly: RLS refusal');
+ok(/already been graded/.test(friendly({ message: 'this work has already been graded' })), 'friendly: graded');
+console.log(`school: ${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);
