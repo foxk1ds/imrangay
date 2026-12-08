@@ -14,6 +14,8 @@
 // IMPORTANT: item difficulties are expert-assigned, not statistically calibrated.
 // Results are estimates and are labelled as such. This is not IRT/Rasch scoring.
 // =============================================================================
+import { VOCAB_BY_LEVEL, TOPIC_KEYS } from './vocabLevels';
+import { SENSE_WORDS, SENSE_SET } from './vocabSenses';
 
 export type Cefr = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export const CEFR: Cefr[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -567,4 +569,111 @@ export function computePlacement(answers: PAns[], writing: WritingEval | null): 
   if (belowA1) limitations.unshift('Fewer than the required A1 answers were correct, so A1 is shown as a starting point rather than a confirmed level.');
   if (shortTest) limitations.unshift(`Only ${n} questions were answered; the estimate needs at least ${RULES.minItems}.`);
   return { v: 2, cefr, belowA1, confidence, confidenceNote, nearNext, skills, writing, byLevel, strengths, weaknesses, recommendations: rec, limitations, items: n, skippedListening };
+}
+
+// ------------------------------------------------------------------ vocabulary profile
+// Which LEVEL UP topic words the learner used, grouped by the level where each word is first taught.
+// It describes the words in this text only; it is not a measure of the learner's overall level.
+export interface VocabProfile { found: Record<Cefr, string[]>; estimate: Cefr | null; suggest: string[]; unclear: string[] }
+const IRREG: Record<string, string[]> = {
+  go: ['went', 'gone', 'goes'], do: ['did', 'done', 'does'], have: ['had', 'has'], get: ['got', 'gotten'], take: ['took', 'taken'],
+  make: ['made'], give: ['gave', 'given'], come: ['came'], bring: ['brought'], catch: ['caught'], fall: ['fell', 'fallen'],
+  keep: ['kept'], feed: ['fed'], lose: ['lost'], win: ['won'], hold: ['held'], lend: ['lent'], draw: ['drew', 'drawn'],
+  overcome: ['overcame'], run: ['ran'], set: ['set'], put: ['put'], cut: ['cut'], read: ['read'], spell: ['spelt'], drive: ['drove', 'driven'],
+  ride: ['rode', 'ridden'], swim: ['swam', 'swum'], pay: ['paid'], buy: ['bought'], find: ['found'], begin: ['began', 'begun'],
+  stick: ['stuck'], sleep: ['slept'], leave: ['left'], fly: ['flew', 'flown'], choose: ['chose', 'chosen'], speak: ['spoke', 'spoken'],
+  undermine: ['undermined'], underpin: ['underpinned'], outweigh: ['outweighed'], split: ['split'], lay: ['laid'], sell: ['sold']
+};
+const VOWEL = /[aeiou]/;
+// British spelling is taught; the common American spelling is also recognised.
+function spellings(w: string): string[] {
+  const out = new Set([w]);
+  if (/our/.test(w) && !/^(our|four|hour|pour|tour|your|sour)/.test(w)) out.add(w.replace(/our/g, 'or'));
+  if (/is(e|ed|es|ing|ation|ations)$/.test(w) && w.length > 5) out.add(w.replace(/is(e|ed|es|ing|ation|ations)$/, 'iz$1'));
+  if (/yse$/.test(w)) out.add(w.replace(/yse$/, 'yze'));
+  if (/[^aeiou]tre$/.test(w)) out.add(w.replace(/tre$/, 'ter'));
+  if (w === 'practise') out.add('practice');
+  if (w === 'grey') out.add('gray');
+  if (w.includes('ageing')) out.add(w.replace('ageing', 'aging'));
+  return [...out];
+}
+// Regular and common irregular forms of one word: plural, -s, -ed, -ing, comparative-free.
+function forms(w: string): string[] {
+  const out = new Set<string>();
+  for (const b of spellings(w)) {
+    out.add(b); out.add(b + 's'); (IRREG[b] || []).forEach(x => out.add(x));
+    if (/(s|x|z|ch|sh|o)$/.test(b)) out.add(b + 'es');
+    if (/[^aeiou]y$/.test(b)) { const st = b.slice(0, -1); out.add(st + 'ies'); out.add(st + 'ied'); out.add(b + 'ing'); }
+    else if (/e$/.test(b)) { out.add(b + 'd'); out.add(b.slice(0, -1) + 'ing'); }
+    else {
+      out.add(b + 'ed'); out.add(b + 'ing');
+      // travel → travelled / travelling (British) and traveled / traveling (American); stop → stopped
+      if (/[^aeiou][aeiou][bdgklmnprt]$/.test(b) && VOWEL.test(b)) { const d = b + b.slice(-1); out.add(d + 'ed'); out.add(d + 'ing'); }
+    }
+  }
+  return [...out];
+}
+const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// A phrase counts with any form of its first word (the verb in "give up") or its last word (the noun in "bus stop").
+function phraseRe(p: string): RegExp {
+  const t = p.split(' ');
+  const alt = t.length === 1 ? forms(t[0]).map(esc)
+    : [...forms(t[0]).map(f => [f, ...t.slice(1)].map(esc).join('\\s+')), [...t.slice(0, -1), ''].map(esc).join('\\s+') + '(?:' + forms(t[t.length - 1]).map(esc).join('|') + ')'];
+  return new RegExp("(?:^|[^a-z'-])(?:" + alt.join('|') + ")(?![a-z'-])", 'i');
+}
+const VOCAB_RE: [Cefr, string, string, RegExp][] = CEFR.flatMap(l => Object.entries(VOCAB_BY_LEVEL[l]).flatMap(([topic, ws]) =>
+  ws.map(w => [l, topic, w, phraseRe(w)] as [Cefr, string, string, RegExp])));
+const SENSE_RE = SENSE_WORDS.map(sw => ({ ...sw, re: phraseRe(sw.word) }));
+export function vocabProfile(text: string, level: Cefr, context = ''): VocabProfile {
+  const t = ' ' + text.toLowerCase().replace(/[’]/g, "'") + ' ';
+  const found = Object.fromEntries(CEFR.map(l => [l, [] as string[]])) as Record<Cefr, string[]>;
+  const all = new Set<string>();
+  // words with several meanings are handled below, sentence by sentence
+  for (const [l, , w, re] of VOCAB_RE) if (!SENSE_SET.has(w) && re.test(t)) { found[l].push(w); all.add(w); }
+  const unclear: string[] = [];
+  const sentences = text.replace(/[’]/g, "'").split(/[.!?;:]+\s+|\n+/).filter(x => x.trim());
+  for (const sw of SENSE_RE) {
+    for (const sent of sentences) {
+      if (!sw.re.test(' ' + sent + ' ')) continue;
+      all.add(sw.word);
+      const hits = sw.senses.filter(se => se.cues.some(c => c.test(sent)));
+      if (hits.length === 1) { const label = `${sw.word} (${hits[0].meaning})`; if (!found[hits[0].level].includes(label)) found[hits[0].level].push(label); }
+      else if (!unclear.includes(sw.word)) unclear.push(sw.word);
+    }
+  }
+  // a word whose meaning was clear in one sentence is not also listed as unclear
+  const clear = new Set(CEFR.flatMap(l => found[l]).map(x => x.split(' (')[0]));
+  for (let i = unclear.length - 1; i >= 0; i--) if (clear.has(unclear[i])) unclear.splice(i, 1);
+  // Only a level with at least two different words counts: one advanced word can be luck or copied from the task.
+  let est = -1;
+  for (let i = CEFR.length - 1; i >= 0 && est < 0; i--) if (found[CEFR[i]].length >= 2) est = i;
+  // Suggestions: words of the learner's own level from the topic closest to this task and text.
+  const STOP = new Set(['about', 'your', 'with', 'that', 'this', 'have', 'from', 'what', 'they', 'there', 'their', 'would', 'write', 'words', 'which', 'some', 'more', 'will', 'when', 'were', 'been', 'also', 'into', 'like',
+    'friend', 'friends', 'time', 'make', 'think', 'online', 'people', 'good', 'other', 'english', 'level', 'example', 'give', 'reasons', 'should']);
+  const cut = (w: string) => w.slice(0, 5);
+  const ctxText = ' ' + (context + ' ' + text).toLowerCase() + ' ';
+  const ctxWords = new Set(((context + ' ' + text).toLowerCase().match(/[a-z']{4,}/g) || []).filter(w => !STOP.has(w)).map(cut));
+  const topics = Object.entries(VOCAB_BY_LEVEL[level]);
+  const score = (id: string) => {
+    const [title, words] = (TOPIC_KEYS[id] || '|').split('|');
+    const set = (x: string) => new Set(x.split(' ').filter(w => w.length >= 4 && !STOP.has(w)).map(cut));
+    const ti = set(title), wo = set(words); let n = 0;
+    ctxWords.forEach(w => { n += ti.has(w) ? 3 : wo.has(w) ? 1 : 0; });
+    // whole phrases from the topic that appear in the task ("get up", "have breakfast") are strong evidence
+    for (const w of (VOCAB_BY_LEVEL[level][id] || [])) if (w.includes(' ') && ctxText.includes(w)) n += 2;
+    return n;
+  };
+  // Opinion and argument topics are useful for any writing task: use them when no topic clearly matches.
+  const general = (id: string) => /opinion|argument|debate|critical|discussion|essay/.test(id) ? 1 : 0;
+  const ranked = topics.map(([id, ws]) => ({ id, ws, sc: score(id) })).sort((a, b) => b.sc - a.sc || general(b.id) - general(a.id) || a.id.localeCompare(b.id));
+  if (ranked.length && ranked[0].sc < 2) ranked.sort((a, b) => general(b.id) - general(a.id) || b.sc - a.sc);
+  const usable = (w: string) => !all.has(w) && w.split(' ').length <= 3;
+  const suggest: string[] = [];
+  const pick = (ws: string[], max = 6) => { for (const w of ws) if (suggest.length < max && usable(w) && !suggest.includes(w)) suggest.push(w); };
+  // up to three words from each of the two closest topics, so one wrong guess does not fill the list
+  if (ranked.length) pick(ranked[0].ws, 3);
+  if (ranked.length > 1 && ranked[1].sc > 0) pick(ranked[1].ws, 6);
+  if (ranked.length) pick(ranked[0].ws, 6);
+  if (suggest.length < 6) { const flat = topics.flatMap(([, ws]) => ws); const k = text.length % Math.max(1, flat.length); pick([...flat.slice(k), ...flat.slice(0, k)]); }
+  return { found, estimate: est >= 0 ? CEFR[est] : null, suggest: suggest.slice(0, 6), unclear };
 }

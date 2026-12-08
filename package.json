@@ -16,8 +16,9 @@
     "test:placement": "tsx scripts/check-placement.ts",
     "test:db": "node supabase/tests/rls.test.mjs",
     "db:seed": "tsx supabase/export-seed.ts",
-    "test": "npm run test:content && npm run test:british && npm run test:topics && npm run test:placement && npm run test:db",
-    "test:british": "tsx scripts/check-british.ts"
+    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:topics && npm run test:placement && npm run test:db",
+    "test:british": "tsx scripts/check-british.ts",
+    "test:vocab": "tsx scripts/check-vocab.ts"
   },
   "dependencies": {
     "@clerk/react": "^6.20.0",

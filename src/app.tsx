@@ -4,6 +4,7 @@ import { CLERK_ON } from './clerk';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
+import { vocabProfile } from './assessment';
 import { MOCK_EXAMS, questionsOf, bandFor, SPEAKING_CRITERIA, SPEAKING_HINT } from './mockExams';
 import type { Topic, TQ, LevelMock, TSkill } from './topics/types';
 import { TOPIC_TEST_SIZE, SKILL_NAME } from './topics/types';
@@ -1942,7 +1943,7 @@ function StaffHome() {
   return (
     <Page eyebrow="Staff overview" title={`${me.role} console`} subtitle={`Signed in as ${me.name}. Everything that needs your attention is one click away.`}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {me.role === 'Teacher' && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile('Students', students.length, 'users')}</>}
+        {me.role === 'Teacher' && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile(CLOUD_ON ? 'Students' : 'Students here', students.length, 'users')}</>}
         {me.role === 'Moderator' && <>{tile('Open reports', open.length, 'flag')}{tile('Photos pending', photos.length, 'image')}{tile('Hidden posts', s.posts.filter((p: Post) => p.hidden).length, 'eyeoff')}{tile('Students', students.length, 'users')}</>}
         {me.role === 'Admin' && <>{tile('Applications', apps.length, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
       </div>
@@ -2002,11 +2003,11 @@ function StaffHome() {
         </div>
       </div>
 
-      <div className="card">
+      {me.role !== 'Teacher' && <div className="card">
         <div className="card-head"><h2 className="h2">Recent platform activity</h2><button className="link small" onClick={() => go(me.role === 'Admin' ? 'admin' : 'moderation')}>Audit log</button></div>
         {s.audit.length ? <div>{s.audit.slice(0, 6).map((a: any, i: number) => <div key={i} className="audit-row"><time>{timeAgo(a.t)}</time><span>{a.text}</span></div>)}</div>
           : <p className="muted small">No staff activity recorded yet. Actions on reports, profiles and roles are logged here.</p>}
-      </div>
+      </div>}
     </Page>
   );
 }
@@ -2439,6 +2440,21 @@ function PlacementWriting() {
         </div>
       </div>
     </Page>
+  );
+}
+function VocabFeedback({ text, level, context = '' }: { text: string; level: Cefr; context?: string }) {
+  const v = useMemo(() => vocabProfile(text, level, context), [text, level, context]);
+  const used = LEVELS.filter(l => v.found[l].length);
+  return (
+    <div className="crit-row flex flex-col gap-1">
+      <div className="flex justify-between gap-2 flex-wrap"><b className="small">Vocabulary by level</b>{v.estimate && <span className="pill">several words up to {v.estimate}</span>}</div>
+      {used.length
+        ? used.map(l => <div key={l} className="tiny" style={{ overflowWrap: 'anywhere' }}><LvChip l={l} /> <span className={LI(l) > LI(level) ? '' : 'muted'}>{v.found[l].join(', ')}</span>{LI(l) > LI(level) ? <b> · above your level: good that you are trying these words</b> : null}</div>)
+        : <div className="muted tiny">No words from the LEVEL UP topic lists were found yet.</div>}
+      {v.unclear.length > 0 && <div className="muted tiny" style={{ overflowWrap: 'anywhere' }}>Not counted, because the meaning is not clear from the sentence: {v.unclear.join(', ')}</div>}
+      {v.suggest.length > 0 && <div className="tiny" style={{ overflowWrap: 'anywhere' }}>Words for your level you could use here: <b>{v.suggest.join(', ')}</b></div>}
+      <div className="muted tiny">This shows the words in this text only, not your overall level. It counts words taught in LEVEL UP topics A1–C2 (British spelling; American spelling is also recognised). Everyday words such as "go" or "good" are not counted. Words with several meanings are counted only when the sentence shows which meaning you used. Treat it as a guide.</div>
+    </div>
   );
 }
 function WritingFeedback({ w }: { w: WritingEval }) {
@@ -3752,6 +3768,7 @@ function WritingPractice() {
           <div className="flex flex-col gap-2">
             <p className="small">Estimated level for this text: <b>{res.estimate || 'below A1'}</b> <span className="muted">(automatic, low confidence)</span></p>
             <WritingFeedback w={res} />
+            <VocabFeedback text={text} level={me.level} context={task.title + ' ' + task.prompt + ' ' + task.keywords.join(' ')} />
             <p className="muted tiny">The automatic check counts features such as length, linking words, word variety and sentence structure. It cannot judge meaning or accuracy like a teacher.</p>
           </div>
         )}
@@ -5394,7 +5411,7 @@ function StudentDb() {
   }
   const dt = (t: number) => t ? fmtDate(t) : '—';
   return (
-    <Page eyebrow="Records" title="Student database" subtitle="Capability-aware: when the shared database is available every viewer sees the same records; otherwise this browser's data is used.">
+    <Page eyebrow="Records" title="Student database" subtitle={CLOUD_ON ? 'All students on the platform: levels, test results, Writing and Speaking.' : 'Students whose data is saved in this browser. Students on other devices appear here once the shared database is connected.'}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="row">
           <span className={'pill ' + (SYNC_TONE[dbx.sync] || '')} role="status">{SYNC_TXT[dbx.sync] || SYNC_TXT.off}</span>
@@ -6046,7 +6063,11 @@ function App() {
   useEffect(() => {
     if (!me) return;
     if (s.onboard === me.id) d({ type: 'onboardDone' });
-    if (me.role === 'Student' && !me.placed && askedTest.current !== me.id) { askedTest.current = me.id; setAskTest(true); }
+    // Ask once per browser session (not on every reload), and never on top of a test page.
+    const askKey = 'levelup-asked-test-' + me.id;
+    let asked = false; try { asked = sessionStorage.getItem(askKey) === '1'; sessionStorage.setItem(askKey, '1'); } catch { /* private mode */ }
+    const onTest = /^#(test|learn\/)/.test(location.hash);
+    if (me.role === 'Student' && !me.placed && askedTest.current !== me.id && !asked && !onTest) { askedTest.current = me.id; setAskTest(true); }
   }, [s.onboard, me && me.id]);
   const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav({ tab, param }); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   // A page this role may not open (or an unknown page) shows Home: also put #home in the address bar,
@@ -6095,7 +6116,7 @@ function App() {
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
           <p className="muted">{me.test && me.test.status === 'running'
             ? 'Your answers are saved. Pick up where you stopped, or come back to it later.'
-            : 'A short adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–40 minutes.'}</p>
+            : 'An adaptive test — grammar, vocabulary, reading, listening and a little writing — sets your starting level from A1 to C2, and Learn opens the right lessons. About 25–40 minutes; you can save and finish it later.'}</p>
           <div className="modal-actions">
             <Btn onClick={() => setAskTest(false)}>Later</Btn>
             <Btn kind="p" onClick={() => { if (!(me.test && me.test.status === 'running')) d({ type: 'testStart' }); setAskTest(false); go('test'); }}>{me.test && me.test.status === 'running' ? 'Continue now' : 'Start the test now'}</Btn>
