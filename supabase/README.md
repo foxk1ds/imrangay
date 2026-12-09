@@ -1,7 +1,7 @@
 # LEVEL UP · Supabase
 
 Status: **schema, security policies, tests and client code are ready; no live Supabase project is connected yet.**
-Until `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, the app keeps all data in the browser (localStorage), as before.
+The app connects to the LEVEL UP project (`psoqccybdsclqxgfexle`) by default: its URL and publishable key are written in `src/cloud.ts` (both are public by design; Row Level Security protects the data). `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` override them, and `VITE_SUPABASE_URL=off` keeps all data in the browser (localStorage) only.
 
 ## What is here
 
@@ -40,7 +40,7 @@ School system (migration 4):
 4. Supabase → SQL Editor: run **all four** files in `migrations/` in order (`…0001`, `…0002`, `…0003`, `…0004`), then `seed.sql`.
    The storage file needs the Storage schema, which every Supabase project has.
 5. Storage: upload the six files from `public/books/` into the `book-files` bucket (optional — the app also serves them itself).
-6. Vercel → Project → Settings → Environment Variables: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, then redeploy.
+6. Only for a different Supabase project: Vercel → Project → Settings → Environment Variables: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, then redeploy.
 
 7. **Teacher roles in the database.** Teachers are approved in Clerk (user → Metadata → public: `{"role": "Teacher"}`).
    To copy that role into the database automatically, open Clerk → **Sessions → Customize session token** and add

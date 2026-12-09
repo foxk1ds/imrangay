@@ -6,8 +6,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const env = ((import.meta as any).env || {}) as Record<string, string | undefined>;
-export const SUPABASE_URL = String(env.VITE_SUPABASE_URL || '');
-export const SUPABASE_KEY = String(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY || '');
+// Default project: LEVEL UP on Supabase. Both values are public by design (the publishable key ships to every browser,
+// like the Clerk publishable key); what each user may read or write is enforced by Row Level Security in the database.
+// Env variables override them; set VITE_SUPABASE_URL to "off" to run without the database.
+const DEFAULT_URL = 'https://psoqccybdsclqxgfexle.supabase.co';
+const DEFAULT_KEY = 'sb_publishable_h8A1j4dX2luf3Vq352NxBg_1l6cy8SD';
+const ENV_URL = String(env.VITE_SUPABASE_URL || '');
+export const SUPABASE_URL = ENV_URL === 'off' ? '' : ENV_URL || DEFAULT_URL;
+export const SUPABASE_KEY = ENV_URL === 'off' ? '' : String(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY || (ENV_URL ? '' : DEFAULT_KEY));
 // a service-role key must never reach the browser: refuse to start if one is configured by mistake
 const looksSecret = /^sb_secret_/.test(SUPABASE_KEY) || /"role"\s*:\s*"service_role"/.test(decodeJwtPayload(SUPABASE_KEY));
 export const CLOUD_ON = /^https:\/\/[^/]+$/.test(SUPABASE_URL.replace(/\/$/, '')) && !!SUPABASE_KEY && !looksSecret;
