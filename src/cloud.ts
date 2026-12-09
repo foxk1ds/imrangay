@@ -47,7 +47,14 @@ export async function ensureProfile(sb: SupabaseClient, u: CloudUser): Promise<s
   if (found.error) throw found.error;
   if (found.data) return found.data.id as string;
   const made = await sb.from('profiles').insert({ clerk_id: u.clerkId, display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).select('id').single();
-  if (made.error) throw made.error;
+  if (made.error) {
+    // first sign-in: another part of the page may have created the profile a moment earlier (unique clerk_id)
+    if ((made.error as any).code === '23505') {
+      const again = await sb.from('profiles').select('id').eq('clerk_id', u.clerkId).maybeSingle();
+      if (!again.error && again.data) return again.data.id as string;
+    }
+    throw made.error;
+  }
   return made.data.id as string;
 }
 

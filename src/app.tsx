@@ -5975,9 +5975,10 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
   const [name, setName] = useState('');
   const [lvl, setLvl] = useState('');
   const [members, setMembers] = useState<Member[]>([]);
-  const cls = classes.find(c => c.id === sel) || null;
-  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [sel, classes.length]);
   const mine = classes.filter(c => c.teacher_id === pid);
+  // the chosen class, or the teacher's first class when none is chosen yet (for example after a reload)
+  const cls = mine.find(c => c.id === sel) || mine[0] || null;
+  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [cls && cls.id, classes.length]);
   return (
     <>
       <div className="card flex flex-col gap-3">
@@ -5993,7 +5994,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
       {!mine.length ? <div className="card"><Empty icon="users" title="No classes yet" text="Create your first class above. Students join it with the 8-character code." /></div> : (
         <div className="flex flex-col gap-3">
           <div className="row flex-wrap" role="tablist" aria-label="Your classes">
-            {mine.map(c => <Btn key={c.id} kind={c.id === sel ? 'p' : 'g'} className="btn-sm" onClick={() => setSel(c.id)} aria-pressed={c.id === sel}>{c.name}{c.archived ? ' (archived)' : ''}</Btn>)}
+            {mine.map(c => <Btn key={c.id} kind={cls && c.id === cls.id ? 'p' : 'g'} className="btn-sm" onClick={() => setSel(c.id)} aria-pressed={!!cls && c.id === cls.id}>{c.name}{c.archived ? ' (archived)' : ''}</Btn>)}
           </div>
           {cls && <>
             <div className="card flex flex-col gap-2">
