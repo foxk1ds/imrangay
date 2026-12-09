@@ -11,3 +11,4 @@ export function levelNote(level: unknown): string;
 export function cyrillicShare(text: string): number;
 export function finishReply(text: string): { text: string; redirected: boolean };
 export function splitHtml(text: string): { text: string; html: string | null };
+export const TEACHER_MODE: string;

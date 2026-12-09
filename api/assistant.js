@@ -4,7 +4,7 @@
 // and each user is rate-limited. If anything is missing the browser falls back to the built-in assistant.
 // The assistant is an English tutor only: see ./_tutor.js.
 import { createPublicKey, verify as verifySig } from 'node:crypto';
-import { SYSTEM, PROJECT_RULES, REDIRECT, classify, isProject, cleanLevel, levelNote, cyrillicShare, finishReply, splitHtml } from './_tutor.js';
+import { SYSTEM, PROJECT_RULES, REDIRECT, classify, isProject, cleanLevel, levelNote, cyrillicShare, finishReply, splitHtml, TEACHER_MODE } from './_tutor.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 const DEFAULT_PK = 'pk_test_d2FybS1yYXktNzUzOC5jbGVyay5hY2NvdW50cy5kZXYk'; // same public key as src/clerk.ts
@@ -32,7 +32,8 @@ async function keyFor(kid) {
   }
   const jwk = jwks.find(k => k.kid === kid); return jwk ? createPublicKey({ key: jwk, format: 'jwk' }) : null;
 }
-export async function verifyClerkToken(token, origin) {
+/** Verified Clerk session claims, or null. */
+export async function verifyClerkClaims(token, origin) {
   if (!ISSUER || !token) return null;
   const parts = token.split('.'); if (parts.length !== 3) return null;
   let head, body; try { head = JSON.parse(b64url(parts[0])); body = JSON.parse(b64url(parts[1])); } catch { return null; }
@@ -42,8 +43,13 @@ export async function verifyClerkToken(token, origin) {
   const now = Math.floor(Date.now() / 1000);
   if (body.iss !== ISSUER || typeof body.exp !== 'number' || body.exp < now - 5 || (body.nbf && body.nbf > now + 5) || !body.sub) return null;
   if (body.azp && origin && body.azp !== origin) return null;
-  return body.sub;
+  return body;
 }
+export async function verifyClerkToken(token, origin) { const c = await verifyClerkClaims(token, origin); return c ? c.sub : null; }
+// Only staff may use the AI assistant for now: the Gemini API terms do not cover users under 18, and student-facing AI
+// stays off until a provider and its terms are approved for school use. The role comes from the signed Clerk session
+// claim levelup_role (public metadata, which only the server-side Clerk API can change), never from the request body.
+export const AI_ROLES = ['Teacher', 'Admin'];
 
 // ---------- best-effort per-user rate limit (per server instance) ----------
 const hits = new Map(), projectHits = new Map();
@@ -72,9 +78,11 @@ export default async function handler(req, res) {
   if (origin && origin.replace(/^https?:\/\//, '') !== host) return res.status(403).json({ error: 'origin' });
 
   const auth = String(req.headers.authorization || '');
-  let user = null;
-  try { user = await verifyClerkToken(auth.startsWith('Bearer ') ? auth.slice(7) : '', origin || null); } catch { user = null; }
-  if (!user) return res.status(401).json({ error: 'sign_in' });
+  let claims = null;
+  try { claims = await verifyClerkClaims(auth.startsWith('Bearer ') ? auth.slice(7) : '', origin || null); } catch { claims = null; }
+  if (!claims) return res.status(401).json({ error: 'sign_in' });
+  if (AI_ROLES.indexOf(String(claims.levelup_role || '')) < 0) return res.status(403).json({ error: 'teachers_only' });
+  const user = claims.sub;
   if (!allow(user)) return res.status(429).json({ error: 'rate_limited' });
 
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : (req.body || {});
@@ -91,7 +99,7 @@ export default async function handler(req, res) {
   if (project && !allow(user, projectHits, PROJECT_LIMIT)) return res.status(429).json({ error: 'project_limit' });
 
   const note = taskNote(body.task);
-  const system = [SYSTEM, levelNote(cleanLevel(body.level)), project ? PROJECT_RULES : '', note].filter(Boolean).join('\n\n');
+  const system = [SYSTEM, TEACHER_MODE, project ? PROJECT_RULES : '', note].filter(Boolean).join('\n\n');
   const payload = sys => ({
     systemInstruction: { parts: [{ text: sys }] },
     contents: msgs.map(m => ({ role: m.role, parts: [{ text: m.text }] })),

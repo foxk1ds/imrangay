@@ -82,8 +82,8 @@ const ISSUER = 'https://' + Buffer.from(PK.replace(/^pk_test_/, ''), 'base64').t
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const jwk = { ...(publicKey.export({ format: 'jwk' }) as any), kid: 'test-kid', alg: 'RS256', use: 'sig' };
 const b64 = (o: any) => Buffer.from(JSON.stringify(o)).toString('base64url');
-function token(sub: string) {
-  const head = b64({ alg: 'RS256', kid: 'test-kid', typ: 'JWT' }), body = b64({ iss: ISSUER, sub, exp: Math.floor(Date.now() / 1000) + 600 });
+function token(sub: string, role: string | null = 'Teacher') {
+  const head = b64({ alg: 'RS256', kid: 'test-kid', typ: 'JWT' }), body = b64({ iss: ISSUER, sub, exp: Math.floor(Date.now() / 1000) + 600, ...(role ? { levelup_role: role } : {}) });
   const sig = createSign('RSA-SHA256').update(head + '.' + body).sign(privateKey).toString('base64url');
   return `${head}.${body}.${sig}`;
 }
@@ -102,12 +102,12 @@ let script: string[] = [];
 const handler = (await import('../api/assistant.js')).default;
 
 let n = 0;
-async function ask(text: string, opts: { level?: any; reply?: string[]; auth?: boolean } = {}) {
+async function ask(text: string, opts: { level?: any; reply?: string[]; auth?: boolean; role?: string | null } = {}) {
   calls = []; script = opts.reply ? [...opts.reply] : [];
   const out: any = { code: 0, json: null, headers: {} };
   const res: any = { setHeader: (k: string, v: string) => { out.headers[k] = v; }, status(c: number) { out.code = c; return res; }, json(j: any) { out.json = j; return res; } };
   const headers: any = { host: 'lvlup.test' };
-  if (opts.auth !== false) headers.authorization = 'Bearer ' + token('user_tutor_' + (++n));
+  if (opts.auth !== false) headers.authorization = 'Bearer ' + token('user_tutor_' + (++n), opts.role === undefined ? 'Teacher' : opts.role);
   await handler({ method: 'POST', headers, body: { messages: [{ role: 'user', text }], level: opts.level } }, res);
   return { ...out, calls };
 }
@@ -116,11 +116,17 @@ const sys = (c: any) => c.systemInstruction.parts[0].text as string;
 let r = await ask('Explain Present Perfect', { level: 'A2' });
 check('handler: Present Perfect answered by the model', r.code === 200 && r.calls.length === 1 && /Present Perfect/.test(r.json.text));
 check('handler: English-only rule in the system prompt', /Always write your whole reply in English/.test(sys(r.calls[0])));
-check('handler: real level A2 sent to the model', /level is A2/.test(sys(r.calls[0])));
+check('handler: teacher mode in the system prompt', /TEACHER MODE/.test(sys(r.calls[0])));
+check('handler: a level from the request body is ignored', !/level is A2/.test(sys(r.calls[0])));
 check('handler: normal answer size', r.calls[0].generationConfig.maxOutputTokens === 900);
 
-r = await ask('Explain gravity using B1 English');
-check('handler: no level → not invented', /not known/.test(sys(r.calls[0])) && !/level is [ABC][12]/.test(sys(r.calls[0])));
+// Student-facing AI is off (Gemini terms: 18+). The role comes from the signed token, never from the request.
+r = await ask('Explain Present Perfect', { role: 'Student' });
+check('handler: student token → 403 teachers_only, model not called', r.code === 403 && r.json.error === 'teachers_only' && r.calls.length === 0);
+r = await ask('Explain Present Perfect', { role: null });
+check('handler: token without a role → 403, model not called', r.code === 403 && r.calls.length === 0);
+r = await ask('Explain Present Perfect', { role: 'Admin' });
+check('handler: Admin token → answered', r.code === 200 && r.calls.length === 1);
 
 for (const q of ['Tell me today\'s political news', 'Write a business plan', 'Solve my physics homework', 'Расскажи последние новости', 'Бүгінгі жаңалықтарды айт']) {
   r = await ask(q);

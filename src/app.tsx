@@ -5,6 +5,7 @@ import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
 import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
 import type { SchoolClass, Member, Assignment, Submission } from './school';
+import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
@@ -738,13 +739,16 @@ function completeTask(s: State, id: string, itemId: string | null, correct: bool
 }
 
 // ---------- Редьюсер ----------
-const AUTH_FREE = ['clerkLogin', 'authClear', 'dismiss']; // sign-in happens only through Clerk
+const AUTH_FREE = ['clerkLogin', 'authClear', 'dismiss', 'wipeLocal']; // sign-in happens only through Clerk
 function reducer(s: State, a: Action): State {
   const me = s.users[s.meId];
   if (!me && AUTH_FREE.indexOf(a.type) < 0) return s;
+  if (!SOCIAL_ON && SOCIAL_ACTIONS.indexOf(a.type) >= 0) return ev(s, 'Messages, friends and the wall are turned off for now.', 'warn');
   switch (a.type) {
     case 'authClear': return { ...s, authMsg: null };
     case 'signout': return { ...s, meId: '', authMsg: null };
+    // Shared computers (school database connected): forget every account on this device after sign-out.
+    case 'wipeLocal': return s.meId ? s : { ...initialState(), meId: '' };
     case 'purgeLocal': {
       // Shared computers: after the account was saved to the shared database, keep only the public card of a signed-out
       // user on this device. Progress, mistakes, test results and texts come back from the database at the next sign-in.
@@ -1477,12 +1481,12 @@ function StaffHud() {
           {me.role === 'Teacher' && <>
             <button className="hud-action" onClick={() => go('speaking')}><Ic n="mic" s={15} /> Speaking queue {queue > 0 && <em>{queue}</em>}</button>
             <button className="hud-action quiet" onClick={() => go('database')}><Ic n="db" s={15} /> Students</button>
-            <button className="hud-action quiet" onClick={() => go('feed')}><Ic n="feed" s={15} /> Wall</button>
+            {SOCIAL_ON && <button className="hud-action quiet" onClick={() => go('feed')}><Ic n="feed" s={15} /> Wall</button>}
           </>}
           {me.role === 'Moderator' && <>
             <button className="hud-action" onClick={() => go('moderation')}><Ic n="shield" s={15} /> Reports {openReports > 0 && <em>{openReports}</em>}</button>
             <button className="hud-action quiet" onClick={() => go('moderation')}><Ic n="image" s={15} /> Photos {pendingPhotos > 0 && <em>{pendingPhotos}</em>}</button>
-            <button className="hud-action quiet" onClick={() => go('feed')}><Ic n="feed" s={15} /> Wall</button>
+            {SOCIAL_ON && <button className="hud-action quiet" onClick={() => go('feed')}><Ic n="feed" s={15} /> Wall</button>}
           </>}
           {me.role === 'Admin' && <>
             <button className="hud-action" onClick={() => go('admin')}><Ic n="sliders" s={15} /> Applications {apps > 0 && <em>{apps}</em>}</button>
@@ -1547,13 +1551,21 @@ function Header() {
 }
 
 // ---------- Navigation ----------
+// Social features (friends, private messages, the wall, the public leaderboard) are OFF until a moderated, database-backed
+// version exists: these pages kept their data only in one browser and had no review of what minors send each other.
+// The flag removes them from the menu and the routes, and the reducer refuses their actions (see SOCIAL_ACTIONS).
+const SOCIAL_ON = false;
+const SOCIAL_TABS = ['leaders', 'friends', 'people', 'chat', 'feed'];
+const SOCIAL_ACTIONS = ['post', 'comment', 'send', 'friend', 'react', 'freqAccept', 'freqDecline', 'freqCancel'];
+const socialOk = (tab: string) => SOCIAL_ON || SOCIAL_TABS.indexOf(tab) < 0;
 function navFor(role: Role): { id: string; label: string; icon: string }[] {
-  return navBase(role);
+  return navBase(role).filter(n => socialOk(n.id));
 }
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  return role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library'] : ids;
+  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library'] : ids), 'help'];
+  return all.filter(socialOk);
 }
 // Menu item that owns a page, so the right destination stays highlighted.
 function navOwner(role: Role, tab: string) {
@@ -1641,11 +1653,81 @@ function Nav() {
         );
       })}
       <div className="nav-foot">
+        <button className={'nav-i' + (tab === 'help' ? ' on' : '')} onClick={() => go('help')} aria-label="Help"><Ic n="quote" s={18} /><span>Help</span></button>
         <button className="nav-i" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`}><Ic n="mail" s={18} /><span>Inbox</span>{unread > 0 && <em>{unread}</em>}</button>
         <button className="nav-i" onClick={() => { d({ type: 'signout' }); go('home'); }} aria-label="Sign out"><Ic n="logout" s={18} /><span>Sign out</span></button>
       </div>
     </nav>
     </>
+  );
+}
+
+
+// ---------- Help ----------
+// Optional support address (VITE_SUPPORT_EMAIL). Without it the report is copied for the teacher or school administrator.
+const SUPPORT_EMAIL = String(((import.meta as any).env || {}).VITE_SUPPORT_EMAIL || '').trim();
+const HELP_CATS = ['Cannot sign in', 'A page does not work', 'Homework or grades', 'Voice recording', 'Wrong answer in a task', 'Something else'];
+function Help() {
+  const { me } = useApp();
+  const [cat, setCat] = useState(HELP_CATS[0]);
+  const [what, setWhat] = useState('');
+  const [copied, setCopied] = useState(false);
+  // Only technical facts are attached: no account name, e-mail, homework text or recordings.
+  const report = [`LEVEL UP problem report`, `Category: ${cat}`, `Role: ${me.role}`, `Page: ${location.hash || '#home'}`,
+    `Time: ${new Date().toISOString()}`, `Browser: ${navigator.userAgent.slice(0, 160)}`, `Screen: ${window.innerWidth}×${window.innerHeight}`, '', `What happened: ${what.trim() || '(not described)'}`].join('\n');
+  const copy = async () => { try { await navigator.clipboard.writeText(report); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch (e) { window.prompt('Copy this report:', report); } };
+  const staff = me.role !== 'Student';
+  return (
+    <Page eyebrow="Support" title="Help" subtitle="Quick answers, how to keep your account safe on school computers, and how to report a problem.">
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="card flex flex-col gap-2">
+          <h2 className="h2">Using a school computer</h2>
+          <ul className="small flex flex-col gap-1" style={{ paddingLeft: 18, listStyle: 'disc' }}>
+            <li>Always press <b>Sign out</b> when you finish. LEVEL UP then removes your data from this browser.</li>
+            <li>If you forget, you are signed out automatically after 30 minutes without activity.</li>
+            <li>Never let the browser save your password on a shared computer.</li>
+            <li>Your work is saved in the school database, so you can continue on another computer.</li>
+          </ul>
+        </div>
+        <div className="card flex flex-col gap-2">
+          <h2 className="h2">{staff ? 'For teachers' : 'For students'}</h2>
+          <ul className="small flex flex-col gap-1" style={{ paddingLeft: 18, listStyle: 'disc' }}>
+            {staff ? <>
+              <li><b>Classes</b>: create a class, share its 8-character code, set Writing or Speaking homework.</li>
+              <li><b>Speaking review</b> and <b>Classes</b>: listen, give a score out of 100 and a comment. The student sees it at once.</li>
+              <li><b>Student database</b>: results of your classes; <b>Export CSV</b> for your gradebook.</li>
+              <li>Teacher access is confirmed by the LEVEL UP administrator. Ask them if Classes asks you to join with a code.</li>
+            </> : <>
+              <li>Join your class in <b>Classes</b> with the code from your teacher.</li>
+              <li>Hand in Writing and Speaking homework there; your teacher's score and comment appear on the same card.</li>
+              <li><b>Learn</b> has lessons from A1 to C2; the placement test shows your approximate level.</li>
+              <li>Forgot your password or cannot sign in? Ask your teacher.</li>
+            </>}
+          </ul>
+        </div>
+      </div>
+      <div className="card flex flex-col gap-3">
+        <h2 className="h2">Report a problem</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="fld">What kind of problem?
+            <select className="inp" value={cat} onChange={e => setCat(e.target.value)}>{HELP_CATS.map(c => <option key={c}>{c}</option>)}</select>
+          </label>
+        </div>
+        <label className="fld">What happened?
+          <textarea className="inp" rows={4} maxLength={1500} value={what} onChange={e => setWhat(e.target.value)} placeholder="What did you do, and what went wrong? Please do not write passwords, phone numbers, addresses or other personal details." />
+        </label>
+        <p className="muted tiny">The report contains the category, your role, the page, the time and your browser. It does not include your name, e-mail, homework or recordings.</p>
+        <div className="row flex-wrap">
+          <Btn kind="p" icon="file" onClick={copy}>{copied ? 'Copied' : 'Copy report'}</Btn>
+          {SUPPORT_EMAIL && <a className="btn" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('LEVEL UP: ' + cat)}&body=${encodeURIComponent(report)}`}>Send by e-mail</a>}
+        </div>
+        <p className="muted tiny">{SUPPORT_EMAIL ? 'Or paste the copied report into a message to your teacher or school coordinator.' : 'Paste the copied report into a message to your teacher or school coordinator; they pass it to the LEVEL UP team.'}</p>
+      </div>
+      <div className="card flex flex-col gap-2">
+        <h2 className="h2">Your data</h2>
+        <p className="small">LEVEL UP stores your name, level, homework, grades and voice recordings in its database; sign-in is handled by Clerk. These services currently run outside Kazakhstan (database in the EU, sign-in service in the USA). Messages, friends and the wall are turned off. To correct or delete your data, ask your teacher or school coordinator.</p>
+      </div>
+    </Page>
   );
 }
 
@@ -1694,6 +1776,7 @@ async function cloudReply(text: string, history: any[], ctx: AiCtx, level: strin
     const task = it ? { level: it.level, skill: it.skill, q: it.q, options: it.options, answered: ctx.answered, explain: ctx.answered ? it.explain : undefined } : undefined;
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 75000); // HTML learning pages can take up to a minute
     const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task, level }), signal: ctl.signal }).finally(() => clearTimeout(tm));
+    if (r.status === 403) return { text: 'The AI assistant is available to teachers only.' };
     if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; CLOUD_AI_WHY = r.status === 503 ? 'service not configured' : 'service not deployed'; return null; }
     const j = await r.json().catch(() => null);
     if (r.status === 429 && j && j.error === 'project_limit') return { text: 'You have asked for several HTML pages this hour. Try again later; meanwhile I can help with grammar, vocabulary or writing.' };
@@ -1735,7 +1818,7 @@ function HtmlCard({ html }: { html: string }) {
 function Assistant() {
   const { ctx, go, me } = useApp();
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your LEVEL UP English Tutor. I help with grammar, vocabulary, pronunciation, reading, writing, speaking practice and IELTS. You can write in English, Russian or Kazakh; I always answer in English, at your level. I can also make quizzes and whole HTML learning pages on any topic.' }]);
+  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am the LEVEL UP teacher assistant. I draft exercises, quizzes, lesson plans, differentiated tasks, rubrics and feedback for you to check before your students see them. Please do not paste student names or personal details. I always answer in English.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1752,11 +1835,10 @@ function Assistant() {
     // Same topic rule as the server (api/_tutor.js): clearly unrelated requests get the tutor's redirect at once.
     const local = tutorTopic(text) === 'blocked' ? { text: TUTOR_REDIRECT } : localOnlyReply(text, ctx);
     let r: AiReply | null = local; let why = '';
-    const level = me && me.role === 'Student' && me.placed ? me.level : null;
+    const level = null; // teacher mode: no learner level is sent
     if (!r) { const c = await cloudReply(text, history, ctx, level); why = c ? '' : CLOUD_AI_WHY; r = c || (/[\u0400-\u04FF]/.test(text) ? { text: 'I always answer in English. Translating from Russian or Kazakh needs the smart tutor, which is not available right now (you need to be signed in, or the service is not connected yet). Meanwhile I can explain English grammar and words, for example: "What does cogent mean?"' } : assistantReply(text, ctx)); }
     setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? `\n\n(Smart tutor unavailable: ${why}.)` : ''), goto: r!.goto, html: r!.html }]); setBusy(false);
   }
-  const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests
   return (
     <>
@@ -1767,7 +1849,7 @@ function Assistant() {
         <div className="ai-panel" role="dialog" aria-label="Study assistant">
           <div className="ai-head">
             <span className="empty-ico" style={{ width: 32, height: 32 }}><Ic n="bot" s={16} /></span>
-            <div className="ai-title"><b>English Tutor</b><span>{label}</span></div>
+            <div className="ai-title"><b>Teacher assistant</b><span>Drafts for you to check · no student data</span></div>
             <button className="icon-b" onClick={() => setOpen(false)} aria-label="Collapse assistant"><Ic n="x" s={16} /></button>
           </div>
           <div className="ai-body" ref={ref} aria-live="polite">
@@ -1777,12 +1859,12 @@ function Assistant() {
             {busy && <div className="ai-m ai muted"><span className="typing"><i /><i /><i /></span></div>}
           </div>
           <div className="ai-chips">
-            {['Переведи: я давно хотел это сказать', 'What does cogent mean?', 'Explain Present Perfect', 'Check: I am agree with you', 'Make a B1 vocabulary quiz', 'Give me a hint'].map(c => (
+            {['Make a B1 quiz on Present Perfect with answers', 'Plan a 40-minute A2 lesson about food', 'Write an IELTS-style Writing rubric', 'Make easier and harder versions of this task', 'Draft feedback on this anonymised essay'].map(c => (
               <button key={c} className="chip" onClick={() => send(c)} disabled={ctx.inTest}>{c}</button>
             ))}
           </div>
           <form className="ai-form" onSubmit={e => { e.preventDefault(); send(val); }}>
-            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Ask about English, in English, Russian or Kazakh" disabled={ctx.inTest} aria-label="Message the study assistant" />
+            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Describe the material you need (no student names)" disabled={ctx.inTest} aria-label="Message the teacher assistant" />
             <Btn kind="p" icon="send" type="submit" disabled={ctx.inTest || busy || !val.trim()} aria-label="Send" />
           </form>
         </div>
@@ -1976,9 +2058,157 @@ function Dashboard() {
   );
 }
 
+// ---------- Teacher data from the school database ----------
+type SchoolMember = Member & { class_id: string };
+type SchoolData = { sb: any; pid: string; classes: SchoolClass[]; members: SchoolMember[]; tasks: Assignment[]; subs: Submission[] };
+type SchoolPending = { id: string; student: string; title: string; kind: 'writing' | 'speaking'; cls: string; at: string };
+type SchoolSummary = { students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
+// CLERK_ON is fixed when the page loads, so the same hook runs on every render; without Clerk there is no provider to ask.
+const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
+/** For a signed-in teacher with the school database connected: the teacher's own (not archived) classes, their students,
+ *  homework and handed-in work, read from Supabase under Row Level Security. Nothing is generated or kept in the browser. */
+function useSchoolData(on: boolean): { data: SchoolData | null; err: string; reload: () => Promise<void> } {
+  const { me } = useApp();
+  const { session } = useSessionIfClerk();
+  const [data, setData] = useState<SchoolData | null>(null);
+  const [err, setErr] = useState('');
+  const live = useRef(true);
+  const load = useCallback(async () => {
+    if (!on || !session) return;
+    const c = await cloudClient(async () => await session.getToken()); if (!c) return;
+    await ensureProfile(c, { id: me.id, clerkId: me.clerkId, name: me.name, level: me.level, placed: me.placed });
+    const pid = await myProfileId(c, me.clerkId || '');
+    const classes = (await listClasses(c)).filter(x => x.teacher_id === pid && !x.archived);
+    const members = (await Promise.all(classes.map(async x => (await listMembers(c, x.id)).map(m => ({ ...m, class_id: x.id }))))).flat();
+    const tasks = await listAssignments(c, classes.map(x => x.id));
+    const subs = await listSubmissions(c, tasks.map(x => x.id));
+    if (live.current) { setData({ sb: c, pid, classes, members, tasks, subs }); setErr(''); }
+  }, [on, session && session.id, me.clerkId]);
+  useEffect(() => { live.current = true; load().catch(e => live.current && setErr(friendly(e))); return () => { live.current = false; }; }, [load]);
+  return { data, err, reload: async () => { try { await load(); } catch (e) { setErr(friendly(e)); } } };
+}
+function summarise(d: SchoolData): SchoolSummary {
+  const names: Record<string, string> = {}; d.members.forEach(m => { names[m.student_id] = m.name; });
+  const task: Record<string, Assignment> = {}; d.tasks.forEach(t => { task[t.id] = t; });
+  const cname: Record<string, string> = {}; d.classes.forEach(x => { cname[x.id] = x.name; });
+  const graded = d.subs.filter(x => x.status === 'graded');
+  const scored = graded.filter(x => typeof x.score === 'number');
+  const pending = d.subs.filter(x => x.status === 'submitted' && task[x.assignment_id])
+    .sort((a, b) => a.submitted_at < b.submitted_at ? -1 : 1)
+    .map(x => ({ id: x.id, student: names[x.student_id] || 'Student', title: task[x.assignment_id].title, kind: task[x.assignment_id].kind, cls: cname[task[x.assignment_id].class_id] || '', at: x.submitted_at }));
+  return { students: new Set(d.members.map(m => m.student_id)).size, classes: d.classes.length, pending, graded: graded.length,
+    avg: scored.length ? Math.round(scored.reduce((a, b) => a + (b.score as number), 0) / scored.length) : 0 };
+}
+function useSchoolSummary(on: boolean): { sum: SchoolSummary | null; err: string } {
+  const { data, err } = useSchoolData(on);
+  return { sum: data ? summarise(data) : null, err };
+}
+const schoolTeacher = (me: User) => me.role === 'Teacher' && CLOUD_ON && CLERK_ON;
+const runFor = (reload: () => Promise<void>, setErr: (e: string) => void, setNote: (e: string) => void): Run => async (f, ok) => {
+  setErr(''); setNote('');
+  try { await f(); await reload(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); }
+};
+
+/** Speaking review from the school database: recordings handed in for the teacher's classes, played through short-lived
+ *  signed links from the private bucket (the database only lets the class teacher sign them). */
+function SchoolSpeaking() {
+  const { data, err, reload } = useSchoolData(true);
+  const [e2, setE2] = useState(''); const [note, setNote] = useState('');
+  const run = runFor(reload, setE2, setNote);
+  const sub = 'Recordings your students handed in for Speaking homework. Listen, give a score and a comment; the student sees them in Classes.';
+  if (err) return <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}><div className="card" role="alert"><b>Could not load your classes.</b> <span className="muted">{err}</span></div></Page>;
+  if (!data) return <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}><div className="card muted">Loading your classes…</div></Page>;
+  const task: Record<string, Assignment> = {}; data.tasks.forEach(t => { task[t.id] = t; });
+  const name = (id: string) => (data.members.find(m => m.student_id === id) || { name: 'Student' }).name;
+  const cls = (id: string) => (data.classes.find(c => c.id === id) || { name: '' }).name;
+  const speak = data.subs.filter(x => task[x.assignment_id] && task[x.assignment_id].kind === 'speaking').sort((a, b) => a.submitted_at < b.submitted_at ? 1 : -1);
+  const todo = speak.filter(x => x.status === 'submitted'), done = speak.filter(x => x.status === 'graded');
+  const item = (x: Submission) => {
+    const t = task[x.assignment_id];
+    return (
+      <div key={x.id} className="flex flex-col gap-1">
+        <span className="muted tiny">{t.title} · {cls(t.class_id)}{x.duration_seconds ? ` · ${Math.round(x.duration_seconds)} s` : ''}</span>
+        <ReviewItem sb={data.sb} sub={x} who={name(x.student_id)} late={!!t.due_at && x.submitted_at > t.due_at} run={run} />
+      </div>
+    );
+  };
+  return (
+    <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}>
+      {e2 && <div className="card" role="alert" style={{ borderColor: 'var(--bad)' }}><b>Could not complete this.</b> <span className="muted">{e2}</span></div>}
+      {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
+      <Section title={`To review (${todo.length})`}>
+        {todo.length ? <div className="flex flex-col gap-3">{todo.map(item)}</div>
+          : <div className="card"><Empty icon="check" title="Nothing to review" text={data.classes.length ? 'New recordings from your classes appear here.' : 'Create a class in Classes and set a Speaking homework.'} /></div>}
+      </Section>
+      <Section title={`Graded (${done.length})`}>
+        {done.length ? <div className="flex flex-col gap-3">{done.map(item)}</div> : <div className="card"><Empty icon="mic" title="No graded recordings yet" text="Recordings you grade stay here." /></div>}
+      </Section>
+    </Page>
+  );
+}
+
+/** Student database from the school database: only students who joined one of the teacher's classes. */
+function SchoolStudentDb() {
+  const { data, err } = useSchoolData(true);
+  const [q, setQ] = useState('');
+  const sub = 'Students in your classes, their level and homework results. Only students who joined your classes with the code appear here.';
+  if (err) return <Page eyebrow="Teacher" title="Student database" subtitle={sub}><div className="card" role="alert"><b>Could not load your classes.</b> <span className="muted">{err}</span></div></Page>;
+  if (!data) return <Page eyebrow="Teacher" title="Student database" subtitle={sub}><div className="card muted">Loading your classes…</div></Page>;
+  const task: Record<string, Assignment> = {}; data.tasks.forEach(t => { task[t.id] = t; });
+  const rows = data.members.map(m => {
+    const tasks = data.tasks.filter(t => t.class_id === m.class_id);
+    const mine = data.subs.filter(x => x.student_id === m.student_id && task[x.assignment_id] && task[x.assignment_id].class_id === m.class_id);
+    const scored = mine.filter(x => typeof x.score === 'number');
+    const last = mine.map(x => x.submitted_at).sort().pop() || '';
+    return { m, cls: (data.classes.find(c => c.id === m.class_id) || { name: '' }).name, total: tasks.length, handed: mine.length,
+      avg: scored.length ? Math.round(scored.reduce((a, b) => a + (b.score as number), 0) / scored.length) : null, last };
+  });
+  const shown = rows.filter(r => !q.trim() || (r.m.name + ' ' + r.cls).toLowerCase().includes(q.trim().toLowerCase()));
+  const perClass = data.classes.map(c => {
+    const ts = data.tasks.filter(t => t.class_id === c.id), ms = data.members.filter(m => m.class_id === c.id);
+    const ss = data.subs.filter(x => task[x.assignment_id] && task[x.assignment_id].class_id === c.id);
+    const sc = ss.filter(x => typeof x.score === 'number');
+    return { c, students: ms.length, tasks: ts.length, rate: ts.length && ms.length ? Math.round(100 * ss.length / (ts.length * ms.length)) : null,
+      avg: sc.length ? Math.round(sc.reduce((a, b) => a + (b.score as number), 0) / sc.length) : null };
+  });
+  function exportCsv() {
+    const esc = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [['Student', 'Class', 'Level', 'Handed in', 'Homework set', 'Average score', 'Last hand-in'].map(esc).join(',')]
+      .concat(rows.map(r => [r.m.name, r.cls, r.m.level || '', r.handed, r.total, r.avg ?? '', r.last ? new Date(r.last).toLocaleDateString('en-GB') : ''].map(esc).join(',')));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'levelup-students.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  return (
+    <Page eyebrow="Teacher" title="Student database" subtitle={sub} actions={rows.length ? <Btn icon="download" onClick={exportCsv}>Export CSV</Btn> : undefined}>
+      {perClass.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{perClass.map(p => (
+        <div key={p.c.id} className="card flex flex-col gap-1">
+          <b>{p.c.name}{p.c.level ? ' · ' + p.c.level : ''}</b>
+          <span className="muted small">{p.students} {p.students === 1 ? 'student' : 'students'} · {p.tasks} homework</span>
+          <span className="small">Handed in: <b>{p.rate === null ? '—' : p.rate + '%'}</b> · Average score: <b>{p.avg === null ? '—' : p.avg + ' / 100'}</b></span>
+        </div>))}</div>}
+      <div className="card flex flex-col gap-3">
+        <input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name or class" aria-label="Search students" />
+        {!rows.length ? <Empty icon="users" title="No students yet" text={data.classes.length ? 'Share the class code from Classes; students appear here when they join.' : 'Create a class in Classes first.'} /> : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="tbl tbl-stack">
+              <thead><tr><th>Student</th><th>Class</th><th>Level</th><th>Handed in</th><th>Average</th><th>Last hand-in</th></tr></thead>
+              <tbody>{shown.map(r => (
+                <tr key={r.m.student_id + r.m.class_id}><td data-label="Student"><b>{r.m.name}</b></td><td data-label="Class">{r.cls}</td><td data-label="Level">{r.m.level ? <LvChip l={r.m.level as Level} /> : <span className="muted">not tested</span>}</td>
+                  <td data-label="Handed in" className="num">{r.handed} / {r.total}</td><td data-label="Average" className="num">{r.avg === null ? '—' : r.avg}</td><td data-label="Last hand-in" className="muted small">{r.last ? new Date(r.last).toLocaleDateString('en-GB') : '—'}</td></tr>))}
+              </tbody>
+            </table>
+          </div>)}
+        <p className="muted tiny">Levels come from each student's own placement test or progress. Scores are the ones you gave in Classes.</p>
+      </div>
+    </Page>
+  );
+}
+
 // ---------- Staff home ----------
 function StaffHome() {
   const { me, s, go } = useApp();
+  const school = schoolTeacher(me);
+  const { sum, err: schoolErr } = useSchoolSummary(school);
   const students = (Object.values(s.users) as User[]).filter(u => u.role === 'Student');
   const pend = s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending');
   const graded = s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'graded');
@@ -1999,16 +2229,30 @@ function StaffHome() {
   return (
     <Page eyebrow="Staff overview" title={`${me.role} console`} subtitle={`Signed in as ${me.name}. Everything that needs your attention is one click away.`}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {me.role === 'Teacher' && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile(CLOUD_ON ? 'Students' : 'Students here', students.length, 'users')}</>}
+        {me.role === 'Teacher' && school && <>{tile('Awaiting review', sum ? sum.pending.length : '…', 'file', sum && sum.pending.length === 1 ? 'submission' : 'submissions')}{tile('Graded', sum ? sum.graded : '…', 'check')}{tile('Average grade', sum ? (sum.avg || '—') : '…', 'chart', sum && sum.avg ? '/ 100' : '')}{tile('Students', sum ? sum.students : '…', 'users', sum ? `in ${sum.classes} ${sum.classes === 1 ? 'class' : 'classes'}` : '')}</>}
+        {me.role === 'Teacher' && !school && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile('Students here', students.length, 'users')}</>}
         {me.role === 'Moderator' && <>{tile('Open reports', open.length, 'flag')}{tile('Photos pending', photos.length, 'image')}{tile('Hidden posts', s.posts.filter((p: Post) => p.hidden).length, 'eyeoff')}{tile('Students', students.length, 'users')}</>}
         {me.role === 'Admin' && <>{tile('Applications', apps.length, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col gap-3">
-          <div className="card-head"><h2 className="h2">{me.role === 'Teacher' ? 'Speaking queue' : me.role === 'Moderator' ? 'Reports needing a decision' : 'Teacher applications'}</h2>
-            <span className="pill pending">{me.role === 'Teacher' ? `${pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${apps.length} pending`}</span></div>
-          {me.role === 'Teacher' && (pend.length ? (
+          <div className="card-head"><h2 className="h2">{me.role === 'Teacher' ? (school ? 'Homework to review' : 'Speaking queue') : me.role === 'Moderator' ? 'Reports needing a decision' : 'Teacher applications'}</h2>
+            <span className="pill pending">{me.role === 'Teacher' ? `${school ? (sum ? sum.pending.length : '…') : pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${apps.length} pending`}</span></div>
+          {school && schoolErr && <div className="muted small" role="alert">Could not load your classes: {schoolErr}</div>}
+          {school && !schoolErr && !sum && <div className="muted small">Loading your classes…</div>}
+          {school && sum && (sum.pending.length ? (
+            <div className="flex flex-col gap-2">
+              {sum.pending.slice(0, 4).map(x => (
+                <button key={x.id} className="row text-left" style={{ width: '100%' }} onClick={() => go('classes')}>
+                  <span className="empty-ico" style={{ width: 30, height: 30 }}><Ic n={x.kind === 'speaking' ? 'mic' : 'file'} s={14} /></span>
+                  <span className="min-w-0 grow"><b className="small truncate block">{x.student}</b><span className="muted tiny block truncate">{x.title} · {x.cls}</span></span>
+                  <span className="muted tiny">{timeAgo(new Date(x.at).getTime())}</span>
+                </button>
+              ))}
+            </div>
+          ) : <Empty icon="check" title="Nothing to review" text={sum.classes ? 'Handed-in homework from your classes appears here.' : 'Create a class in Classes and share its code with your students.'} />)}
+          {me.role === 'Teacher' && !school && (pend.length ? (
             <div className="flex flex-col gap-2">
               {pend.slice(0, 4).map((x: Sub) => (
                 <button key={x.id} className="row text-left" style={{ width: '100%' }} onClick={() => go('speaking')}>
@@ -2039,13 +2283,13 @@ function StaffHome() {
             </div>
           ) : <Empty icon="check" title="No applications waiting" text="New teacher applications appear here." />)}
           <div className="mt-auto pt-1">
-            <Btn kind="p" onClick={() => go(me.role === 'Teacher' ? 'speaking' : me.role === 'Admin' ? 'admin' : 'moderation')}>Open {me.role === 'Teacher' ? 'review queue' : me.role === 'Admin' ? 'administration' : 'moderation'}</Btn>
+            <Btn kind="p" onClick={() => go(me.role === 'Teacher' ? (school ? 'classes' : 'speaking') : me.role === 'Admin' ? 'admin' : 'moderation')}>Open {me.role === 'Teacher' ? (school ? 'classes' : 'review queue') : me.role === 'Admin' ? 'administration' : 'moderation'}</Btn>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           {me.role === 'Teacher' && <>
             {quick('Student database', 'Levels, test breakdowns and Speaking grades.', 'db', 'database', 'Open database')}
-            {quick('Wall', 'Share a reminder with your students.', 'feed', 'feed', 'Open wall')}
+            {SOCIAL_ON && quick('Wall', 'Share a reminder with your students.', 'feed', 'feed', 'Open wall')}
           </>}
           {me.role === 'Moderator' && <>
             {quick('Profiles', 'Approve uploaded photos, reset nicknames.', 'image', 'moderation', 'Review profiles')}
@@ -4818,7 +5062,7 @@ function Profile() {
   const [why, setWhy] = useState('The nickname or avatar breaks the rules');
   return (
     <Page eyebrow="Identity" title={dn(u)} subtitle={u.bio || (own ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'This person has not added a bio yet.')}
-      actions={!own ? <><Btn icon={fr || sentReq ? 'check' : 'plus'} onClick={friendClick} title={fr ? 'Remove from friends' : undefined}>{fr ? 'Friends' : sentReq ? 'Request sent · cancel' : gotReq ? 'Accept request' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
+      actions={!own && SOCIAL_ON ? <><Btn icon={fr || sentReq ? 'check' : 'plus'} onClick={friendClick} title={fr ? 'Remove from friends' : undefined}>{fr ? 'Friends' : sentReq ? 'Request sent · cancel' : gotReq ? 'Accept request' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
@@ -5852,6 +6096,24 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
 }
 
 
+// Shared school computers: end the session after IDLE_MS without input, and at once when the browser is reopened after
+// a longer break (a student who closed the window without signing out). Sign-out then clears the device (CloudSync).
+function IdleGuard({ d }: { d: (a: Action) => void }) {
+  useEffect(() => {
+    const read = () => { try { return Number(localStorage.getItem(ACTIVE_KEY) || 0) || null; } catch (e) { return null; } };
+    const out = () => { try { localStorage.removeItem(ACTIVE_KEY); } catch (e) { /* ignore */ } d({ type: 'signout' }); };
+    if (idleExpired(read())) { out(); return; }
+    let lastWrite = 0;
+    const mark = () => { const now = Date.now(); if (now - lastWrite < 15000) return; lastWrite = now; try { localStorage.setItem(ACTIVE_KEY, String(now)); } catch (e) { /* ignore */ } };
+    mark();
+    const evs = ['pointerdown', 'keydown', 'scroll', 'touchstart', 'wheel'];
+    evs.forEach(e => window.addEventListener(e, mark, { passive: true, capture: true }));
+    const t = window.setInterval(() => { if (idleExpired(read())) out(); }, 60000);
+    return () => { evs.forEach(e => window.removeEventListener(e, mark, { capture: true } as any)); window.clearInterval(t); };
+  }, []);
+  return null;
+}
+
 // ---------- Supabase sync (only when VITE_SUPABASE_URL and the publishable key are configured) ----------
 function cloudCopy(u: User) { const { online, ...rest } = u as any; void online; return rest; }
 function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
@@ -5863,14 +6125,18 @@ function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
   const last = useRef<{ id: string; key: string; pid: string | null; copy: any; token: () => Promise<string | null> }>({ id: me.id, key, pid: null, copy: cloudCopy(me), token });
   last.current = { id: me.id, key, pid, copy: cloudCopy(me), token };
   useEffect(() => () => {
-    // Signing out (or switching account): save the latest copy, then remove the private data from this device.
-    const l = last.current; if (!l.pid) return;
+    // Signing out (or switching account): save the latest copy to the database, then remove ALL LEVEL UP data of every
+    // account from this browser (shared school computers). Privacy wins: the device is cleared even when the last save
+    // fails; at most the last few seconds of progress are lost, everything earlier is already in the database.
+    const l = last.current;
     (async () => {
-      const json = JSON.stringify(l.copy);
-      if (json !== pushed.current) { const sb = await cloudClient(l.token); if (!sb) return; await pushState(sb, l.pid as string, l.copy); }
-      d({ type: 'purgeLocal', id: l.id });
-      try { localStorage.removeItem(l.key); } catch (e) { /* ignore */ }
-    })().catch(e => console.warn('LEVEL UP: could not save before sign-out, the data stays on this device:', e && e.message ? e.message : e));
+      try {
+        const json = JSON.stringify(l.copy);
+        if (l.pid && json !== pushed.current) { const sb = await cloudClient(l.token); if (sb) await pushState(sb, l.pid as string, l.copy); }
+      } catch (e: any) { console.warn('LEVEL UP: the last changes could not be saved before sign-out:', e && e.message ? e.message : e); }
+      d({ type: 'wipeLocal' });
+      await wipeDevice();
+    })();
   }, [me.id]);
   useEffect(() => {
     if (!session || !me.clerkId) return;
@@ -6488,20 +6754,21 @@ function App() {
       : tab === 'chat' ? <Friends initial="messages" />
         : tab === 'speaking' ? <Learn initialSkill="speaking" /> : null;
   const view = studentView || (tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
-    : tab === 'speaking' ? <Speaking /> : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
+    : tab === 'speaking' ? (schoolTeacher(me) ? <SchoolSpeaking /> : <Speaking />) : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
-        : tab === 'database' ? <StudentDb /> : tab === 'classes' ? <Classes /> : <Dashboard />);
+        : tab === 'database' ? (schoolTeacher(me) ? <SchoolStudentDb /> : <StudentDb />) : tab === 'help' ? <Help /> : tab === 'classes' ? <Classes /> : <Dashboard />);
   return (
     <AppCtx.Provider value={val}>
       {bridge}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} /> : null}
+      {CLERK_ON && CLOUD_ON && me.clerkId ? <IdleGuard d={d} /> : null}
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
         <Nav />
         <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}>{view}</main>
       </div>
-      {me.role === 'Student' && <Assistant />}
+      {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
       {askTest && me && (
         <Modal label="Placement test" onClose={() => setAskTest(false)}>
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
