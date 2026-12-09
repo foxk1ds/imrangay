@@ -30,6 +30,7 @@ import type { Row, Theory } from './learnContent';
 import { BOOKS, PLAN_MONTHS, KBO_STAGES, planWeek, targetAt } from './books';
 import type { Book, BookLevel } from './books';
 import type { MockExam, MQ } from './mockExams';
+import { classify as tutorTopic, REDIRECT as TUTOR_REDIRECT } from '../api/_tutor.js';
 
 // ============================================================
 // 01 · ТИПЫ, КОНСТАНТЫ И БАНК ЗАДАНИЙ
@@ -1125,7 +1126,7 @@ function gradeDoc(s: State, x: Sub) {
 // Hard limits: never grades Speaking and never gives away task answers
 // ============================================================
 interface AiCtx { item: Item | null; answered: boolean; inTest: boolean }
-interface AiReply { text: string; goto?: { label: string; tab: string } }
+interface AiReply { text: string; goto?: { label: string; tab: string }; html?: string }
 
 const TOPIC_KEYS: [RegExp, string][] = [
   [/present perfect|perfect tense/i, 'perfect'], [/past simple|simple past|past tense/i, 'pastsimple'],
@@ -1682,7 +1683,7 @@ function localOnlyReply(raw: string, ctx: AiCtx): AiReply | null {
 // Gemini through /api/assistant (server-side key). Returns null so the built-in rules answer instead.
 let CLOUD_AI_OFF = false;
 let CLOUD_AI_WHY = '';
-async function cloudReply(text: string, history: any[], ctx: AiCtx): Promise<AiReply | null> {
+async function cloudReply(text: string, history: any[], ctx: AiCtx, level: string | null): Promise<AiReply | null> {
   if (CLOUD_AI_OFF) return null;
   try {
     const clerk = (window as any).Clerk;
@@ -1691,20 +1692,50 @@ async function cloudReply(text: string, history: any[], ctx: AiCtx): Promise<AiR
     const messages = history.slice(1).slice(-8).map(m => ({ role: m.from === 'me' ? 'user' : 'model', text: String(m.text) })).concat([{ role: 'user', text }]);
     const it = ctx.item;
     const task = it ? { level: it.level, skill: it.skill, q: it.q, options: it.options, answered: ctx.answered, explain: ctx.answered ? it.explain : undefined } : undefined;
-    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 25000);
-    const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task }), signal: ctl.signal }).finally(() => clearTimeout(tm));
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 75000); // HTML learning pages can take up to a minute
+    const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task, level }), signal: ctl.signal }).finally(() => clearTimeout(tm));
     if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; CLOUD_AI_WHY = r.status === 503 ? 'service not configured' : 'service not deployed'; return null; }
     const j = await r.json().catch(() => null);
+    if (r.status === 429 && j && j.error === 'project_limit') return { text: 'You have asked for several HTML pages this hour. Try again later; meanwhile I can help with grammar, vocabulary or writing.' };
     if (r.status === 429) return { text: j && j.error === 'quota' ? 'The smart assistant has used up its free daily quota. Try again later; meanwhile I can explain rules and words from my built-in dictionary.' : 'You have sent a lot of questions this hour. Try again a little later.' };
     if (!r.ok) { CLOUD_AI_WHY = `error ${r.status}${j && j.error ? ' ' + j.error : ''}${j && j.status ? ' ' + j.status : ''}${j && j.reason ? ': ' + j.reason : ''}`; console.warn('LEVEL UP assistant:', CLOUD_AI_WHY); return null; }
     CLOUD_AI_WHY = '';
-    return j && j.text ? { text: String(j.text) } : null;
+    return j && j.text ? { text: String(j.text), html: j.html ? String(j.html) : undefined } : null;
   } catch (e: any) { CLOUD_AI_WHY = e && e.name === 'AbortError' ? 'timeout' : 'network error'; return null; }
 }
+// A whole HTML learning page from the tutor: preview in a sandboxed frame (no access to this site), download or copy.
+function HtmlCard({ html }: { html: string }) {
+  const [view, setView] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const title = (/<title>([^<]{1,80})<\/title>/i.exec(html) || [])[1] || 'English learning page';
+  function download() {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const a = document.createElement('a'); a.href = url; a.download = (title.replace(/[^A-Za-z0-9 -]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'learning-page') + '.html';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function copy() { try { await navigator.clipboard.writeText(html); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* clipboard blocked */ } }
+  return (
+    <div className="ai-html">
+      <b className="small">{title}</b>
+      <span className="muted tiny">HTML page · {Math.max(1, Math.round(html.length / 1024))} KB</span>
+      <div className="flex gap-2 flex-wrap mt-2">
+        <Btn kind="p" icon="book" onClick={() => setView(true)}>Preview</Btn>
+        <Btn kind="s" onClick={download}>Download</Btn>
+        <Btn kind="s" onClick={copy}>{copied ? 'Copied' : 'Copy code'}</Btn>
+      </div>
+      {view && (
+        <Modal onClose={() => setView(false)} label={title} wide>
+          <div className="card-head"><h3 className="h3">{title}</h3><button className="icon-b" onClick={() => setView(false)} aria-label="Close preview"><Ic n="x" s={16} /></button></div>
+          <iframe className="ai-frame" title={title} sandbox="allow-scripts" srcDoc={html} />
+        </Modal>
+      )}
+    </div>
+  );
+}
 function Assistant() {
-  const { ctx, go } = useApp();
+  const { ctx, go, me } = useApp();
   const [open, setOpen] = useState(false);
-  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your study assistant. Ask me anything in English or Russian: translate a phrase, explain a word or a rule, check your sentence, get a hint for the current task or go through a mistake. Speaking is practised with recording and self-check; a teacher review is optional.' }]);
+  const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am your LEVEL UP English Tutor. I help with grammar, vocabulary, pronunciation, reading, writing, speaking practice and IELTS. You can write in English, Russian or Kazakh; I always answer in English, at your level. I can also make quizzes and whole HTML learning pages on any topic.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1718,10 +1749,12 @@ function Assistant() {
     if (!text.trim() || busy) return;
     const history = msgs;
     setMsgs(m => [...m, { from: 'me', text }]); setVal(''); setBusy(true);
-    const local = localOnlyReply(text, ctx);
+    // Same topic rule as the server (api/_tutor.js): clearly unrelated requests get the tutor's redirect at once.
+    const local = tutorTopic(text) === 'blocked' ? { text: TUTOR_REDIRECT } : localOnlyReply(text, ctx);
     let r: AiReply | null = local; let why = '';
-    if (!r) { const c = await cloudReply(text, history, ctx); why = c ? '' : CLOUD_AI_WHY; r = c || (/[а-яё]/i.test(text) ? { text: 'Переводить и отвечать на русском умеет умный ассистент, но сейчас он недоступен (нужен вход в аккаунт, или сервис ещё не подключён). Пока я могу объяснить грамматику и слова на английском, например: "What does cogent mean?"' } : assistantReply(text, ctx)); }
-    setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? `\n\n(Smart assistant unavailable: ${why}.)` : ''), goto: r!.goto }]); setBusy(false);
+    const level = me && me.role === 'Student' && me.placed ? me.level : null;
+    if (!r) { const c = await cloudReply(text, history, ctx, level); why = c ? '' : CLOUD_AI_WHY; r = c || (/[\u0400-\u04FF]/.test(text) ? { text: 'I always answer in English. Translating from Russian or Kazakh needs the smart tutor, which is not available right now (you need to be signed in, or the service is not connected yet). Meanwhile I can explain English grammar and words, for example: "What does cogent mean?"' } : assistantReply(text, ctx)); }
+    setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? `\n\n(Smart tutor unavailable: ${why}.)` : ''), goto: r!.goto, html: r!.html }]); setBusy(false);
   }
   const label = ctx.inTest ? 'Paused during the test' : ctx.item ? `${SKILL_LABEL[ctx.item.skill]} task · ${ctx.item.level}${ctx.answered ? ' · answered' : ''}` : 'Ready to help';
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests
@@ -1734,22 +1767,22 @@ function Assistant() {
         <div className="ai-panel" role="dialog" aria-label="Study assistant">
           <div className="ai-head">
             <span className="empty-ico" style={{ width: 32, height: 32 }}><Ic n="bot" s={16} /></span>
-            <div className="ai-title"><b>Study assistant</b><span>{label}</span></div>
+            <div className="ai-title"><b>English Tutor</b><span>{label}</span></div>
             <button className="icon-b" onClick={() => setOpen(false)} aria-label="Collapse assistant"><Ic n="x" s={16} /></button>
           </div>
           <div className="ai-body" ref={ref} aria-live="polite">
             {msgs.map((m, i) => (
-              <div key={i} className={'ai-m ' + m.from}>{m.text}{m.goto && <button className="link" onClick={() => { go(m.goto.tab); setOpen(false); }}>{m.goto.label} →</button>}</div>
+              <div key={i} className={'ai-m ' + m.from}>{m.text}{m.html && <HtmlCard html={m.html} />}{m.goto && <button className="link" onClick={() => { go(m.goto.tab); setOpen(false); }}>{m.goto.label} →</button>}</div>
             ))}
             {busy && <div className="ai-m ai muted"><span className="typing"><i /><i /><i /></span></div>}
           </div>
           <div className="ai-chips">
-            {['Переведи: я давно хотел это сказать', 'What does cogent mean?', 'Explain Present Perfect', 'Check: I am agree with you', 'Give me a hint'].map(c => (
+            {['Переведи: я давно хотел это сказать', 'What does cogent mean?', 'Explain Present Perfect', 'Check: I am agree with you', 'Make a B1 vocabulary quiz', 'Give me a hint'].map(c => (
               <button key={c} className="chip" onClick={() => send(c)} disabled={ctx.inTest}>{c}</button>
             ))}
           </div>
           <form className="ai-form" onSubmit={e => { e.preventDefault(); send(val); }}>
-            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Ask anything, in English or Russian" disabled={ctx.inTest} aria-label="Message the study assistant" />
+            <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Ask about English, in English, Russian or Kazakh" disabled={ctx.inTest} aria-label="Message the study assistant" />
             <Btn kind="p" icon="send" type="submit" disabled={ctx.inTest || busy || !val.trim()} aria-label="Send" />
           </form>
         </div>

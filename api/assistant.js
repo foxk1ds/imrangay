@@ -2,22 +2,19 @@
 // The Gemini key lives only in the server environment (GEMINI_API_KEY) and never reaches the browser.
 // Only signed-in users (a valid Clerk session token, checked against Clerk's public JWKS) may call it,
 // and each user is rate-limited. If anything is missing the browser falls back to the built-in assistant.
+// The assistant is an English tutor only: see ./_tutor.js.
 import { createPublicKey, verify as verifySig } from 'node:crypto';
+import { SYSTEM, PROJECT_RULES, REDIRECT, classify, isProject, cleanLevel, levelNote, cyrillicShare, finishReply, splitHtml } from './_tutor.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
 const DEFAULT_PK = 'pk_test_d2FybS1yYXktNzUzOC5jbGVyay5hY2NvdW50cy5kZXYk'; // same public key as src/clerk.ts
 const MAX_MSGS = 10, MAX_CHARS = 1500, MAX_TOTAL = 8000;
 const LIMIT = Number(process.env.ASSISTANT_LIMIT_PER_HOUR || 30);
 
-const SYSTEM = `You are the study assistant of LEVEL UP, an English-learning website for learners from A1 to C2 (many speak Russian or Kazakh).
-- Reply in the language the learner writes in (Russian question → Russian explanation with English examples). Keep replies short and clear: usually 2–8 lines.
-- Teach contemporary British English (British spelling and vocabulary); mention the American form when it helps.
-- You can: translate between Russian and English (give the natural translation, and one or two alternatives or notes if useful); explain words and phrases (meaning, part of speech, a simple example, register, common collocations); explain grammar with examples; correct the learner's sentences and say why; help with writing and speaking practice; answer general questions, preferably in a way that also helps with English.
-- Match the learner's level: simple words for beginners.
-- Do not use Markdown symbols such as **, # or tables; plain text with short lines and simple dashes is fine.
-- If the learner is working on a task that is not yet answered, never give or confirm the correct option; give a hint about the rule instead. After the task is answered you may explain it fully.
-- You cannot grade Speaking; suggest the recording and self-check in Learn → Speaking.
-- Refuse harmful, sexual or hateful requests politely and offer to help with English instead.`;
+// The tutor rules (English only, English-learning topics only, CEFR level) live in ./_tutor.js and are enforced here:
+// clearly unrelated requests are redirected without calling the model, the model's own off-topic marker becomes the same
+// redirect, and a reply that is not in English is regenerated once.
+const PROJECT_LIMIT = Number(process.env.ASSISTANT_PROJECT_LIMIT_PER_HOUR || 6);
 
 // ---------- Clerk session check (public JWKS, no secret key) ----------
 const b64url = s => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
@@ -49,11 +46,11 @@ export async function verifyClerkToken(token, origin) {
 }
 
 // ---------- best-effort per-user rate limit (per server instance) ----------
-const hits = new Map();
-function allow(id) {
-  const now = Date.now(), list = (hits.get(id) || []).filter(t => now - t < 3600e3);
-  if (list.length >= LIMIT) { hits.set(id, list); return false; }
-  list.push(now); hits.set(id, list); if (hits.size > 5000) hits.clear(); return true;
+const hits = new Map(), projectHits = new Map();
+function allow(id, map = hits, limit = LIMIT) {
+  const now = Date.now(), list = (map.get(id) || []).filter(t => now - t < 3600e3);
+  if (list.length >= limit) { map.set(id, list); return false; }
+  list.push(now); map.set(id, list); if (map.size > 5000) map.clear(); return true;
 }
 
 function clean(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').slice(0, n); }
@@ -87,28 +84,50 @@ export default async function handler(req, res) {
   if (msgs.reduce((a, m) => a + m.text.length, 0) > MAX_TOTAL) return res.status(413).json({ error: 'too_long' });
   while (msgs[0].role !== 'user') msgs.shift();
 
+  const last = msgs[msgs.length - 1].text;
+  // Server-side topic rule: clearly unrelated requests never reach the model.
+  if (classify(last) === 'blocked') return res.status(200).json({ text: REDIRECT, redirected: true });
+  const project = isProject(last);
+  if (project && !allow(user, projectHits, PROJECT_LIMIT)) return res.status(429).json({ error: 'project_limit' });
+
   const note = taskNote(body.task);
-  const payload = {
-    systemInstruction: { parts: [{ text: SYSTEM + (note ? '\n\n' + note : '') }] },
+  const system = [SYSTEM, levelNote(cleanLevel(body.level)), project ? PROJECT_RULES : '', note].filter(Boolean).join('\n\n');
+  const payload = sys => ({
+    systemInstruction: { parts: [{ text: sys }] },
     contents: msgs.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
-    generationConfig: { temperature: 0.4, maxOutputTokens: 700 }
-  };
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
-  try {
+    generationConfig: { temperature: project ? 0.5 : 0.4, maxOutputTokens: project ? 12000 : 900 }
+  });
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), project ? 55000 : 20000);
+  async function ask(sys) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload), signal: ctl.signal
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(payload(sys)), signal: ctl.signal
     });
-    if (r.status === 429) return res.status(429).json({ error: 'quota' });
+    if (r.status === 429) return { status: 429 };
     if (!r.ok) {
       let reason = ''; try { const e = await r.json(); reason = String((e.error && (e.error.status || e.error.message)) || '').slice(0, 80); } catch { /* ignore */ }
       console.warn('assistant: Gemini HTTP', r.status, reason);
-      return res.status(502).json({ error: 'upstream', status: r.status, reason });
+      return { status: 502, upstream: r.status, reason };
     }
     const data = await r.json();
     const text = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
       .map(p => p.text || '').join('').trim();
-    if (!text) return res.status(502).json({ error: 'empty_reply' });
-    return res.status(200).json({ text: text.replace(/\*\*/g, '').slice(0, 4000) });
+    return { status: 200, text };
+  }
+  try {
+    let out = await ask(system);
+    // English-only rule: if the reply is mostly Russian/Kazakh, ask once more with a stricter instruction.
+    if (out.status === 200 && out.text && cyrillicShare(out.text) > 0.4)
+      out = await ask(system + '\n\nIMPORTANT: Your previous reply was not in English. Write the whole reply in English only.');
+    if (out.status === 429) return res.status(429).json({ error: 'quota' });
+    if (out.status !== 200) return res.status(502).json({ error: 'upstream', status: out.upstream, reason: out.reason });
+    if (!out.text) return res.status(502).json({ error: 'empty_reply' });
+    const done = finishReply(out.text);
+    if (done.redirected) return res.status(200).json({ text: REDIRECT, redirected: true });
+    if (project) {
+      const parts = splitHtml(done.text);
+      return res.status(200).json({ text: parts.text.replace(/\*\*/g, '').slice(0, 2000) || 'Here is your English learning page.', html: parts.html ? parts.html.slice(0, 200000) : null });
+    }
+    return res.status(200).json({ text: done.text.replace(/\*\*/g, '').slice(0, 4000) });
   } catch (e) {
     console.warn('assistant: request failed', e && e.name);
     return res.status(504).json({ error: 'timeout' });
