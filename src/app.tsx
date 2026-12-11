@@ -1,5 +1,5 @@
 import { SignIn, SignUp, useUser, useClerk, useSession } from '@clerk/react';
-import { CLOUD_ON, cloudClient, ensureProfile, pullState, pushState } from './cloud';
+import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
@@ -600,10 +600,13 @@ const BADGES: { id: string; name: string; desc: string; prog: (s: State, u: User
   { id: 'fix5', name: 'Rocky Comeback', desc: 'Master 5 mistakes from the mistake bank', prog: (s, u) => [Math.min(5, u.mastered), 5] },
   { id: 'poster', name: 'Hello, World', desc: 'Write a post on the wall', prog: (s, u) => [Math.min(1, s.posts.filter(p => p.by === u.id).length), 1] }
 ];
+// Badges that need the wall or the shared leaderboard are hidden while those features are off (SOCIAL_ON).
+const SOCIAL_BADGES = ['top3', 'poster'];
+const activeBadges = () => BADGES.filter(b => SOCIAL_ON || SOCIAL_BADGES.indexOf(b.id) < 0);
 function evalBadges(s: State, id: string): State {
   let u = s.users[id], out = s;
   if (!u || u.role !== 'Student') return s;
-  BADGES.forEach(b => {
+  activeBadges().forEach(b => {
     const [c, m] = b.prog(out, u);
     if (c >= m && u.badges.indexOf(b.id) < 0) {
       u = { ...u, badges: [...u.badges, b.id], badgeAt: { ...(u.badgeAt || {}), [b.id]: Date.now() } };
@@ -1933,7 +1936,7 @@ function BadgeGrid({ u }: { u: User }) {
   const { s } = useApp();
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {BADGES.map(b => {
+      {activeBadges().map(b => {
         const [c, m] = b.prog(s, u), got = u.badges.indexOf(b.id) >= 0;
         return (
           <div key={b.id} className={'badge ' + (got ? 'got' : '')} aria-label={`${b.name}: ${got ? 'earned' : `${c} of ${m}`}`}>
@@ -5089,10 +5092,10 @@ function Profile() {
             {u.placed ? <div className="row"><span className="lv big" data-l={u.level}>{u.level}</span><div><b>{LEVEL_TITLE[u.level]}</b><div className="muted small">Placement confirmed</div></div></div>
               : <p className="muted small">English level not assessed yet.</p>}
             {u.placed && need(u.level) && <div><div className="flex justify-between small mb-1"><span className="muted">To {LEVELS[LI(u.level) + 1]}</span><span className="num">{u.progress} / {need(u.level)}</span></div><Bar v={u.progress} max={need(u.level) || 1} h={8} /></div>}
-            <p className="muted tiny">Weekly rank: #{weekRank(s, u.id)} · tasks this week: {u.tasksWeek}</p>
+            <p className="muted tiny">{SOCIAL_ON ? `Weekly rank: #${weekRank(s, u.id)} · ` : ''}Tasks this week: {u.tasksWeek}</p>
           </div>
         </div>
-        <Section title="Badges & goals" sub={`${u.badges.length} of ${BADGES.length} earned`}><BadgeGrid u={u} /></Section>
+        <Section title="Badges & goals" sub={`${u.badges.filter(b => activeBadges().some(x => x.id === b)).length} of ${activeBadges().length} earned`}><BadgeGrid u={u} /></Section>
         <ActivityPanel u={u} />
       </>}
 
@@ -5454,32 +5457,26 @@ function Moderation() {
   );
 }
 
-function Spark({ pts, color }: { pts: number[]; color: string }) {
-  if (!pts.length) return null;
-  const mx = Math.max(...pts), mn = Math.min(...pts), w = 120, h = 36;
-  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, pts.length - 1)) * w).toFixed(2)},${(h - 3 - ((v - mn) / Math.max(1, mx - mn)) * (h - 6)).toFixed(2)}`).join(' ');
-  return <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true"><path d={path} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
 
 function Admin() {
   const { s, d, me } = useApp();
   const users = Object.values(s.users) as User[], students = users.filter(u => u.role === 'Student');
-  const [pts, setPts] = useState(() => ({
-    rps: Array.from({ length: 30 }, (_, i) => 40 + Math.round(Math.sin(i / 3) * 8)),
-    lat: Array.from({ length: 30 }, (_, i) => 120 + Math.round(Math.cos(i / 4) * 15))
-  }));
+  // Real checks from this browser (no invented numbers): each service is asked once when the page opens.
+  const [svc, setSvc] = useState<Record<string, 'ok' | 'off' | 'down' | '…'>>({ db: '…', auth: '…', ai: '…' });
   useEffect(() => {
-    const h = setInterval(() => setPts(p => ({
-      rps: [...p.rps.slice(1), Math.max(10, p.rps[29] + Math.round((Math.random() - .5) * 12))],
-      lat: [...p.lat.slice(1), Math.max(60, p.lat[29] + Math.round((Math.random() - .5) * 24))]
-    })), 1500);
-    return () => clearInterval(h);
+    let live = true; const set = (k: string, v: 'ok' | 'off' | 'down') => { if (live) setSvc(x => ({ ...x, [k]: v })); };
+    set('auth', CLERK_ON ? 'ok' : 'off');
+    if (!CLOUD_ON) set('db', 'off');
+    else fetch(SUPABASE_URL + '/rest/v1/lessons?select=id&limit=1', { headers: { apikey: SUPABASE_KEY } }).then(r => set('db', r.ok ? 'ok' : 'down'), () => set('db', 'down'));
+    fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+      .then(r => set('ai', r.status === 401 || r.status === 403 || r.status === 400 ? 'ok' : r.status === 503 ? 'off' : 'down'), () => set('ai', 'down'));
+    return () => { live = false; };
   }, []);
   const tile = (label: string, v: any, icon: string, sub?: string) => (
     <div className="card kpi"><span className="kpi-label"><Ic n={icon} s={14} />{label}</span><span className="kpi-value">{v}{sub && <small> {sub}</small>}</span></div>
   );
   return (
-    <Page eyebrow="Platform" title="Administration" subtitle="Population health, demo telemetry, teacher applications and permissions — all in one console.">
+    <Page eyebrow="Platform" title="Administration" subtitle="Population health, service status, teacher applications and permissions — all in one console.">
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         {tile('Users', users.length, 'users')}
         {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}
@@ -5502,16 +5499,12 @@ function Admin() {
           })}
         </div>
         <div className="card flex flex-col gap-3">
-          <div className="card-head"><h3 className="h3">Server telemetry</h3><span className="pill pending" title="These numbers are generated in the browser, not measured">Simulated</span></div>
-          <div>
-            <div className="flex justify-between small"><span className="muted">Requests / second</span><b className="num">{pts.rps[29]}</b></div>
-            <Spark pts={pts.rps} color="var(--accent)" />
-          </div>
-          <div>
-            <div className="flex justify-between small"><span className="muted">p95 latency</span><b className="num">{pts.lat[29]} <span className="muted tiny">ms</span></b></div>
-            <Spark pts={pts.lat} color="var(--l4)" />
-          </div>
-          <span className="muted tiny">Demo figures generated in the browser, not real traffic. Real server metrics are not connected yet.</span>
+          <div className="card-head"><h3 className="h3">Service status</h3><span className="pill">checked now</span></div>
+          {([['db', 'Database (classes, homework, grades)'], ['auth', 'Sign-in (Clerk)'], ['ai', 'Teacher assistant (AI)']] as const).map(([k, label]) => (
+            <div key={k} className="flex justify-between small"><span className="muted">{label}</span>
+              <span className={'pill ' + (svc[k] === 'ok' ? 'graded' : svc[k] === 'down' ? 'bad' : 'pending')}>{svc[k] === 'ok' ? 'Working' : svc[k] === 'off' ? 'Not configured' : svc[k] === 'down' ? 'Not responding' : 'Checking…'}</span></div>
+          ))}
+          <span className="muted tiny">Checked from this browser when the page opened. Traffic and error monitoring are not connected yet.</span>
         </div>
       </div>
 
@@ -6186,7 +6179,7 @@ function Classes() {
 const fmtDue = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No deadline';
 function DuePill({ due }: { due: string | null }) {
   const st = dueState(due);
-  return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</span>;
+  return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{!due ? 'No deadline' : <>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</>}</span>;
 }
 function ClassesLive({ staff }: { staff: boolean }) {
   const { me } = useApp();
@@ -6475,7 +6468,9 @@ function weekLabel(w: number) {
 // ---------- Online reader (public-domain books) ----------
 type Para = { text: string; pre: boolean };
 function splitParas(raw: string): Para[] {
-  return raw.replace(/\r\n/g, '\n').split(/\n\s*\n/).map(p => p.replace(/\s+$/, '')).filter(p => p.trim()).map(p => {
+  // Project Gutenberg leftovers that are not part of the text: picture captions and layout markers (/* NIND … */)
+  const clean = raw.replace(/\r\n/g, '\n').replace(/\[Picture:[^\]]*\]/g, '').replace(/\/\*\s*(?:NIND|RIGHT|IND|CENTER)?\s*/g, '').replace(/\s*\*\//g, '');
+  return clean.split(/\n\s*\n/).map(p => p.replace(/\s+$/, '')).filter(p => p.trim()).map(p => {
     const lines = p.split('\n');
     const pre = lines.length > 1 && (lines.every(l => l.trim().length < 48) || lines.some(l => /^\s{3,}/.test(l)));
     return { text: pre ? lines.map(l => l.trim()).join('\n') : lines.map(l => l.trim()).join(' '), pre };
@@ -6769,7 +6764,7 @@ function App() {
         <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}>{view}</main>
       </div>
       {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
-      {askTest && me && (
+      {askTest && me && me.role === 'Student' && (
         <Modal label="Placement test" onClose={() => setAskTest(false)}>
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>
           <p className="muted">{me.test && me.test.status === 'running'

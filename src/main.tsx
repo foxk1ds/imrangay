@@ -7,11 +7,11 @@ import { createRoot } from 'react-dom/client';
 import { ClerkProvider } from '@clerk/react';
 import './styles.css';
 import App from './app';
-import { CLERK_KEY, CLERK_ON, CLERK_APPEARANCE } from './clerk';
+import { CLERK_KEY, CLERK_ON, CLERK_APPEARANCE, CLERK_TEXT } from './clerk';
 
 const container = document.getElementById('root');
 if (container) {
-  createRoot(container).render(CLERK_ON ? <ClerkProvider publishableKey={CLERK_KEY} appearance={CLERK_APPEARANCE}
+  createRoot(container).render(CLERK_ON ? <ClerkProvider publishableKey={CLERK_KEY} appearance={CLERK_APPEARANCE} localization={CLERK_TEXT}
     // every step (sign-in, sign-up, "continue" after Google/Apple) stays on this site — never Clerk's hosted pages
     signInUrl="/" signUpUrl="/" signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/" afterSignOutUrl="/"><App /></ClerkProvider> : <App />);
 }

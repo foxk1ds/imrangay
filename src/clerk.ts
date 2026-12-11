@@ -30,3 +30,9 @@ export const CLERK_APPEARANCE = {
     footer: { background: 'transparent' }, footerActionText: { color: MUTED }, footerActionLink: { color: CORAL }
   }
 } as const;
+
+// Form headings in LEVEL UP's own words (Clerk otherwise shows the dashboard app name in lower case).
+export const CLERK_TEXT = {
+  signIn: { start: { title: 'Sign in to LEVEL UP', subtitle: 'Use Apple, Google, your email or your username' } },
+  signUp: { start: { title: 'Create your LEVEL UP account', subtitle: 'Use Apple, Google or your email' } }
+};
