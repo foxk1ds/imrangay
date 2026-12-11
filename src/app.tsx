@@ -5106,7 +5106,7 @@ function Profile() {
       {own && u.role === 'Student' && <ProfileEditor />}
       {own && CLERK_ON && me.clerkId && <AccountLogin />}
       {own && canTeacherAccess(u) && <TeacherApplyCard />}
-      {own && u.role === 'Student' && (
+      {SOCIAL_ON && own && u.role === 'Student' && (
         <div className="card flex items-center justify-between gap-3 flex-wrap">
           <div><h3 className="h3">Auto-publish achievements</h3><p className="muted small">New badges and level-ups appear on the wall automatically.</p></div>
           <button className={'switch ' + (u.autoShare ? 'on' : '')} role="switch" aria-checked={u.autoShare} aria-label="Auto-publish achievements" onClick={() => d({ type: 'autoShare' })}><i /></button>
@@ -5469,7 +5469,7 @@ function Admin() {
     if (!CLOUD_ON) set('db', 'off');
     else fetch(SUPABASE_URL + '/rest/v1/lessons?select=id&limit=1', { headers: { apikey: SUPABASE_KEY } }).then(r => set('db', r.ok ? 'ok' : 'down'), () => set('db', 'down'));
     fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-      .then(r => set('ai', r.status === 401 || r.status === 403 || r.status === 400 ? 'ok' : r.status === 503 ? 'off' : 'down'), () => set('ai', 'down'));
+      .then(r => set('ai', r.status === 401 || r.status === 403 || r.status === 400 ? 'ok' : r.status === 503 || r.status === 404 ? 'off' : 'down'), () => set('ai', 'down'));
     return () => { live = false; };
   }, []);
   const tile = (label: string, v: any, icon: string, sub?: string) => (
