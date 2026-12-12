@@ -144,3 +144,12 @@ export function dueState(due: string | null, now = Date.now()): DueState {
   if (!due) return 'none'; const t = Date.parse(due); if (!Number.isFinite(t)) return 'none';
   if (t < now) return 'late'; if (t - now < 48 * 3600e3) return 'soon'; return 'open';
 }
+
+/** One row of the class leaderboard: first name and progress counters of a classmate (migration 5). */
+export interface LeaderRow { class_id: string; class_name: string; is_me: boolean; first_name: string; xp_week: number; xp_all: number; tasks_week: number; tasks_all: number; streak: number }
+/** Leaderboard of the caller's classes; null when the database function is not installed yet. */
+export async function classLeaderboard(sb: SupabaseClient): Promise<LeaderRow[] | null> {
+  const r = await sb.rpc('class_leaderboard');
+  if (r.error) { if (/class_leaderboard|PGRST202|42883/.test(`${r.error.code} ${r.error.message}`)) return null; fail(r.error); }
+  return (r.data as LeaderRow[]) || [];
+}

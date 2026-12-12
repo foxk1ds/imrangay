@@ -135,6 +135,19 @@ ok('student sees the score and feedback', (await as(S1, `select score, feedback 
 ok('student cannot change graded work', !!(await as(S1, `update submissions set body = 'new' where id = $1`, [subW])).error);
 ok('student cannot withdraw graded work', (await as(S1, `delete from submissions where id = $1`, [subW])).count === 0);
 
+console.log('\nclass leaderboard (migration 5)');
+await su(`insert into user_state (profile_id, data) values ($1, $2), ($3, $4), ($5, $6)`, [pS1, JSON.stringify({ xpWeek: 120, xpAll: 900, tasksWeek: 6, tasksAll: 40, streak: 3, email: 'secret@x' }), pS2, JSON.stringify({ xpWeek: 300, xpAll: 500, tasksWeek: 9, tasksAll: 20, streak: 1 }), pS3, JSON.stringify({ xpWeek: 999, xpAll: 999, tasksWeek: 99, tasksAll: 99, streak: 9 })]);
+const lb1 = await as(S1, `select * from public.class_leaderboard()`);
+ok('student sees their classmates on the class leaderboard', !lb1.error && lb1.rows.length === 2 && lb1.rows.some(r => r.first_name === 'Bek' && r.xp_week === 300), lb1.error || JSON.stringify(lb1.rows));
+ok('the leaderboard marks the caller', lb1.rows.filter(r => r.is_me).length === 1 && lb1.rows.find(r => r.is_me)?.first_name === 'Aida');
+ok('students of another class are not on it', !lb1.rows.some(r => r.first_name === 'Dana'));
+ok('only first names and counters are returned (no ids, no e-mail)', lb1.rows.every(r => !('profile_id' in r) && !('email' in r) && Object.keys(r).length === 9));
+await su(`update user_state set updated_at = now() - interval '9 days' where profile_id = $1`, [pS2]);
+ok('weekly XP is 0 if the progress was not saved this week', (await as(S1, `select xp_week, xp_all from public.class_leaderboard() where first_name = 'Bek'`)).rows[0]?.xp_week === 0);
+ok('teacher sees the leaderboard of their own class only', (await as(T1, `select first_name from public.class_leaderboard()`)).rows.map(r => r.first_name).sort().join() === 'Aida,Bek');
+ok('a user in no class gets an empty leaderboard', (await as(T2, `select * from public.class_leaderboard() where class_id = $1`, [class1])).rows.length === 0);
+ok('anon cannot call the leaderboard', !!(await as(null, `select * from public.class_leaderboard()`)).error);
+
 console.log('\nleaving and removing');
 ok('teacher removes a student from the class', (await as(T1, `delete from class_members where class_id = $1 and student_id = $2`, [class1, pS2])).count === 1);
 ok('a removed student no longer sees the homework', (await as(S2, `select * from assignments where class_id = $1`, [class1])).rows.length === 0);

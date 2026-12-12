@@ -3,8 +3,8 @@ import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullS
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
-import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
-import type { SchoolClass, Member, Assignment, Submission } from './school';
+import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import type { SchoolClass, Member, Assignment, Submission, LeaderRow } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
@@ -1563,7 +1563,10 @@ function Header() {
 const SOCIAL_ON = false;
 const SOCIAL_TABS = ['leaders', 'friends', 'people', 'chat', 'feed'];
 const SOCIAL_ACTIONS = ['post', 'comment', 'send', 'friend', 'react', 'freqAccept', 'freqDecline', 'freqCancel'];
-const socialOk = (tab: string) => SOCIAL_ON || SOCIAL_TABS.indexOf(tab) < 0;
+// The leaderboard is back as a CLASS leaderboard read from the database (migration 5): classmates' first names and
+// counters only. Friends, messages and the wall stay off until they are database-backed and moderated.
+const CLASS_BOARD = CLOUD_ON && CLERK_ON;
+const socialOk = (tab: string) => SOCIAL_ON || SOCIAL_TABS.indexOf(tab) < 0 || (tab === 'leaders' && CLASS_BOARD);
 function navFor(role: Role): { id: string; label: string; icon: string }[] {
   return navBase(role).filter(n => socialOk(n.id));
 }
@@ -4628,7 +4631,69 @@ function Speaking() {
 // ============================================================
 // LEADERBOARD
 // ============================================================
-function Leaders() {
+function Leaders() { return CLASS_BOARD ? <ClassLeaders /> : <LocalLeaders />; }
+/** Leaderboard of the student's (or teacher's) classes, from the database. */
+function ClassLeaders() {
+  const { me, go } = useApp();
+  const { session } = useSessionIfClerk();
+  const [period, setPeriod] = useState<'week' | 'all'>('week');
+  const [metric, setMetric] = useState<'xp' | 'tasks' | 'streak'>('xp');
+  const [rows, setRows] = useState<LeaderRow[] | null | 'off' | 'err'>(null);
+  useEffect(() => {
+    let live = true; if (!session) return;
+    (async () => { const c = await cloudClient(async () => await session.getToken()); if (!c) { if (live) setRows('err'); return; }
+      const r = await classLeaderboard(c); if (live) setRows(r === null ? 'off' : r); })().catch(() => { if (live) setRows('err'); });
+    return () => { live = false; };
+  }, [session && session.id]);
+  const unit = metric === 'xp' ? 'XP' : metric === 'tasks' ? 'tasks' : 'days';
+  const val = (r: LeaderRow) => metric === 'xp' ? (period === 'week' ? r.xp_week : r.xp_all) : metric === 'tasks' ? (period === 'week' ? r.tasks_week : r.tasks_all) : r.streak;
+  const list = Array.isArray(rows) ? rows : [];
+  const classes = Array.from(new Map(list.map(r => [r.class_id, r.class_name])).entries());
+  return (
+    <div className="flex flex-col gap-5 min-w-0">
+      <header className="page-head">
+        <span className="page-ico"><Ic n="trophy" s={30} /></span>
+        <div className="min-w-0 grow">
+          <h1 className="h1">Leaderboard</h1>
+          <p className="muted">See how you rank in your class. Only first names and points are shown.</p>
+        </div>
+        <div className="row">
+          <div className="segctl seg-pill" role="group" aria-label="Period">
+            {([['week', 'This week'], ['all', 'All time']] as const).map(([k, l]) => <button key={k} className={period === k ? 'on' : ''} disabled={metric === 'streak' && k === 'week'} onClick={() => setPeriod(k)}>{l}</button>)}
+          </div>
+          <div className="segctl seg-pill" role="group" aria-label="Metric">
+            {([['xp', 'XP'], ['tasks', 'Tasks'], ['streak', 'Streak']] as const).map(([k, l]) => <button key={k} className={metric === k ? 'on' : ''} onClick={() => { setMetric(k); if (k === 'streak') setPeriod('all'); }}>{l}</button>)}
+          </div>
+        </div>
+      </header>
+      {rows === null && <div className="card"><div className="skeleton" style={{ height: 120 }} /></div>}
+      {rows === 'off' && <Empty icon="trophy" title="The class leaderboard is almost ready" text="It switches on as soon as the school database is updated." />}
+      {rows === 'err' && <Empty icon="trophy" title="The leaderboard could not load" text="Check your internet connection and open this page again." />}
+      {Array.isArray(rows) && !classes.length && <Empty icon="trophy" title="Join a class to see your leaderboard" text="Your teacher gives you a code. After you join, you can see how you rank among your classmates." action={me.role === 'Student' ? <Btn kind="p" onClick={() => go('classes')}>Join a class</Btn> : undefined} />}
+      {classes.map(([id, name]) => {
+        const rs = list.filter(r => r.class_id === id).sort((a, b) => val(b) - val(a));
+        const mine = rs.findIndex(r => r.is_me);
+        return (
+          <div key={id} className="flex flex-col gap-3">
+            <h2 className="h2">{name}</h2>
+            <div className="card lb-table">
+              <div className="lb-row lb-headrow"><span>#</span><span>Student</span><span className="num">{unit}</span></div>
+              {rs.map((r, i) => (
+                <div key={i} className={'lb-row' + (r.is_me ? ' me' : '')}>
+                  <span className="num">{i < 3 && val(r) > 0 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+                  <span className="truncate">{r.first_name}{r.is_me ? ' (you)' : ''}</span>
+                  <span className="num">{val(r).toLocaleString('en-US')} {unit}</span>
+                </div>
+              ))}
+            </div>
+            {mine >= 0 && <p className="muted small">You are #{mine + 1} of {rs.length} in {name}{mine > 0 ? ` · ${Math.max(1, val(rs[mine - 1]) - val(rs[mine]) + 1)} ${unit} to move up` : val(rs[0]) > 0 ? ' · top of the class!' : ''}.</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+function LocalLeaders() {
   const { s, me, go } = useApp();
   const [period, setPeriod] = useState<'week' | 'all'>('week');
   const [metric, setMetric] = useState<'xp' | 'tasks' | 'streak'>('xp');
@@ -6645,11 +6710,11 @@ function Library() {
         </div>
       </div>
       <label className="fld"><span className="sr-only">Search books</span><input className="inp" type="search" placeholder="Search by title or author" value={q} onChange={e => setQ(e.target.value)} /></label>
-      <Section title="Books" sub="Tap a cover to open the book right here. Your place and bookmarks are saved.">
+      <Section title="Read online · free books" sub="Tap a cover and the book opens right here, page by page. Your place and bookmarks are saved.">
         {online.length ? <div className="book-grid">{online.map(b => <ReaderCard key={b.id} b={b} onOpen={() => setReading(b.id)} />)}</div>
           : <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}` : ''}. {lv === 'B1' || lv === 'A2' ? '' : 'Try another level.'}</p>}
       </Section>
-      <div className="kicker">KBO-prep study plans · paper books, not readable online</div>
+      <Section title="Paper textbooks · study plans" sub="These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy.">{null}</Section>
       {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
       {shown.map(l => BOOKS.some(b => b.level === l && match(b.title, b.author || b.publisher)) && (
         <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
@@ -6683,6 +6748,10 @@ function BookPage({ b, week, onBack }: { b: Book; week: number; onBack: () => vo
   return (
     <div className="flex flex-col gap-5 min-w-0">
       <div><Btn icon="back" onClick={onBack}>Library</Btn></div>
+      <div className="rulebox flex items-center gap-3 flex-wrap" role="note">
+        <span className="grow min-w-0 small"><b>This is a paper textbook{b.publisher ? ` (${b.publisher})` : ''}.</b> Its pages are protected by copyright, so they cannot be shown here. Work in your own or the school library's copy and mark your progress on this page.</span>
+        <Btn kind="p" onClick={onBack}>Read a free book online</Btn>
+      </div>
       <div className="book-hero">
         <BookCover b={b} big />
         <div className="flex flex-col gap-3 min-w-0">
