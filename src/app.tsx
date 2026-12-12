@@ -594,9 +594,9 @@ function weekRank(s: State, id: string) {
 }
 const LEVEL_QUIPS = ['Training montage unlocked.', 'Plus Ultra!', 'You shall pass... to the next level.', 'Power level rising.', 'The prophecy was true.'];
 const BADGES: { id: string; name: string; desc: string; prog: (s: State, u: User) => [number, number] }[] = [
-  { id: 'test', name: 'Chosen One', desc: 'Take the placement Mock Test', prog: (s, u) => [u.test && u.test.status === 'done' ? 1 : 0, 1] },
+  { id: 'test', name: 'Chosen One', desc: 'Take the placement test', prog: (s, u) => [(u.test && u.test.status === 'done') || (u.testHistory || []).length ? 1 : 0, 1] },
   { id: 'streak7', name: 'Training Arc', desc: 'Study 7 days in a row', prog: (s, u) => [Math.min(7, u.bestStreak), 7] },
-  { id: 'speak1', name: 'Sensei Approved', desc: 'Get a grade from a live teacher', prog: (s, u) => [speakingOf(s, u.id).graded, 1] },
+  { id: 'speak1', name: 'Sensei Approved', desc: 'Get a grade from a live teacher', prog: (s, u) => [Math.min(1, speakingOf(s, u.id).graded), 1] },
   { id: 'top3', name: 'Podium Finish', desc: 'Reach the top three of the week', prog: (s, u) => [u.xpWeek > 0 && (Object.values(s.users) as User[]).filter(x => x.role === 'Student').length >= 4 && weekRank(s, u.id) <= 3 ? 1 : 0, 1] },
   { id: 'tasks50', name: 'Power Level Rising', desc: 'Complete 50 tasks', prog: (s, u) => [Math.min(50, u.tasksAll), 50] },
   { id: 'lvl', name: 'Plus Ultra', desc: 'Raise your CEFR level', prog: (s, u) => [Math.min(1, u.levelUps), 1] },
@@ -797,7 +797,7 @@ function reducer(s: State, a: Action): State {
       const u = { ...base, ...teach(base), application: request(null) };
       const asked = !!(u.application && u.application.status === 'pending');
       const out = audit({ ...s, users: { ...s.users, [nid]: { ...u, clerkId: cid } }, meId: nid, authMsg: null, onboard: nid }, `New registration: ${name}${asked ? ' (teacher request)' : ''} (${a.provider || 'Clerk'})`);
-      return ev(out, asked ? 'Welcome to LEVEL UP! Your teacher request was sent. An administrator must confirm it; until then you have a student account.' : 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
+      return ev(out, asked ? 'Welcome to LEVEL UP! You have a student account for now. Ask the LEVEL UP administrator to turn on teacher access: see Classes.' : 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
     }
     case 'setUsername': {
       const x = String(a.username || '').toLowerCase();
@@ -1711,6 +1711,7 @@ function Help() {
               <li>Hand in Writing and Speaking homework there; your teacher's score and comment appear on the same card.</li>
               <li><b>Learn</b> has lessons from A1 to C2; the placement test shows your approximate level.</li>
               <li>Forgot your password or cannot sign in? Ask your teacher.</li>
+              <li>Are you a teacher? Ask the LEVEL UP administrator to turn on teacher access for your account; then <b>Classes</b> lets you create a class.</li>
             </>}
           </ul>
         </div>
@@ -1730,11 +1731,11 @@ function Help() {
           <Btn kind="p" icon="file" onClick={copy}>{copied ? 'Copied' : 'Copy report'}</Btn>
           {SUPPORT_EMAIL && <a className="btn" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('LEVEL UP: ' + cat)}&body=${encodeURIComponent(report)}`}>Send by e-mail</a>}
         </div>
-        <p className="muted tiny">{SUPPORT_EMAIL ? 'Or paste the copied report into a message to your teacher or school coordinator.' : 'Paste the copied report into a message to your teacher or school coordinator; they pass it to the LEVEL UP team.'}</p>
+        <p className="muted tiny">{SUPPORT_EMAIL ? 'Or paste the copied report into a message to your teacher or school coordinator.' : <><b>LEVEL UP does not send this report by itself.</b> Copy it and paste it into a message to your teacher or school coordinator; they pass it to the LEVEL UP team.</>}</p>
       </div>
       <div className="card flex flex-col gap-2">
         <h2 className="h2">Your data</h2>
-        <p className="small">LEVEL UP stores your name, level, homework, grades and voice recordings in its database; sign-in is handled by Clerk. These services currently run outside Kazakhstan (database in the EU, sign-in service in the USA). Messages, friends and the wall are turned off. To correct or delete your data, ask your teacher or school coordinator.</p>
+        <p className="small">LEVEL UP stores your name, level, homework, grades and voice recordings in its database; sign-in is handled by Clerk. These services currently run outside Kazakhstan (database in the EU, sign-in service in the USA). Classmates see only your first name, the first letter of your surname and your points (Leaderboard and Friends). Private messages and the wall are turned off. To correct or delete your data, ask your teacher or school coordinator.</p>
       </div>
     </Page>
   );
@@ -1938,12 +1939,18 @@ function ActivityPanel({ u, compact = false, aside }: { u: User; compact?: boole
   );
 }
 
-function BadgeGrid({ u }: { u: User }) {
-  const { s } = useApp();
+function BadgeSection({ u }: { u: User }) {
+  const { s, me } = useApp();
+  // Speaking homework is graded in the school database, so that badge also looks there (own profile only)
+  const cls = useMyClassSpeaking(u.id === me.id && me.role === 'Student' && CLOUD_ON && CLERK_ON);
+  const list = activeBadges().map(b => {
+    const [c0, m] = b.prog(s, u), c = b.id === 'speak1' && cls && cls.scores.length ? m : c0;
+    return { b, c, m, got: u.badges.indexOf(b.id) >= 0 || c >= m };
+  });
   return (
+    <Section title="Badges & goals" sub={`${list.filter(x => x.got).length} of ${list.length} earned`}>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {activeBadges().map(b => {
-        const [c, m] = b.prog(s, u), got = u.badges.indexOf(b.id) >= 0;
+      {list.map(({ b, c, m, got }) => {
         return (
           <div key={b.id} className={'badge ' + (got ? 'got' : '')} aria-label={`${b.name}: ${got ? 'earned' : `${c} of ${m}`}`}>
             <span className="badge-i"><Ic n={got ? 'award' : 'lock'} s={16} /></span>
@@ -1957,6 +1964,7 @@ function BadgeGrid({ u }: { u: User }) {
         );
       })}
     </div>
+    </Section>
   );
 }
 
@@ -2041,7 +2049,7 @@ function Dashboard() {
   return (
     <div className="flex flex-col gap-6">
       {me.application && me.application.status === 'pending' && (
-        <div className="card hintbox"><Ic n="clock" s={17} /><div><b className="small">Teacher application under review</b><div className="muted small">An administrator will decide soon. You can keep studying and earning badges meanwhile.</div></div></div>
+        <div className="card hintbox"><Ic n="clock" s={17} /><TeacherAccessNote /></div>
       )}
 
       <section className="home-hero" aria-label="Continue learning">
@@ -2240,6 +2248,17 @@ function SchoolStudentDb() {
   );
 }
 
+// ---------- Teacher access that is not turned on yet ----------
+/** Shown to an account that asked for teacher access at sign-up. The request is not delivered anywhere automatically
+ *  (roles are set only in Clerk by the administrator), so the note says what the teacher has to do. */
+function TeacherAccessNote() {
+  const { me } = useApp();
+  return (
+    <div><b className="small">Teacher access is not turned on yet</b>
+      <div className="muted small">Until then this is a student account and you cannot create classes. Ask the LEVEL UP administrator to turn it on{me.email ? <> for <b>{me.email}</b></> : null}, then reload this page.</div></div>
+  );
+}
+
 // ---------- Staff home ----------
 function StaffHome() {
   const { me, s, go } = useApp();
@@ -2280,10 +2299,10 @@ function StaffHome() {
           {school && sum && (sum.pending.length ? (
             <div className="flex flex-col gap-2">
               {sum.pending.slice(0, 4).map(x => (
-                <button key={x.id} className="row text-left" style={{ width: '100%' }} onClick={() => go('classes')}>
-                  <span className="empty-ico" style={{ width: 30, height: 30 }}><Ic n={x.kind === 'speaking' ? 'mic' : 'file'} s={14} /></span>
+                <button key={x.id} className="row text-left" style={{ width: '100%', flexWrap: 'nowrap' }} onClick={() => go('classes')}>
+                  <span className="empty-ico" style={{ width: 30, height: 30, flexShrink: 0 }}><Ic n={x.kind === 'speaking' ? 'mic' : 'file'} s={14} /></span>
                   <span className="min-w-0 grow"><b className="small truncate block">{x.student}</b><span className="muted tiny block truncate">{x.title} · {x.cls}</span></span>
-                  <span className="muted tiny">{timeAgo(new Date(x.at).getTime())}</span>
+                  <span className="muted tiny" style={{ flexShrink: 0 }}>{timeAgo(new Date(x.at).getTime())}</span>
                 </button>
               ))}
             </div>
@@ -4261,6 +4280,8 @@ function Runner({ title, queue: initialQueue, mode, onExit, timer, topic }: { ti
   const [left, setLeft] = useState(timer || 0);
   const [over, setOver] = useState(false);
   const fin = i >= queue.length || over;
+  // each task starts at its beginning: on a phone the page stayed scrolled down and hid the start of the text
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [i, intro, fin]);
   const it = queue.length ? ITEMS[queue[Math.min(i, queue.length - 1)]] : undefined;
   useEffect(() => { setCtx({ item: fin || !it ? null : it, answered: checked, inTest: false }); }, [i, checked, fin]);
   useEffect(() => () => setCtx({ item: null, answered: false, inTest: false }), []);
@@ -4686,7 +4707,7 @@ function ClassLeaders() {
                 </div>
               ))}
             </div>
-            {mine >= 0 && <p className="muted small">You are #{mine + 1} of {rs.length} in {name}{mine > 0 ? ` · ${Math.max(1, val(rs[mine - 1]) - val(rs[mine]) + 1)} ${unit} to move up` : val(rs[0]) > 0 ? ' · top of the class!' : ''}.</p>}
+            {mine >= 0 && <p className="muted small">You are #{mine + 1} of {rs.length} in {name}{mine > 0 ? ` · ${Math.max(1, val(rs[mine - 1]) - val(rs[mine]) + 1)} ${unit} to move up.` : val(rs[0]) > 0 && rs.length > 1 ? ' · top of the class!' : '.'}</p>}
           </div>
         );
       })}
@@ -5206,6 +5227,11 @@ function Feed() {
 // ============================================================
 // PROFILE
 // ============================================================
+/** Work graded by the signed-in teacher in their own classes, from the school database. */
+function TeacherGraded() {
+  const { sum, err } = useSchoolSummary(true);
+  return <div className="card"><h3 className="h3">Homework graded</h3><p className="kpi-value mt-1">{sum ? sum.graded : err ? '—' : '…'}</p><p className="muted small">{err || 'Writing and Speaking work you have graded in your classes.'}</p></div>;
+}
 function Profile() {
   const { me, s, d, go, param } = useApp();
   const u: User = (param && param.id && s.users[param.id]) || me;
@@ -5221,7 +5247,7 @@ function Profile() {
   const [report, setReport] = useState(false);
   const [why, setWhy] = useState('The nickname or avatar breaks the rules');
   return (
-    <Page eyebrow="Identity" title={dn(u)} subtitle={u.bio || (own ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'This person has not added a bio yet.')}
+    <Page eyebrow="Identity" title={dn(u)} subtitle={u.bio || (!own ? 'This person has not added a bio yet.' : u.role === 'Student' ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'Your account and sign-in settings.')}
       actions={!own && SOCIAL_ON ? <><Btn icon={fr || sentReq ? 'check' : 'plus'} onClick={friendClick} title={fr ? 'Remove from friends' : undefined}>{fr ? 'Friends' : sentReq ? 'Request sent · cancel' : gotReq ? 'Accept request' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
@@ -5252,17 +5278,18 @@ function Profile() {
             <p className="muted tiny">{SOCIAL_ON ? `Weekly rank: #${weekRank(s, u.id)} · ` : ''}Tasks this week: {u.tasksWeek}</p>
           </div>
         </div>
-        <Section title="Badges & goals" sub={`${u.badges.filter(b => activeBadges().some(x => x.id === b)).length} of ${activeBadges().length} earned`}><BadgeGrid u={u} /></Section>
+        <BadgeSection u={u} />
         <ActivityPanel u={u} />
       </>}
 
       {u.role === 'Teacher' && (
-        <div className="card"><h3 className="h3">Speaking graded</h3><p className="kpi-value mt-1">{s.subs.filter((x: Sub) => x.teacher === u.id && x.status === 'graded').length}</p><p className="muted small">Submissions this teacher has reviewed.</p></div>
+        own && schoolTeacher(me) ? <TeacherGraded />
+          : <div className="card"><h3 className="h3">Speaking graded</h3><p className="kpi-value mt-1">{s.subs.filter((x: Sub) => x.teacher === u.id && x.status === 'graded').length}</p><p className="muted small">Submissions this teacher has reviewed.</p></div>
       )}
 
       {own && u.role === 'Student' && <ProfileEditor />}
       {own && CLERK_ON && me.clerkId && <AccountLogin />}
-      {own && canTeacherAccess(u) && <TeacherApplyCard />}
+      {own && canTeacherAccess(u) && !CLERK_ON && <TeacherApplyCard />}
       {SOCIAL_ON && own && u.role === 'Student' && (
         <div className="card flex items-center justify-between gap-3 flex-wrap">
           <div><h3 className="h3">Auto-publish achievements</h3><p className="muted small">New badges and level-ups appear on the wall automatically.</p></div>
@@ -5332,7 +5359,7 @@ function AccountLogin() {
         <h3 className="h3">Username and sign-in</h3>
         <p className="muted small mt-1">Your username is your public name in LEVEL UP (profile, friends, messages). It is unique: no two accounts can have the same username, whatever the letter case.</p>
       </div>
-      {enabled === false && <div className="hintbox card"><Ic n="lock" s={16} /><div className="small">Usernames are not switched on in the sign-in service yet, so they cannot be saved. An administrator must enable them in the Clerk dashboard.</div></div>}
+      {enabled === false && <div className="hintbox card"><Ic n="lock" s={16} /><div className="small">Changing the username is not available yet. You can sign in with your e-mail, Google or Apple.</div></div>}
       <label className="fld">Username
         <input id="username-input" className="inp" value={name} maxLength={USERNAME_MAX} placeholder="e.g. english_master" autoComplete="username" spellCheck={false}
           aria-invalid={!!err} aria-describedby="username-help" onChange={e => { touched.current = true; setName(e.target.value.replace(/\s/g, '')); setState({ kind: 'idle', msg: '' }); }} />
@@ -6189,7 +6216,7 @@ function AuthFlow() {
       <h1 className="h2">Create your account</h1>
       <p className="muted small mt-1">First, choose your account type.</p>
       <div className="role-grid mt-4">
-        {([['Student', 'book', 'I want to learn English', 'Placement test, lessons A1–C2, topic and mock tests.'], ['Teacher', 'award', 'I teach English', 'Sent as a request: an administrator confirms teachers.']] as const).map(([r, ic, t, sub]) => (
+        {([['Student', 'book', 'I want to learn English', 'Placement test, lessons A1–C2, topic and mock tests.'], ['Teacher', 'award', 'I teach English', 'Starts as a student account until the administrator turns on teacher access.']] as const).map(([r, ic, t, sub]) => (
           <button key={r} type="button" className="role-opt" onClick={() => choose(r)} aria-label={`${r} account`}>
             <Ic n={ic} s={22} /><b>{r}</b><span className="small">{t}</span><span className="tiny muted">{sub}</span>
           </button>
@@ -6375,9 +6402,12 @@ function ClassesLive({ staff }: { staff: boolean }) {
     })().catch(e => live && setErr(friendly(e))).finally(() => live && setBusy(false));
     return () => { live = false; };
   }, [session && session.id]);
+  // one action at a time: a double click must not create two classes or hand the same work in twice
+  const working = useRef(false);
   const run = async (f: () => Promise<any>, ok?: string) => {
-    setErr(''); setNote('');
-    try { await f(); await load(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); }
+    if (working.current) return;
+    working.current = true; setErr(''); setNote('');
+    try { await f(); await load(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); } finally { working.current = false; }
   };
   if (busy) return <Page eyebrow="School" title="Classes"><div className="card muted">Loading your classes…</div></Page>;
   return (
@@ -6398,7 +6428,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
   const mine = classes.filter(c => c.teacher_id === pid);
   // the chosen class, or the teacher's first class when none is chosen yet (for example after a reload)
   const cls = mine.find(c => c.id === sel) || mine[0] || null;
-  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [cls && cls.id, classes.length]);
+  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [cls && cls.id, classes]); // `classes` is read again after every action, so a removed student disappears at once
   return (
     <>
       <div className="card flex flex-col gap-3">
@@ -6508,7 +6538,7 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
       {sub.body && <span className="muted tiny">{sub.words ?? wordCount(sub.body)} words</span>}
       {sub.recording_path && <Recording sb={sb} path={sub.recording_path} />}
       <div className="row flex-wrap">
-        <input className="inp" style={{ maxWidth: 110 }} type="number" min={0} max={100} value={score} onChange={e => setScore(e.target.value)} placeholder="Score /100" aria-label={'Score for ' + who} />
+        <input className="inp" style={{ maxWidth: 132 }} type="number" min={0} max={100} value={score} onChange={e => setScore(e.target.value)} placeholder="Score /100" aria-label={'Score for ' + who} />
         <input className="inp grow" value={fb} onChange={e => setFb(e.target.value)} placeholder="Feedback for the student" aria-label={'Feedback for ' + who} maxLength={4000} />
         <Btn kind="p" className="btn-sm" disabled={!score && !fb.trim()} onClick={() => run(() => gradeSubmission(sb, sub.id, score === '' ? null : Number(score), fb), 'Feedback saved. The student can see it now.')}>Save feedback</Btn>
       </div>
@@ -6517,9 +6547,12 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
 }
 function StudentClasses({ sb, pid, classes, tasks, subs, run }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
   const [code, setCode] = useState('');
+  const { me } = useApp();
+  const asked = !!(me.application && me.application.status === 'pending');
   const todo = tasks.filter(t => !subs.some(x => x.assignment_id === t.id));
   return (
     <>
+      {asked && <div className="card hintbox"><Ic n="clock" s={17} /><TeacherAccessNote /></div>}
       <div className="card flex flex-col gap-3">
         <h2 className="h2">Join a class</h2>
         <div className="row flex-wrap">
@@ -6527,11 +6560,12 @@ function StudentClasses({ sb, pid, classes, tasks, subs, run }: { sb: any; pid: 
           <Btn kind="p" disabled={!isCodeShape(normCode(code))} onClick={() => run(async () => { const r = await joinClass(sb, code); setCode(''); return r; }, 'You joined the class.')}>Join</Btn>
         </div>
         <p className="muted tiny">Your teacher gives you the code. Joining lets the teacher see your homework and your name, level and handed-in work for this class.</p>
+        {!asked && !classes.length && <p className="muted tiny">Are you a teacher? Creating classes needs teacher access: ask the LEVEL UP administrator to turn it on for your account.</p>}
       </div>
       {!classes.length ? <div className="card"><Empty icon="users" title="You are not in a class yet" text="Ask your teacher for the class code." /></div> : <>
         <div className="row flex-wrap">{classes.map(c => (
           <span key={c.id} className="pill">{c.name}{c.level ? ' · ' + c.level : ''}
-            <button className="link tiny" style={{ marginLeft: 8 }} onClick={() => { if (window.confirm(`Leave ${c.name}? Your teacher will no longer see your new work.`)) run(() => leaveClass(sb, c.id, pid), 'You left the class.'); }}>leave</button></span>))}
+            <button className="link tiny" style={{ marginLeft: 4, padding: '6px 8px', minHeight: 32 }} aria-label={`Leave ${c.name}`} onClick={() => { if (window.confirm(`Leave ${c.name}? Your teacher will no longer see your new work.`)) run(() => leaveClass(sb, c.id, pid), 'You left the class.'); }}>leave</button></span>))}
         </div>
         <h2 className="h2">Homework {todo.length > 0 && <span className="pill pending">{todo.length} to do</span>}</h2>
         {!tasks.length && <div className="card"><Empty icon="file" title="No homework yet" text="Homework from your teacher appears here." /></div>}
@@ -6765,7 +6799,9 @@ function Library() {
       <label className="fld"><span className="sr-only">Search books</span><input className="inp" type="search" placeholder="Search by title or author" value={q} onChange={e => setQ(e.target.value)} /></label>
       <Section title="Read online · free books" sub="Tap a cover and the book opens right here, page by page. Your place and bookmarks are saved.">
         {online.length ? <div className="book-grid">{online.map(b => <ReaderCard key={b.id} b={b} onOpen={() => setReading(b.id)} />)}</div>
-          : <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}` : ''}. {lv === 'B1' || lv === 'A2' ? '' : 'Try another level.'}</p>}
+          : q.trim() ? <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}. Choose All to search every level` : ''}.</p>
+          : <><p className="muted small">There are no free books at {lv} yet. The easiest one is at {READER_BOOKS[0].level}; choose <b>All</b> to see every free book.</p>
+            <div className="book-grid mt-3"><ReaderCard b={READER_BOOKS[0]} onOpen={() => setReading(READER_BOOKS[0].id)} /></div></>}
       </Section>
       <Section title="Paper textbooks · study plans" sub="These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy.">{null}</Section>
       {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
