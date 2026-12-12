@@ -2580,10 +2580,13 @@ function RealListening() {
   const { me } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const item = AUTHENTIC.find(x => x.id === open);
-  if (item) return <RealListeningTask item={item} onBack={() => setOpen(null)} />;
+  // This list sits inside the Learn page: opening or closing a recording keeps it in view (not the top of Learn).
+  const box = useRef<HTMLDivElement>(null); const moved = useRef(false);
+  useEffect(() => { if (moved.current && box.current) box.current.scrollIntoView({ block: 'start' }); moved.current = true; }, [open]);
+  if (item) return <div ref={box} className="scroll-anchor"><RealListeningTask item={item} onBack={() => setOpen(null)} /></div>;
   const mine = me.placed ? me.level : null;
   return (
-    <Section title="Real recordings" sub="Human speakers from VOA Learning English, BBC Learning English and TED — one per level, with LEVEL UP questions.">
+    <div ref={box} className="scroll-anchor"><Section title="Real recordings" sub="Human speakers from VOA Learning English, BBC Learning English and TED — one per level, with LEVEL UP questions.">
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {AUTHENTIC.map(x => {
           const att = (me.topics || {})[x.id] || []; const best = att.length ? Math.max(...att.map(a => pct(a.score, a.max))) : null;
@@ -2593,12 +2596,12 @@ function RealListening() {
               <h3 className="h3">{x.title}</h3>
               <p className="muted small">{x.publisher} · about {x.minutes} min · {x.questions.length} questions</p>
               <p className="muted tiny">{x.speakers}</p>
-              <div className="mt-auto pt-1"><Btn kind={mine === x.level ? 'p' : 'g'} onClick={() => { setOpen(x.id); window.scrollTo({ top: 0 }); }}>{best !== null ? 'Listen again' : 'Start listening'}</Btn></div>
+              <div className="mt-auto pt-1"><Btn kind={mine === x.level ? 'p' : 'g'} onClick={() => setOpen(x.id)}>{best !== null ? 'Listen again' : 'Start listening'}</Btn></div>
             </div>
           );
         })}
       </div>
-    </Section>
+    </Section></div>
   );
 }
 
@@ -3409,7 +3412,14 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
   const { me, s, setCtx, go } = useApp();
   const [skill, setSkill] = useState<string | null>(initialSkill || null);
   const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (skill && panelRef.current) panelRef.current.scrollIntoView({ behavior: initialSkill ? 'auto' : 'smooth', block: 'start' }); }, [skill]);
+  const firstScroll = useRef(!!initialSkill);
+  useEffect(() => {
+    if (!skill) return;
+    const to = (behavior: ScrollBehavior) => panelRef.current && panelRef.current.scrollIntoView({ behavior, block: 'start' });
+    if (!firstScroll.current) { to('smooth'); return; }
+    // Opened straight from a link (e.g. Home → Open Speaking): the page above the panel is still settling, so scroll again once it has.
+    firstScroll.current = false; to('auto'); const t = setTimeout(() => to('auto'), 450); return () => clearTimeout(t);
+  }, [skill]);
   const [levels, setLevels] = useState(false);
   const [run, setRun] = useState<{ title: string; queue: string[]; topic?: string } | null>(null);
   useEffect(() => { if (!run) setCtx({ item: null, answered: false, inTest: false }); }, [run]);
@@ -3493,7 +3503,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
 
       <TopicCourse onOpen={(l, id) => { setTopic({ l, id }); window.scrollTo({ top: 0 }); }} />
 
-      <div ref={panelRef} />
+      <div ref={panelRef} className="scroll-anchor" />
       {skill && <h2 className="h2">{SKILL_TABS.find(x => x[0] === skill)![1]}</h2>}
       {skill === 'reading' && (
         <div className="flex flex-col gap-5">
@@ -6488,7 +6498,7 @@ function BookCover({ b, big = false }: { b: Book; big?: boolean }) {
     <div className={'book-cover' + (big ? ' big' : '')} data-l={b.level} aria-hidden="true">
       <span className="book-cover-top">{b.kind}</span>
       <b className="book-cover-title">{b.title}</b>
-      <span className="book-cover-foot"><span>{b.author ? b.author.split(',')[0] : b.publisher || 'LEVEL UP'}</span><span className="book-cover-lvl">{b.band}</span></span>
+      <span className="book-cover-foot"><span>{b.author ? b.author.split(',')[0] : b.publisher || ''}</span><span className="book-cover-lvl">{b.band}</span></span>
     </div>
   );
 }

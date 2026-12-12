@@ -1581,3 +1581,10 @@ button.lb-row:hover { background: var(--surface2); }
 /* English Tutor: HTML learning page card and preview frame */
 .ai-html { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); white-space: normal; }
 .ai-frame { display: block; width: 100%; height: min(70vh, 720px); border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-top: 10px; }
+/* Phone sign-in page: the "LEVEL UP" name sits on the cream page, so it must use the page ink, not the cream sidebar colour. */
+.brand.auth-brand { color: var(--page-ink); }
+/* Sign-up page: the "Account type" bar and the Clerk card line up at the same width. */
+.auth-in .cl-rootBox, .auth-in .cl-cardBox { width: 100%; max-width: none; }
+/* Panels opened inside Learn scroll into view below the sticky phone header, not under it. */
+.scroll-anchor { scroll-margin-top: 16px; }
+@media (max-width: 1023px) { .scroll-anchor { scroll-margin-top: 72px; } }
