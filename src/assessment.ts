@@ -472,7 +472,7 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   let ga = 0; if (avgLen >= 7) ga++; if (complex >= 2 && avgLen >= 10) ga++; if (complex >= 5 && errRate < 0.02) ga++;
   if (errRate >= 0.04) { ga = Math.max(0, ga - 1); notes.push('Several basic errors (capital letters, repeated words, "i") were detected.'); }
   const criteria: Criterion[] = [
-    { key: 'task', label: 'Task Response', level: lvl(tr), note: nUnique >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${nUnique} ${repeated ? 'different ' : ''}words; the task asks for at least ${task.minWords}.` },
+    { key: 'task', label: 'Task Response', level: lvl(tr), note: nUnique >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${nUnique} words${repeated ? ' once repeated sentences are counted once' : ''}; the task asks for at least ${task.minWords}.` },
     { key: 'coherence', label: 'Coherence and Cohesion', level: lvl(cc), note: `${linkers.length} linking words${adv.length ? ` (including ${adv.slice(0, 3).join(', ')})` : ''}; ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}.` },
     { key: 'lexis', label: 'Lexical Resource', level: lvl(lr), note: `Word variety ${Math.round(ttr * 100)}%; ${Math.round(longRatio * 100)}% longer words.` },
     { key: 'grammar', label: 'Grammatical Range and Accuracy', level: lvl(ga), note: `Average ${avgLen.toFixed(1)} words per sentence; ${complex} complex structures detected.` }
@@ -542,7 +542,7 @@ export function computePlacement(answers: PAns[], writing: WritingEval | null): 
   const highM = ceil <= 5 ? -ev[CEFR[ceil]].llr - RULES.threshold : RULES.margin;
   let confidence: PlacementResult['confidence'] = 'low';
   let confidenceNote = '';
-  if (boundary && !contradictions && Math.min(lowM, highM) >= RULES.margin) { confidence = 'high'; confidenceNote = `Your answers clearly separate ${floor >= 0 ? CEFR[floor] : 'pre-A1'} from ${ceil <= 5 ? CEFR[ceil] : 'the top of the scale'}.`; }
+  if (boundary && !contradictions && Math.min(lowM, highM) >= RULES.margin) { confidence = 'high'; confidenceNote = ceil <= 5 ? `Your answers clearly separate ${floor >= 0 ? CEFR[floor] : 'pre-A1'} from ${CEFR[ceil]}.` : `Your answers clearly place you at ${CEFR[floor]}, the highest level this test measures.`; }
   else if (boundary && !contradictions) { confidence = 'medium'; confidenceNote = `The boundary between ${floor >= 0 ? CEFR[floor] : 'pre-A1'} and ${ceil <= 5 ? CEFR[ceil] : 'C2'} was found, but the evidence on one side is thin.`; }
   else { confidenceNote = contradictions ? 'Some answers contradict each other (a higher level passed, a lower level failed). A retake or a teacher check is advised.' : 'The test ended before the boundary between two levels was confirmed.'; }
   if (leaning) { confidence = 'low'; confidenceNote = `Most of your ${cefr} answers were correct, but the test ended before ${cefr} was fully confirmed.`; }

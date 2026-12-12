@@ -513,7 +513,10 @@ const RESERVED = ['admin', 'administrator', 'moderator', 'support', 'teacher', '
 const squash = (x: string) => x.toLowerCase().replace(/[0@]/g, 'o').replace(/[1!|]/g, 'i').replace(/3/g, 'e').replace(/[4]/g, 'a').replace(/\$/g, 's').replace(/[^\p{L}]/gu, '');
 function hasBad(x: string) { const q = squash(x); return BAD_STEMS.some(b => q.indexOf(b) >= 0); }
 function mixedScript(x: string) { return /\p{Script=Latin}/u.test(x) && /\p{Script=Cyrillic}/u.test(x); }
-const capName = (x: string) => x.trim().replace(/\s+/g, ' ').split(/([-' ])/).map(w => w.length > 1 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toUpperCase()).join('');
+// Capitalise the first letter; keep the rest as typed (QA, McLeod, DeShawn), but tame names typed all in capitals.
+const capName = (x: string) => x.trim().replace(/\s+/g, ' ').split(/([-' ])/).map(w => w.length > 3 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w ? w[0].toUpperCase() + w.slice(1) : w).join('');
+/** Adds a full stop unless the text already ends with punctuation (answers that are whole sentences). */
+const endDot = (t: string) => /[.!?…]['"”’)]*$/.test(t.trim()) ? t.trim() : t.trim() + '.';
 function validRealName(first: string, last: string, s: State): string | null {
   for (const [lab, v] of [['First name', first], ['Last name', last]] as [string, string][]) {
     const x = v.trim();
@@ -3640,7 +3643,7 @@ function QView({ q, n, value, onChange, reveal }: { q: TQ; n?: number; value: an
         </div>
       )}
       {reveal && (
-        <p className="tiny mq-fb"><b>{right ? 'Correct.' : q.type === 'error' ? `The mistake is “${tqAnswerText(q)}”.` : `Answer: ${tqAnswerText(q)}.`}</b> {q.explain} <span className="muted">· {SKILL_NAME[q.skill]}</span></p>
+        <p className="tiny mq-fb"><b>{right ? 'Correct.' : q.type === 'error' ? `The mistake is “${tqAnswerText(q)}”.` : `Answer: ${endDot(tqAnswerText(q))}`}</b> {q.explain} <span className="muted">· {SKILL_NAME[q.skill]}</span></p>
       )}
     </div>
   );
@@ -3829,7 +3832,7 @@ function TopicView({ t, next, onBack, onOpen }: { t: Topic; next: Topic | null; 
       {toReview.length > 0 && (
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Mistakes to review · last Topic Test</h3>
-          <ul className="list small">{toReview.map(q => <li key={q.id}>{q.q} <span className="muted">— {q.type === 'error' ? `mistake: “${tqAnswerText(q)}”` : `answer: ${tqAnswerText(q)}`}. {q.explain}</span></li>)}</ul>
+          <ul className="list small">{toReview.map(q => <li key={q.id}>{q.q} <span className="muted">— {q.type === 'error' ? `mistake: “${tqAnswerText(q)}”.` : `answer: ${endDot(tqAnswerText(q))}`} {q.explain}</span></li>)}</ul>
         </div>
       )}
       <div className="row"><Btn kind="p" onClick={() => { setMode('test'); window.scrollTo({ top: 0 }); }}>Start Topic Test <Ic n="arrowR" s={16} /></Btn>{next && <Btn kind="ghost" onClick={() => onOpen(next.id)}>Next topic: {next.title}</Btn>}</div>
@@ -6637,7 +6640,7 @@ function Library() {
           : <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}` : ''}. {lv === 'B1' || lv === 'A2' ? '' : 'Try another level.'}</p>}
       </Section>
       <div className="kicker">KBO-prep study plans · paper books, not readable online</div>
-      {me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
+      {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
       {shown.map(l => BOOKS.some(b => b.level === l && match(b.title, b.author || b.publisher)) && (
         <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
           <div className="book-grid">

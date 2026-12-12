@@ -1261,6 +1261,10 @@ body { background: var(--bg); --focus: var(--accent-t); }
   .top-in { padding-bottom: 8px; }
   .main { padding-bottom: 8px; }
 }
+/* The floating Teacher assistant button must never cover the last row of a page (e.g. "Remove" in a class list). */
+@media (max-width: 1023px) {
+  body:has(.ai-fab) .main { padding-bottom: 84px; }
+}
 
 /* Home (reference): canyon hero with the learning cards on top */
 .home-hero {
