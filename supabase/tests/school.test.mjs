@@ -174,6 +174,20 @@ await as(S2, `select public.send_friend_request($1)`, [pS1]);
 ok('a declined request disappears', !(await as(S1, `select public.respond_friend_request($1, false)`, [pS2])).error && (await su(`select count(*)::int n from friendships`)).rows[0].n === 0);
 ok('anon cannot read the roster', !!(await as(null, `select * from public.class_roster()`)).error);
 
+console.log('\nclassmates with the same first name (migration 7)');
+const sn = async n => (await su(`select public.short_name($1) r`, [n])).rows[0].r;
+ok('first name plus surname initial', await sn('Aigerim Kasymova') === 'Aigerim K.' && await sn('  aida   maria  serik ') === 'aida S.');
+ok('Cyrillic and Kazakh names work', await sn('Айгерим Қасымова') === 'Айгерим Қ.' && await sn('Айгерим серік') === 'Айгерим С.');
+ok('a single word stays as it is, digits are not an initial', await sn('Bek') === 'Bek' && await sn('Student 7') === 'Student');
+await su(`update profiles set display_name = 'Bek Omarov' where id = $1`, [pS2]);
+ok('leaderboard shows the initial', (await as(S1, `select first_name from public.class_leaderboard() where not is_me`)).rows[0]?.first_name === 'Bek O.');
+ok('roster shows the initial, never the surname', (await as(S1, `select first_name from public.class_roster()`)).rows[0]?.first_name === 'Bek O.');
+await as(S1, `select public.send_friend_request($1)`, [pS2]);
+ok('friends list shows the initial', (await as(S1, `select first_name from public.my_friends()`)).rows[0]?.first_name === 'Bek O.');
+await as(S1, `select public.remove_friend($1)`, [pS2]);
+ok('anon still cannot call them', !!(await as(null, `select * from public.class_leaderboard()`)).error && !!(await as(null, `select * from public.my_friends()`)).error);
+ok('users cannot call the helper directly', !!(await as(S1, `select public.short_name('a b')`)).error);
+
 console.log('\nleaving and removing');
 ok('teacher removes a student from the class', (await as(T1, `delete from class_members where class_id = $1 and student_id = $2`, [class1, pS2])).count === 1);
 ok('a removed student no longer sees the homework', (await as(S2, `select * from assignments where class_id = $1`, [class1])).rows.length === 0);

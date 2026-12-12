@@ -4655,7 +4655,7 @@ function ClassLeaders() {
         <span className="page-ico"><Ic n="trophy" s={30} /></span>
         <div className="min-w-0 grow">
           <h1 className="h1">Leaderboard</h1>
-          <p className="muted">See how you rank in your class. Only first names and points are shown.</p>
+          <p className="muted">See how you rank in your class. Classmates see only your first name, the first letter of your surname and your points.</p>
         </div>
         <div className="row">
           <div className="segctl seg-pill" role="group" aria-label="Period">
@@ -4727,7 +4727,7 @@ function ClassFriends() {
     </div>
   );
   return (
-    <Page title="Friends" subtitle="Add classmates as friends and compare progress on the leaderboard. Only first names are shown, and there are no private messages.">
+    <Page title="Friends" subtitle="Add classmates as friends and compare progress on the leaderboard. Classmates see only your first name and the first letter of your surname. There are no private messages.">
       {err && <div className="rulebox small" role="alert">{err}</div>}
       {data === null && <div className="card"><div className="skeleton" style={{ height: 90 }} /></div>}
       {data === 'off' && <Empty icon="users" title="Friends are almost ready" text="They switch on as soon as the school database is updated." />}
@@ -4737,7 +4737,7 @@ function ClassFriends() {
       {lists && all.length > 0 && <Section title={`My friends (${friends.length})`}>{friends.length ? <div className="flex flex-col gap-2">{friends.map(row)}</div> : <p className="muted small">No friends yet. Add a classmate below.</p>}</Section>}
       {lists && all.length > 0 && (
         <Section title="Classmates" right={<label className="fld"><span className="sr-only">Search classmates</span><input className="inp" type="search" placeholder="Search by first name" value={q} onChange={e => setQ(e.target.value)} /></label>}>
-          {others.length ? <div className="flex flex-col gap-2">{others.map(row)}</div> : <p className="muted small">{q ? 'Nobody with that name in your classes.' : 'All your classmates are already your friends.'}</p>}
+          {others.length ? <div className="flex flex-col gap-2">{others.map(row)}</div> : <p className="muted small">{q ? 'Nobody with that name in your classes.' : !lists.roster.length ? 'No classmates in your classes yet.' : incoming.length ? 'Answer the friend requests above.' : 'All your classmates are already your friends.'}</p>}
         </Section>
       )}
     </Page>
