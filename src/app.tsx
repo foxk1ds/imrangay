@@ -1954,9 +1954,36 @@ function BadgeGrid({ u }: { u: User }) {
   );
 }
 
+/** Speaking homework graded by a teacher in a school class (Supabase, read under Row Level Security). Only for the signed-in student's own scale. */
+function useMyClassSpeaking(on: boolean): { scores: number[]; pending: number } | null {
+  const { me } = useApp();
+  const { session } = useSessionIfClerk();
+  const [res, setRes] = useState<{ scores: number[]; pending: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!on || !session) { setRes(null); return; }
+    (async () => {
+      const c = await cloudClient(async () => await session.getToken()); if (!c) return;
+      const pid = await myProfileId(c, me.clerkId || ''); if (!pid) return;
+      const classes = await listClasses(c);
+      const tasks = (await listAssignments(c, classes.map(x => x.id))).filter(t => t.kind === 'speaking');
+      const subs = (await listSubmissions(c, tasks.map(t => t.id))).filter(x => x.student_id === pid);
+      if (live) setRes({ scores: subs.filter(x => x.status === 'graded' && typeof x.score === 'number').map(x => x.score as number), pending: subs.filter(x => x.status === 'submitted').length });
+    })().catch(() => { /* the scale falls back to local submissions */ });
+    return () => { live = false; };
+  }, [on, session && session.id, me.clerkId]);
+  return res;
+}
 function SpeakingMeter({ id }: { id: string }) {
-  const { s } = useApp();
-  const sp = speakingOf(s, id);
+  const { s, me } = useApp();
+  const local = speakingOf(s, id);
+  const cls = useMyClassSpeaking(id === me.id && me.role === 'Student' && CLOUD_ON && CLERK_ON);
+  const sp = (() => {
+    if (!cls || (!cls.scores.length && !cls.pending)) return local;
+    const localScores = s.subs.filter(x => x.student === id && x.status === 'graded').map(x => x.score);
+    const all = [...localScores, ...cls.scores], pending = local.pending + cls.pending;
+    return { score: all.length ? Math.round(all.reduce((a, b) => a + b, 0) / all.length) : 0, graded: all.length, pending, status: all.length ? 'graded' : pending ? 'pending' : 'none' };
+  })();
   const tone = sp.score >= 75 ? 'var(--good)' : sp.score >= 50 ? 'var(--l4)' : 'var(--accent)';
   return (
     <div>
@@ -2381,7 +2408,8 @@ function ListenPlayer(props: { script: Line[]; maxPlays?: number; onUnavailable?
   const speakers = Array.from(new Set(script.map(l => l.speaker)));
   const accents = Array.from(new Set(script.map(l => l.accent)));
   return (
-    <div className="listen-box">
+    <div className="listen-box" data-ai-generated="true" data-ai-model="Kokoro-82M" aria-label="AI-generated audio">
+      <span className="pill" title="Voiced by an AI speech model (Kokoro-82M)">AI voice</span>
       <Btn kind={plays === 0 ? 'p' : 'g'} icon="play" disabled={mode === 'check' || playing || plays >= maxPlays}
         onClick={() => { if (playing || plays >= maxPlays) return; setPlays(p => p + 1); playFrom(0); }}>
         {mode === 'check' ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
@@ -2438,7 +2466,8 @@ function TtsPlayer({ script, maxPlays = 2, onUnavailable }: { script: Line[]; ma
     );
   }
   return (
-    <div className="listen-box">
+    <div className="listen-box" data-ai-generated="true" data-ai-model="device-speech-synthesis" aria-label="Synthesised audio">
+      <span className="pill" title="Read aloud by your device's speech synthesis">Synthetic voice</span>
       <Btn kind={plays === 0 ? 'p' : 'g'} icon="play" onClick={play} disabled={playing || plays >= maxPlays || !checked}>
         {!checked ? 'Preparing audio…' : playing ? 'Playing…' : plays === 0 ? 'Play recording' : plays < maxPlays ? 'Play again' : 'No plays left'}
       </Btn>
@@ -3025,7 +3054,7 @@ function MockWriting({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
       {res && (
         <div className="card flex flex-col gap-3">
           <h2 className="h2">Automatic feedback</h2>
-          <p className="small">{res.estimate ? <>Estimated writing level for this text: <b>{res.estimate}</b> (low confidence).</> : 'There was not enough text to estimate a level.'}</p>
+          <p className="small">{res.estimate ? <>Estimated writing level for this text: <b>{res.estimate}</b> (low confidence).</> : 'There was not enough evidence to estimate a level.'} <span className="muted">Preliminary estimate: a teacher gives the final grade.</span></p>
           <WritingFeedback w={res} />
           <p className="muted tiny">This is not an IELTS band score and not a teacher's grade. For a reliable assessment of task response, accuracy and style, ask a teacher to review your text.</p>
           <div className="row"><Btn onClick={onExit}>Back to mock exams</Btn></div>
@@ -3510,7 +3539,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
 
       {skill === 'listening' && (
         <div className="flex flex-col gap-5">
-          <p className="muted small">Real recordings by human speakers for each level, plus practice dialogues read by your device's voices. Transcripts appear after you answer.</p>
+          <p className="muted small">Real recordings by human speakers for each level, plus practice dialogues voiced by an AI speech model (Kokoro), marked “AI voice”. Transcripts appear after you answer.</p>
           <RealListening />
           <Section title="Listening lessons">
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{audio.filter(l => isOpen(l.level)).sort((a, b) => LI(b.level) - LI(a.level)).map(l => <LessonCard key={l.id} l={l} primary={l.level === me.level} onStart={() => start(l)} />)}</div>
@@ -3972,7 +4001,7 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
               <span className={'tiny num ' + (words >= w.minWords ? '' : 'muted')}>{words} words</span>
               {!r && <Btn disabled={words < 15} onClick={() => setEvals(x => ({ ...x, [w.id]: analyseWriting(tx, wTask(w)) }))}>Get feedback</Btn>}
             </div>
-            {r && <><p className="small">{r.estimate ? <>Automatic estimate for this text: <b>{r.estimate}</b> (low confidence).</> : 'Not enough text to estimate a level.'}</p><WritingFeedback w={r} /></>}
+            {r && <><p className="small">{r.estimate ? <>Automatic estimate for this text: <b>{r.estimate}</b> (low confidence).</> : 'Not enough evidence to estimate a level.'} <span className="muted">Preliminary estimate: a teacher gives the final grade.</span></p><WritingFeedback w={r} /></>}
           </div>
         );
       })}
@@ -4090,7 +4119,7 @@ function WritingPractice() {
         </div>
         {res && (
           <div className="flex flex-col gap-2">
-            <p className="small">Estimated level for this text: <b>{res.estimate || 'below A1'}</b> <span className="muted">(automatic, low confidence)</span></p>
+            <p className="small">Estimated level for this text: <b>{res.estimate || (CI(task.band[0]) >= CI('B1') ? 'not enough evidence' : 'below A1')}</b> <span className="muted">(automatic, low confidence; a teacher gives the final grade)</span></p>
             <WritingFeedback w={res} />
             <VocabFeedback text={text} level={me.level} context={task.title + ' ' + task.prompt + ' ' + task.keywords.join(' ')} />
             <p className="muted tiny">The automatic check counts features such as length, linking words, word variety and sentence structure. It cannot judge meaning or accuracy like a teacher.</p>
@@ -6109,7 +6138,7 @@ function IdleGuard({ d }: { d: (a: Action) => void }) {
 
 // ---------- Supabase sync (only when VITE_SUPABASE_URL and the publishable key are configured) ----------
 function cloudCopy(u: User) { const { online, ...rest } = u as any; void online; return rest; }
-function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
+function CloudSync({ me, d, onChecked }: { me: User; d: (a: Action) => void; onChecked?: (id: string) => void }) {
   const { session } = useSession();
   const [pid, setPid] = useState<string | null>(null);
   const pushed = useRef('');
@@ -6141,10 +6170,11 @@ function CloudSync({ me, d }: { me: User; d: (a: Action) => void }) {
       const last = Number(localStorage.getItem(key) || 0);
       if (!live) return;
       if (remote && remote.updatedAt > last) { pushed.current = JSON.stringify(remote.data); d({ type: 'cloudLoad', data: remote.data }); localStorage.setItem(key, String(remote.updatedAt)); }
+      if (onChecked) onChecked(me.id); // the saved account has been read: prompts that depend on it may now be shown
       // a device copy that was cleared at sign-out must never overwrite the saved account
       if ((me as any).purged && !remote) { console.warn('LEVEL UP: the saved copy of this account was not found; nothing was overwritten.'); return; }
       setPid(id);
-    })().catch(e => console.warn('LEVEL UP cloud sync is unavailable:', e && e.message ? e.message : e));
+    })().catch(e => { console.warn('LEVEL UP cloud sync is unavailable:', e && e.message ? e.message : e); if (live && onChecked) onChecked(me.id); });
     return () => { live = false; };
   }, [me.id, me.clerkId, session && session.id]);
   useEffect(() => {
@@ -6712,15 +6742,20 @@ function App() {
   // after registration (and on each new visit until it is done): offer the placement test — now or later
   const askedTest = useRef<string | null>(null);
   const [askTest, setAskTest] = useState(false);
+  // Signed-in accounts keep their progress in the cloud: wait until it has been read before asking,
+  // otherwise a fresh browser asks a student who has already been placed.
+  const [cloudChecked, setCloudChecked] = useState<string | null>(null);
   useEffect(() => {
     if (!me) return;
     if (s.onboard === me.id) d({ type: 'onboardDone' });
+    if (CLERK_ON && CLOUD_ON && me.clerkId && cloudChecked !== me.id) return;
     // Ask once per browser session (not on every reload), and never on top of a test page.
     const askKey = 'levelup-asked-test-' + me.id;
     let asked = false; try { asked = sessionStorage.getItem(askKey) === '1'; sessionStorage.setItem(askKey, '1'); } catch { /* private mode */ }
     const onTest = /^#(test|learn\/)/.test(location.hash);
     if (me.role === 'Student' && !me.placed && askedTest.current !== me.id && !asked && !onTest) { askedTest.current = me.id; setAskTest(true); }
-  }, [s.onboard, me && me.id]);
+  }, [s.onboard, me && me.id, cloudChecked]);
+  useEffect(() => { if (askTest && me && me.placed && !(me.test && me.test.status === 'running')) setAskTest(false); }, [askTest, me && me.placed]);
   const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav({ tab, param }); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   // A page this role may not open (or an unknown page) shows Home: also put #home in the address bar,
   // so Back/Forward and shared links never point at a forbidden page.
@@ -6755,7 +6790,7 @@ function App() {
   return (
     <AppCtx.Provider value={val}>
       {bridge}
-      {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} /> : null}
+      {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} onChecked={setCloudChecked} /> : null}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <IdleGuard d={d} /> : null}
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header />

@@ -452,12 +452,18 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   const errors = (clean.match(/(^|[.!?]\s+)[a-z]/g) || []).length + (clean.match(/\bi\b/g) || []).length + (clean.match(/\b(\w+) \1\b/gi) || []).length;
   const errRate = n ? errors / n : 0;
   const notes: string[] = [];
+  // Repeated sentences add no evidence: count only the words of distinct sentences for length rules.
+  const sentList = clean.split(/(?<=[.!?])\s+|\n+/).map(s => s.toLowerCase().replace(/[^a-z0-9’' ]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(s => s.split(' ').length >= 3);
+  const distinct = [...new Set(sentList)];
+  const repeated = sentList.length - distinct.length;
+  const nUnique = repeated > 0 ? distinct.reduce((k, s) => k + s.split(' ').length, 0) : n;
+  if (repeated > 0) notes.push(`${repeated} sentence${repeated === 1 ? ' is' : 's are'} repeated. Repeated text is counted only once.`);
   const lvl = (x: number): Criterion['level'] => x >= 3 ? 'Strong' : x >= 2 ? 'Adequate' : x >= 1 ? 'Developing' : 'Limited';
   // Task response
-  let tr = 0; if (n >= task.minWords * 0.6) tr++; if (n >= task.minWords) tr++; if (kw >= 3) tr++;
+  let tr = 0; if (nUnique >= task.minWords * 0.6) tr++; if (nUnique >= task.minWords) tr++; if (kw >= 3) tr++;
   if (task.genre !== 'message' && /\b(i think|i believe|in my (view|opinion)|i prefer|personally)\b/.test(lower)) tr = Math.min(3, tr + (tr >= 2 ? 0 : 1));
   if (n > task.maxWords * 1.4) { tr = Math.max(0, tr - 1); notes.push('The answer is much longer than required.'); }
-  if (n < task.minWords) notes.push(`Below the required length (${n} of at least ${task.minWords} words). Short answers cannot show the full range of a level.`);
+  if (nUnique < task.minWords) notes.push(`Below the required length (${nUnique} of at least ${task.minWords} words). Short answers cannot show the full range of a level.`);
   // Coherence and cohesion
   let cc = 0; if (linkers.length >= 2) cc++; if (linkers.length >= 4 || adv.length >= 1) cc++; if ((task.genre === 'message' && sentences >= 3) || paragraphs >= 3 || (adv.length >= 2 && paragraphs >= 2)) cc++;
   // Lexical resource
@@ -466,7 +472,7 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   let ga = 0; if (avgLen >= 7) ga++; if (complex >= 2 && avgLen >= 10) ga++; if (complex >= 5 && errRate < 0.02) ga++;
   if (errRate >= 0.04) { ga = Math.max(0, ga - 1); notes.push('Several basic errors (capital letters, repeated words, "i") were detected.'); }
   const criteria: Criterion[] = [
-    { key: 'task', label: 'Task Response', level: lvl(tr), note: n >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${n} words; the task asks for at least ${task.minWords}.` },
+    { key: 'task', label: 'Task Response', level: lvl(tr), note: nUnique >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${nUnique} ${repeated ? 'different ' : ''}words; the task asks for at least ${task.minWords}.` },
     { key: 'coherence', label: 'Coherence and Cohesion', level: lvl(cc), note: `${linkers.length} linking words${adv.length ? ` (including ${adv.slice(0, 3).join(', ')})` : ''}; ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}.` },
     { key: 'lexis', label: 'Lexical Resource', level: lvl(lr), note: `Word variety ${Math.round(ttr * 100)}%; ${Math.round(longRatio * 100)}% longer words.` },
     { key: 'grammar', label: 'Grammatical Range and Accuracy', level: lvl(ga), note: `Average ${avgLen.toFixed(1)} words per sentence; ${complex} complex structures detected.` }
@@ -477,13 +483,15 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   const lo = CI(task.band[0]), hi = CI(task.band[1]);
   // short everyday messages cannot show many complex features, so they need fewer points
   const hiNeed = task.genre === 'message' ? 6 : 9, loNeed = task.genre === 'message' ? 3 : 5;
-  let est = n < 15 ? -1 : total >= hiNeed ? hi : total >= loNeed ? lo : Math.max(0, lo - 1);
-  if (est >= 0 && n < task.minWords) est = Math.min(est, n < task.minWords * 0.6 ? Math.max(0, lo - 1) : lo);
+  let est = nUnique < 15 ? -1 : total >= hiNeed ? hi : total >= loNeed ? lo : Math.max(0, lo - 1);
+  if (est >= 0 && nUnique < task.minWords) est = Math.min(est, nUnique < task.minWords * 0.6 ? Math.max(0, lo - 1) : lo);
+  // Far too short, or almost no measurable features, at B1 and above: give no level rather than a generous guess.
+  if (est >= 0 && lo >= CI('B1') && (nUnique < task.minWords * 0.6 || total <= 2)) { est = -1; notes.push('Not enough evidence for a level yet. Write a complete answer of the required length; your teacher gives the final grade.'); }
   // counting features cannot separate C1 from C2: the automatic estimate stops at C1
   if (est > CI('C1')) { est = CI('C1'); notes.push('Automatic analysis cannot confirm C2; a teacher review is needed for the highest level.'); }
   const estimate = est >= 0 ? CEFR[est] : null;
   notes.push('Automatic estimate from countable features (length, linking words, word variety, sentence structure). It cannot judge meaning, accuracy or style the way a teacher can.');
-  return { taskId: task.id, words: n, sentences, paragraphs, criteria, estimate, range: estimate ? `around ${estimate}` : 'not enough text', confidence: 'low', notes };
+  return { taskId: task.id, words: n, sentences, paragraphs, criteria, estimate, range: estimate ? `around ${estimate}` : 'not enough evidence', confidence: 'low', notes };
 }
 
 // ------------------------------------------------------------------ result
