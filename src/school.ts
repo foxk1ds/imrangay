@@ -170,3 +170,12 @@ export async function friendAction(sb: SupabaseClient, kind: 'add' | 'accept' | 
     : await sb.rpc('respond_friend_request', { p_from: id, p_accept: kind === 'accept' });
   if (r.error) fail(r.error);
 }
+
+// ---------- deadlines in Kazakhstan time ----------
+// The whole country uses UTC+5 since 1 March 2024. A fixed offset is used on purpose: devices with old time-zone data still
+// show UTC+6 for Almaty and Astana, which would move a 23:59 deadline to the next day.
+const KZ_OFFSET = 5 * 3600e3;
+/** "Wed 23 Dec, 23:59" */
+export const kzDeadline = (iso: string) => new Date(Date.parse(iso) + KZ_OFFSET).toLocaleString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** Value of a datetime-local field ("2026-12-23T23:59"), meant as Kazakhstan time → ISO for the database; empty → no deadline. */
+export const kzInputToIso = (v: string) => v ? new Date(v + (v.length === 16 ? ':00' : '') + '+05:00').toISOString() : null;

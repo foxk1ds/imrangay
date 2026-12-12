@@ -3,7 +3,7 @@ import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullS
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
-import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import { friendly, kzDeadline, kzInputToIso, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
 import type { SchoolClass, Member, Assignment, Submission, LeaderRow, Mate } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
@@ -2270,6 +2270,8 @@ function StaffHome() {
   const open = s.reports.filter((r: Report) => r.status === 'open');
   const photos = students.filter(u => u.avatar && u.avatar.kind === 'image' && u.avatar.status === 'pending');
   const apps = pendingApps(s);
+  const requests = useTeacherRequests(CLERK_ON && me.role === 'Admin');
+  const waiting = CLERK_ON ? (requests.list ? requests.list.length : requests.err ? '—' : '…') : apps.length;
   const avg = graded.length ? Math.round(graded.reduce((a, b) => a + b.score, 0) / graded.length) : 0;
   const tile = (label: string, v: any, icon: string, sub?: string) => (
     <div className="card kpi"><span className="kpi-label"><Ic n={icon} s={14} />{label}</span><span className="kpi-value">{v}{sub && <small> {sub}</small>}</span></div>
@@ -2287,13 +2289,13 @@ function StaffHome() {
         {me.role === 'Teacher' && school && <>{tile('Awaiting review', sum ? sum.pending.length : '…', 'file', sum && sum.pending.length === 1 ? 'submission' : 'submissions')}{tile('Graded', sum ? sum.graded : '…', 'check')}{tile('Average grade', sum ? (sum.avg || '—') : '…', 'chart', sum && sum.avg ? '/ 100' : '')}{tile('Students', sum ? sum.students : '…', 'users', sum ? `in ${sum.classes} ${sum.classes === 1 ? 'class' : 'classes'}` : '')}</>}
         {me.role === 'Teacher' && !school && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile('Students here', students.length, 'users')}</>}
         {me.role === 'Moderator' && <>{tile('Open reports', open.length, 'flag')}{tile('Photos pending', photos.length, 'image')}{tile('Hidden posts', s.posts.filter((p: Post) => p.hidden).length, 'eyeoff')}{tile('Students', students.length, 'users')}</>}
-        {me.role === 'Admin' && <>{tile('Applications', apps.length, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
+        {me.role === 'Admin' && <>{tile('Applications', waiting, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col gap-3">
           <div className="card-head"><h2 className="h2">{me.role === 'Teacher' ? (school ? 'Homework to review' : 'Speaking queue') : me.role === 'Moderator' ? 'Reports needing a decision' : 'Teacher applications'}</h2>
-            <span className="pill pending">{me.role === 'Teacher' ? `${school ? (sum ? sum.pending.length : '…') : pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${apps.length} pending`}</span></div>
+            <span className="pill pending">{me.role === 'Teacher' ? `${school ? (sum ? sum.pending.length : '…') : pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${waiting} pending`}</span></div>
           {school && schoolErr && <div className="muted small" role="alert">Could not load your classes: {schoolErr}</div>}
           {school && !schoolErr && !sum && <div className="muted small">Loading your classes…</div>}
           {school && sum && (sum.pending.length ? (
@@ -2327,7 +2329,14 @@ function StaffHome() {
               ))}
             </div>
           ) : <Empty icon="check" title="No open reports" text="The wall is calm right now." />)}
-          {me.role === 'Admin' && (apps.length ? (
+          {me.role === 'Admin' && CLERK_ON && (requests.err ? <p className="muted small" role="alert">{requests.err}</p>
+            : !requests.list ? <p className="muted small">Loading requests…</p>
+              : requests.list.length ? requests.list.slice(0, 4).map(x => (
+                <button key={x.id} className="row text-left" style={{ width: '100%', flexWrap: 'nowrap' }} onClick={() => go('admin')}>
+                  <span className="min-w-0 grow"><b className="small truncate block">{x.name}</b><span className="muted tiny block truncate">{x.email}</span></span><span className="muted tiny" style={{ flexShrink: 0 }}>{timeAgo(x.at)}</span>
+                </button>
+              )) : <Empty icon="check" title="No requests waiting" text="People who choose “Teacher” at sign-up appear here." />)}
+          {me.role === 'Admin' && !CLERK_ON && (apps.length ? (
             <div className="flex flex-col gap-2">
               {apps.slice(0, 4).map((u: User) => (
                 <button key={u.id} className="row text-left" style={{ width: '100%' }} onClick={() => go('admin')}>
@@ -5644,6 +5653,7 @@ function Moderation() {
 
 function Admin() {
   const { s, d, me } = useApp();
+  const requests = useTeacherRequests(CLERK_ON && me.role === 'Admin');
   const users = Object.values(s.users) as User[], students = users.filter(u => u.role === 'Student');
   // Real checks from this browser (no invented numbers): each service is asked once when the page opens.
   const [svc, setSvc] = useState<Record<string, 'ok' | 'off' | 'down' | '…'>>({ db: '…', auth: '…', ai: '…' });
@@ -5665,7 +5675,7 @@ function Admin() {
         {tile('Users', users.length, 'users')}
         {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}
         {tile('Open reports', s.reports.filter((r: Report) => r.status === 'open').length, 'flag')}
-        {tile('Teacher applications', pendingApps(s).length, 'file', 'pending')}
+        {tile('Teacher applications', CLERK_ON ? (requests.list ? requests.list.length : requests.err ? '—' : '…') : pendingApps(s).length, 'file', 'pending')}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -5692,7 +5702,7 @@ function Admin() {
         </div>
       </div>
 
-      <ApplicationsPanel />
+      {CLERK_ON ? <TeacherRequests q={requests} /> : <ApplicationsPanel />}
 
       <Section title="Users and roles" sub="Role changes and name verification are recorded in the audit log.">
         <div className="card flush">
@@ -5733,6 +5743,56 @@ function Admin() {
 }
 
 // ---------- Teacher applications ----------
+interface TeacherRequest { id: string; name: string; email: string; at: number }
+const REQUEST_ERRORS: Record<string, string> = {
+  not_configured: 'This list is not connected yet: CLERK_SECRET_KEY is missing on the server. Until then turn on teacher access in the Clerk dashboard (Users → the teacher → Metadata → Public → {"role": "Teacher"}).',
+  admins_only: 'Only administrators can see and decide teacher requests.', sign_in: 'Please sign in again.',
+  not_open: 'This request was already decided. The list has been updated.'
+};
+/** Teacher requests of all accounts, from /api/teacher-requests (administrators only; the server checks the role). */
+function useTeacherRequests(on: boolean) {
+  const { session } = useSessionIfClerk();
+  const [list, setList] = useState<TeacherRequest[] | null>(null);
+  const [complete, setComplete] = useState(true);
+  const [err, setErr] = useState('');
+  const call = useCallback(async (body: object) => {
+    const token = session ? await session.getToken() : null;
+    const r = await fetch('/api/teacher-requests', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({})); // a static server without functions answers with a page, not JSON
+    if (!r.ok || !j || (!j.ok && !Array.isArray(j.requests))) throw new Error(REQUEST_ERRORS[j && j.error] || 'Could not reach the teacher requests. Please try again.');
+    return j;
+  }, [session && session.id]);
+  const load = useCallback(async () => { try { const j = await call({ action: 'list' }); setList(j.requests); setComplete(j.complete !== false); setErr(''); } catch (e: any) { setErr(e.message); } }, [call]);
+  useEffect(() => { if (on && session) load(); }, [on, load]);
+  const decide = async (id: string, action: 'approve' | 'decline') => { let msg = ''; try { await call({ action, userId: id }); } catch (e: any) { msg = e.message; } await load(); if (msg) setErr(msg); return !msg; };
+  return { list, complete, err, load, decide };
+}
+function TeacherRequests({ q }: { q: ReturnType<typeof useTeacherRequests> }) {
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const act = async (x: TeacherRequest, action: 'approve' | 'decline') => {
+    if (busy || !window.confirm(action === 'approve' ? `Give teacher access to ${x.name} (${x.email})? Teachers can create classes and see the work of students who join them.` : `Decline the request of ${x.name} (${x.email})? The account stays a student account.`)) return;
+    setBusy(x.id); setNote('');
+    if (await q.decide(x.id, action)) setNote(action === 'approve' ? `${x.name} is a teacher now. Ask them to reload LEVEL UP.` : `The request of ${x.name} was declined.`);
+    setBusy('');
+  };
+  return (
+    <Section title={`Teacher requests${q.list ? ` (${q.list.length})` : ''}`} sub="People who chose “Teacher” at sign-up. Approve only teachers you know: check the name and the e-mail with the school.">
+      {q.err && <div className="card hintbox" role="alert"><Ic n="info" s={17} /><div className="small">{q.err} <button type="button" className="linkbtn" onClick={q.load}>Try again</button></div></div>}
+      {note && <div className="card small" role="status">{note}</div>}
+      {!q.err && !q.list && <p className="muted small">Loading requests…</p>}
+      {q.list && q.list.map(x => (
+        <div key={x.id} className="card flex items-center gap-3 flex-wrap">
+          <div className="grow min-w-0"><b>{x.name}</b><div className="muted tiny" style={{ overflowWrap: 'anywhere' }}>{x.email} · registered {fmtDate(x.at)}</div></div>
+          <Btn kind="p" icon="check" disabled={!!busy} onClick={() => act(x, 'approve')}>Approve as teacher</Btn>
+          <Btn icon="x" disabled={!!busy} onClick={() => act(x, 'decline')}>Decline</Btn>
+        </div>
+      ))}
+      {q.list && !q.list.length && <Empty icon="file" title="No requests waiting" text="People who choose “Teacher” at sign-up appear here." />}
+      {q.list && !q.complete && <p className="muted tiny">Only the newest 5,000 accounts were checked.</p>}
+    </Section>
+  );
+}
 function ApplicationsPanel() {
   const { s, d, me } = useApp();
   const [reject, setReject] = useState<string>('');
@@ -6206,6 +6266,8 @@ function setPendingRole(r: 'Student' | 'Teacher' | null) { try { r ? sessionStor
 function pendingRole(): 'Student' | 'Teacher' | null { try { const o = JSON.parse(sessionStorage.getItem(PENDING_ROLE) || 'null'); return o && Date.now() - o.t < 30 * 60e3 && (o.r === 'Teacher' || o.r === 'Student') ? o.r : null; } catch (e) { return null; } }
 const HIDE_CLERK_FOOTER = { elements: { footerAction: { display: 'none' } } } as const;
 const GOOGLE_ONE_TAP = String(((import.meta as any).env || {}).VITE_GOOGLE_ONE_TAP || '') === 'on';
+// oauthFlow="popup" keeps LEVEL UP open behind the provider window; oidcPrompt asks Google to show its account list every
+// time (on a shared school computer the last account must not be used silently).
 function AuthFlow() {
   const [mode, setMode] = useState<'pick' | 'signup' | 'signin'>('pick');
   const [role, setRole] = useState<'Student' | 'Teacher'>('Student');
@@ -6234,8 +6296,8 @@ function AuthFlow() {
         : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Back</button></div>}
       <div className="clerk-box">
         {mode === 'signup'
-          ? <SignUp key={role} routing="hash" oauthFlow="popup" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
-          : <SignIn routing="hash" oauthFlow="popup" appearance={HIDE_CLERK_FOOTER} />}
+          ? <SignUp key={role} routing="hash" oauthFlow="popup" oidcPrompt="select_account" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
+          : <SignIn routing="hash" oauthFlow="popup" oidcPrompt="select_account" appearance={HIDE_CLERK_FOOTER} />}
       </div>
       <p className="small text-center">{mode === 'signup'
         ? <>Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></>
@@ -6364,7 +6426,8 @@ function Classes() {
   }
   return <ClassesLive staff={staff} />;
 }
-const fmtDue = (iso: string | null) => iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No deadline';
+// Deadlines are written and shown in Kazakhstan time (UTC+5 in the whole country since 1 March 2024), whatever the device is set to.
+const fmtDue = (iso: string | null) => iso ? kzDeadline(iso) + (new Date(iso).getTimezoneOffset() === -300 ? '' : ' (Kazakhstan time)') : 'No deadline';
 function DuePill({ due }: { due: string | null }) {
   const st = dueState(due);
   return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{!due ? 'No deadline' : <>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</>}</span>;
@@ -6492,10 +6555,10 @@ function NewHomework({ sb, pid, classId, run }: { sb: any; pid: string; classId:
       </div>
       <textarea className="inp" rows={3} value={text} onChange={e => setText(e.target.value)} placeholder="Instructions for students" aria-label="Instructions" maxLength={4000} />
       <div className="row flex-wrap">
-        <label className="row tiny muted">Deadline <input className="inp" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} aria-label="Deadline" /></label>
+        <label className="row tiny muted">Deadline (Kazakhstan time) <input className="inp" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} aria-label="Deadline" /></label>
         {kind === 'writing' && <label className="row tiny muted">Minimum words <input className="inp" style={{ maxWidth: 100 }} type="number" min={0} max={2000} value={minW} onChange={e => setMinW(e.target.value)} aria-label="Minimum words" /></label>}
         <Btn kind="p" icon="send" disabled={!title.trim()} onClick={() => run(async () => {
-          await createAssignment(sb, { class_id: classId, created_by: pid, kind, title, instructions: text, min_words: kind === 'writing' && minW ? Math.max(0, Math.min(2000, Number(minW))) : null, due_at: due ? new Date(due).toISOString() : null });
+          await createAssignment(sb, { class_id: classId, created_by: pid, kind, title, instructions: text, min_words: kind === 'writing' && minW ? Math.max(0, Math.min(2000, Number(minW))) : null, due_at: kzInputToIso(due) });
           setTitle(''); setText(''); setMinW(''); setDue('');
         }, 'Homework set. Students in this class can see it now.')}>Set homework</Btn>
       </div>
