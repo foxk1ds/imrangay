@@ -153,3 +153,20 @@ export async function classLeaderboard(sb: SupabaseClient): Promise<LeaderRow[] 
   if (r.error) { if (/class_leaderboard|PGRST202|42883/.test(`${r.error.code} ${r.error.message}`)) return null; fail(r.error); }
   return (r.data as LeaderRow[]) || [];
 }
+
+/** A classmate (or friend) with the friendship state, from migration 6. Names are first names only. */
+export interface Mate { profile_id: string; first_name: string; class_name?: string; state: 'none' | 'sent' | 'received' | 'friends' }
+const missingFn = (e: { code?: string; message?: string }) => /PGRST202|42883|does not exist|Could not find the function/.test(`${e.code} ${e.message}`);
+/** Classmates and friends; null when the database functions are not installed yet. */
+export async function friendsData(sb: SupabaseClient): Promise<{ roster: Mate[]; friends: Mate[] } | null> {
+  const [r, f] = await Promise.all([sb.rpc('class_roster'), sb.rpc('my_friends')]);
+  if (r.error) { if (missingFn(r.error)) return null; fail(r.error); }
+  if (f.error) { if (missingFn(f.error)) return null; fail(f.error); }
+  return { roster: (r.data as Mate[]) || [], friends: (f.data as Mate[]) || [] };
+}
+export async function friendAction(sb: SupabaseClient, kind: 'add' | 'accept' | 'decline' | 'remove', id: string): Promise<void> {
+  const r = kind === 'add' ? await sb.rpc('send_friend_request', { p_to: id })
+    : kind === 'remove' ? await sb.rpc('remove_friend', { p_other: id })
+    : await sb.rpc('respond_friend_request', { p_from: id, p_accept: kind === 'accept' });
+  if (r.error) fail(r.error);
+}

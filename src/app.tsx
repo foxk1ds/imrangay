@@ -1,10 +1,10 @@
-import { SignIn, SignUp, useUser, useClerk, useSession } from '@clerk/react';
+import { SignIn, SignUp, GoogleOneTap, useUser, useClerk, useSession } from '@clerk/react';
 import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullState, pushState } from './cloud';
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
-import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
-import type { SchoolClass, Member, Assignment, Submission, LeaderRow } from './school';
+import { friendly, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import type { SchoolClass, Member, Assignment, Submission, LeaderRow, Mate } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
@@ -1566,7 +1566,7 @@ const SOCIAL_ACTIONS = ['post', 'comment', 'send', 'friend', 'react', 'freqAccep
 // The leaderboard is back as a CLASS leaderboard read from the database (migration 5): classmates' first names and
 // counters only. Friends, messages and the wall stay off until they are database-backed and moderated.
 const CLASS_BOARD = CLOUD_ON && CLERK_ON;
-const socialOk = (tab: string) => SOCIAL_ON || SOCIAL_TABS.indexOf(tab) < 0 || (tab === 'leaders' && CLASS_BOARD);
+const socialOk = (tab: string) => SOCIAL_ON || SOCIAL_TABS.indexOf(tab) < 0 || ((tab === 'leaders' || tab === 'friends') && CLASS_BOARD);
 function navFor(role: Role): { id: string; label: string; icon: string }[] {
   return navBase(role).filter(n => socialOk(n.id));
 }
@@ -4693,6 +4693,56 @@ function ClassLeaders() {
     </div>
   );
 }
+/** Friends between classmates, stored in the database (migration 6). Names only: there are no messages. */
+function ClassFriends() {
+  const { me, go } = useApp();
+  const { session } = useSessionIfClerk();
+  const [data, setData] = useState<{ roster: Mate[]; friends: Mate[] } | null | 'off' | 'err'>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const client = async () => session ? await cloudClient(async () => await session.getToken()) : null;
+  const load = async () => { try { const c = await client(); if (!c) { setData('err'); return; } const r = await friendsData(c); setData(r === null ? 'off' : r); } catch (e) { setData('err'); } };
+  useEffect(() => { load(); }, [session && session.id]);
+  const act = async (kind: 'add' | 'accept' | 'decline' | 'remove', m: Mate) => {
+    if (kind === 'remove' && m.state === 'friends' && !window.confirm(`Remove ${m.first_name} from your friends?`)) return;
+    setBusy(m.profile_id); setErr('');
+    try { const c = await client(); if (!c) throw new Error('offline'); await friendAction(c, kind, m.profile_id); await load(); }
+    catch (e: any) { setErr(friendly(e)); }
+    setBusy(null);
+  };
+  const lists = data && typeof data === 'object' ? data : null;
+  const byId = new Map<string, Mate>(); if (lists) { lists.roster.forEach(m => byId.set(m.profile_id, m)); lists.friends.forEach(m => byId.set(m.profile_id, { ...byId.get(m.profile_id), ...m })); }
+  const all = Array.from(byId.values()).sort((a, b) => a.first_name.localeCompare(b.first_name));
+  const incoming = all.filter(m => m.state === 'received'), friends = all.filter(m => m.state === 'friends');
+  const others = all.filter(m => m.state === 'none' || m.state === 'sent').filter(m => !q.trim() || m.first_name.toLowerCase().includes(q.trim().toLowerCase()));
+  const row = (m: Mate) => (
+    <div key={m.profile_id} className="card row items-center gap-3">
+      <span className="podium-ava" aria-hidden="true">{(m.first_name.charAt(0) || '?').toUpperCase()}</span>
+      <span className="grow min-w-0"><b className="small truncate block">{m.first_name}</b>{m.class_name && <span className="muted tiny">{m.class_name}</span>}</span>
+      {m.state === 'none' && <Btn kind="p" icon="plus" disabled={busy === m.profile_id} onClick={() => act('add', m)}>Add friend</Btn>}
+      {m.state === 'sent' && <><span className="pill pending">Request sent</span><Btn disabled={busy === m.profile_id} onClick={() => act('remove', m)}>Cancel</Btn></>}
+      {m.state === 'received' && <><Btn kind="p" disabled={busy === m.profile_id} onClick={() => act('accept', m)}>Accept</Btn><Btn disabled={busy === m.profile_id} onClick={() => act('decline', m)}>Decline</Btn></>}
+      {m.state === 'friends' && <><span className="pill graded">Friends</span><Btn disabled={busy === m.profile_id} onClick={() => act('remove', m)}>Remove</Btn></>}
+    </div>
+  );
+  return (
+    <Page title="Friends" subtitle="Add classmates as friends and compare progress on the leaderboard. Only first names are shown, and there are no private messages.">
+      {err && <div className="rulebox small" role="alert">{err}</div>}
+      {data === null && <div className="card"><div className="skeleton" style={{ height: 90 }} /></div>}
+      {data === 'off' && <Empty icon="users" title="Friends are almost ready" text="They switch on as soon as the school database is updated." />}
+      {data === 'err' && <Empty icon="users" title="Friends could not load" text="Check your internet connection and open this page again." action={<Btn onClick={() => { setData(null); load(); }}>Try again</Btn>} />}
+      {lists && !all.length && <Empty icon="users" title="Join a class to find your classmates" text="Friends are classmates: after you join your class with the teacher's code, they appear here." action={me.role === 'Student' ? <Btn kind="p" onClick={() => go('classes')}>Join a class</Btn> : undefined} />}
+      {incoming.length > 0 && <Section title={`Friend requests (${incoming.length})`}><div className="flex flex-col gap-2">{incoming.map(row)}</div></Section>}
+      {lists && all.length > 0 && <Section title={`My friends (${friends.length})`}>{friends.length ? <div className="flex flex-col gap-2">{friends.map(row)}</div> : <p className="muted small">No friends yet. Add a classmate below.</p>}</Section>}
+      {lists && all.length > 0 && (
+        <Section title="Classmates" right={<label className="fld"><span className="sr-only">Search classmates</span><input className="inp" type="search" placeholder="Search by first name" value={q} onChange={e => setQ(e.target.value)} /></label>}>
+          {others.length ? <div className="flex flex-col gap-2">{others.map(row)}</div> : <p className="muted small">{q ? 'Nobody with that name in your classes.' : 'All your classmates are already your friends.'}</p>}
+        </Section>
+      )}
+    </Page>
+  );
+}
 function LocalLeaders() {
   const { s, me, go } = useApp();
   const [period, setPeriod] = useState<'week' | 'all'>('week');
@@ -6128,6 +6178,7 @@ const PENDING_ROLE = 'levelup-signup-role';
 function setPendingRole(r: 'Student' | 'Teacher' | null) { try { r ? sessionStorage.setItem(PENDING_ROLE, JSON.stringify({ r, t: Date.now() })) : sessionStorage.removeItem(PENDING_ROLE); } catch (e) { /* ignore */ } }
 function pendingRole(): 'Student' | 'Teacher' | null { try { const o = JSON.parse(sessionStorage.getItem(PENDING_ROLE) || 'null'); return o && Date.now() - o.t < 30 * 60e3 && (o.r === 'Teacher' || o.r === 'Student') ? o.r : null; } catch (e) { return null; } }
 const HIDE_CLERK_FOOTER = { elements: { footerAction: { display: 'none' } } } as const;
+const GOOGLE_ONE_TAP = String(((import.meta as any).env || {}).VITE_GOOGLE_ONE_TAP || '') === 'on';
 function AuthFlow() {
   const [mode, setMode] = useState<'pick' | 'signup' | 'signin'>('pick');
   const [role, setRole] = useState<'Student' | 'Teacher'>('Student');
@@ -6149,6 +6200,8 @@ function AuthFlow() {
   );
   return (
     <div className="flex flex-col gap-3">
+      {/* Google's own account chooser over this page (FedCM / One Tap). Needs custom Google credentials in Clerk, so it stays off until VITE_GOOGLE_ONE_TAP=on. */}
+      {GOOGLE_ONE_TAP && <GoogleOneTap cancelOnTapOutside={false} itpSupport fedCmSupport />}
       {mode === 'signup'
         ? <div className="auth-chip"><span>Account type: <b>{role === 'Teacher' ? 'Teacher (request)' : role}</b></span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Change</button></div>
         : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Back</button></div>}
@@ -6862,6 +6915,7 @@ function App() {
   const tab = allowed ? nav.tab : 'home';
   const val = { s, d, me, tab, param: nav.param, go, ctx, setCtx, dbx, ...pf };
   const studentView = me.role !== 'Student' ? null
+    : (tab === 'friends' || tab === 'people') && CLASS_BOARD && !SOCIAL_ON ? <ClassFriends />
     : tab === 'friends' || tab === 'people' ? <Friends initial="friends" />
       : tab === 'chat' ? <Friends initial="messages" />
         : tab === 'speaking' ? <Learn initialSkill="speaking" /> : null;

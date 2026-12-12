@@ -148,6 +148,32 @@ ok('teacher sees the leaderboard of their own class only', (await as(T1, `select
 ok('a user in no class gets an empty leaderboard', (await as(T2, `select * from public.class_leaderboard() where class_id = $1`, [class1])).rows.length === 0);
 ok('anon cannot call the leaderboard', !!(await as(null, `select * from public.class_leaderboard()`)).error);
 
+console.log('\nfriends between classmates (migration 6)');
+const roster = await as(S1, `select * from public.class_roster()`);
+ok('student sees classmates in the roster', !roster.error && roster.rows.length === 1 && roster.rows[0].first_name === 'Bek' && roster.rows[0].state === 'none', roster.error || JSON.stringify(roster.rows));
+ok('roster never lists students of another class', !roster.rows.some(r => r.first_name === 'Dana'));
+ok('a student cannot add a student from another class', !!(await as(S1, `select public.send_friend_request($1)`, [pS3])).error);
+ok('a student cannot add themself', !!(await as(S1, `select public.send_friend_request($1)`, [pS1])).error);
+ok('a student cannot add a teacher', !!(await as(S1, `select public.send_friend_request($1)`, [pT1])).error);
+ok('a teacher cannot use friend requests', !!(await as(T1, `select public.send_friend_request($1)`, [pS1])).error);
+ok('direct inserts into friendships are refused', !!(await as(S1, `insert into friendships (requester, addressee, status) values ($1, $2, 'accepted')`, [pS1, pS2])).error);
+const fr = await as(S1, `select public.send_friend_request($1) r`, [pS2]);
+ok('student sends a request to a classmate', !fr.error && fr.rows[0]?.r === 'sent', fr.error || '');
+ok('sending twice is harmless', (await as(S1, `select public.send_friend_request($1) r`, [pS2])).rows[0]?.r === 'sent');
+ok('the receiver sees the request', (await as(S2, `select state from public.class_roster() where first_name = 'Aida'`)).rows[0]?.state === 'received');
+ok('the sender sees it as sent', (await as(S1, `select state from public.my_friends()`)).rows[0]?.state === 'sent');
+ok('the sender cannot accept their own request', !!(await as(S1, `select public.respond_friend_request($1, true)`, [pS2])).error);
+ok('an outsider cannot see the friendship', (await as(S3, `select * from friendships`)).rows.length === 0 && (await as(S3, `select * from public.my_friends()`)).rows.length === 0);
+ok('an outsider cannot remove it', (await as(S3, `select public.remove_friend($1)`, [pS1])).error === null && (await su(`select count(*)::int n from friendships`)).rows[0].n === 1);
+ok('a direct update to accepted is refused', (await as(S1, `update friendships set status = 'accepted'`)).error !== null || (await su(`select status from friendships`)).rows[0].status === 'pending');
+const acc = await as(S2, `select public.respond_friend_request($1, true) r`, [pS1]);
+ok('the receiver accepts', !acc.error && acc.rows[0]?.r === 'friends', acc.error || '');
+ok('both now see each other as friends', (await as(S1, `select state from public.my_friends()`)).rows[0]?.state === 'friends' && (await as(S2, `select state from public.class_roster()`)).rows[0]?.state === 'friends');
+ok('either side can remove the friendship', !(await as(S2, `select public.remove_friend($1)`, [pS1])).error && (await as(S1, `select * from public.my_friends()`)).rows.length === 0);
+await as(S2, `select public.send_friend_request($1)`, [pS1]);
+ok('a declined request disappears', !(await as(S1, `select public.respond_friend_request($1, false)`, [pS2])).error && (await su(`select count(*)::int n from friendships`)).rows[0].n === 0);
+ok('anon cannot read the roster', !!(await as(null, `select * from public.class_roster()`)).error);
+
 console.log('\nleaving and removing');
 ok('teacher removes a student from the class', (await as(T1, `delete from class_members where class_id = $1 and student_id = $2`, [class1, pS2])).count === 1);
 ok('a removed student no longer sees the homework', (await as(S2, `select * from assignments where class_id = $1`, [class1])).rows.length === 0);
