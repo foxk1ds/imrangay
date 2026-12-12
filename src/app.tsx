@@ -3,7 +3,7 @@ import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullS
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
-import { friendly, kzDeadline, kzInputToIso, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import { friendly, kzDeadline, kzInputToIso, isoToKzInput, setDeadline, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
 import type { SchoolClass, Member, Assignment, Submission, LeaderRow, Mate } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
@@ -6567,18 +6567,29 @@ function NewHomework({ sb, pid, classId, run }: { sb: any; pid: string; classId:
 }
 function TeacherTask({ sb, task, subs, members, run }: { sb: any; task: Assignment; subs: Submission[]; members: Member[]; run: Run }) {
   const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState(false);
+  const [due, setDue] = useState('');
   const name = (id: string) => (members.find(m => m.student_id === id) || { name: 'Former member' }).name;
   const waiting = subs.filter(x => x.status === 'submitted').length;
   return (
     <div className="card flex flex-col gap-2">
       <div className="row flex-wrap justify-between">
         <div className="min-w-0"><b>{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> <DuePill due={task.due_at} /></div>
-        <div className="row">
+        <div className="row flex-wrap">
           <span className="muted tiny">{subs.length} of {members.length} handed in{waiting ? ` · ${waiting} to review` : ''}</span>
           <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide work' : 'Review work'}</Btn>
+          <Btn className="btn-sm" icon="clock" aria-label={'Change the deadline of ' + task.title} aria-expanded={edit} onClick={() => { setDue(isoToKzInput(task.due_at)); setEdit(!edit); }}>Deadline</Btn>
           <Btn className="btn-sm" icon="trash" aria-label={'Delete homework ' + task.title} onClick={() => { if (window.confirm(`Delete "${task.title}" and all work handed in for it? This cannot be undone.`)) run(() => deleteAssignment(sb, task.id), 'Homework deleted.'); }} />
         </div>
       </div>
+      {edit && (
+        <div className="row flex-wrap" style={{ alignItems: 'flex-end' }}>
+          <label className="row flex-wrap tiny muted">New deadline (Kazakhstan time) <input className="inp" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} aria-label="New deadline" /></label>
+          <Btn kind="p" className="btn-sm" disabled={!due || due === isoToKzInput(task.due_at)} onClick={() => run(async () => { await setDeadline(sb, task.id, kzInputToIso(due)); setEdit(false); }, 'Deadline changed. Students see the new date.')}>Save deadline</Btn>
+          {task.due_at && <Btn className="btn-sm" onClick={() => run(async () => { await setDeadline(sb, task.id, null); setEdit(false); }, 'Deadline removed. Students can hand in at any time.')}>No deadline</Btn>}
+          <Btn className="btn-sm" onClick={() => setEdit(false)}>Cancel</Btn>
+        </div>
+      )}
       {task.instructions && <p className="muted small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
       {open && (!subs.length ? <p className="muted">Nothing handed in yet.</p> : subs.map(x => <ReviewItem key={x.id} sb={sb} sub={x} who={name(x.student_id)} late={!!task.due_at && Date.parse(x.submitted_at) > Date.parse(task.due_at)} run={run} />))}
     </div>

@@ -103,6 +103,8 @@ ok('teacher cannot set homework for another teacher\'s class', !!(await as(T1, `
 ok('student cannot create homework', !!(await as(S1, `insert into assignments (class_id, created_by, kind, title) values ($1, $2, 'writing', 'x')`, [class1, pS1])).error);
 ok('student sees the homework of their class', (await as(S1, `select id from assignments`)).rows.length === 2);
 ok('student in another class sees none of it', (await as(S3, `select id from assignments where class_id = $1`, [class1])).rows.length === 0);
+ok('class teacher can change a deadline', (await as(T1, `update assignments set due_at = now() + interval '5 days' where id = $1`, [aW])).count === 1);
+ok('another teacher cannot change it', (await as(T2, `update assignments set due_at = now() + interval '30 days' where id = $1`, [aW])).count === 0);
 ok('student cannot change a deadline', (await as(S1, `update assignments set due_at = now() + interval '30 days' where id = $1`, [aW])).count === 0);
 
 console.log('\nsubmissions: writing and speaking');

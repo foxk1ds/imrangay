@@ -78,6 +78,12 @@ export async function createAssignment(sb: SupabaseClient, a: { class_id: string
   const r = await sb.from('assignments').insert({ ...a, title: a.title.trim().slice(0, 120), instructions: a.instructions.slice(0, 4000) }).select('id').single();
   if (r.error) fail(r.error); return (r.data as any).id as string;
 }
+/** New deadline (or none). Handed-in work, grades and comments are not touched; the database allows this only to the class teacher. */
+export async function setDeadline(sb: SupabaseClient, id: string, due_at: string | null) {
+  if (due_at && Date.parse(due_at) < Date.now() - 60e3) throw new Error('The deadline is in the past.');
+  const r = await sb.from('assignments').update({ due_at }).eq('id', id).select('id'); if (r.error) fail(r.error);
+  if (!(r.data || []).length) throw new Error('The deadline was not changed. Reload the page and try again.');
+}
 export async function deleteAssignment(sb: SupabaseClient, id: string) {
   const r = await sb.from('assignments').delete().eq('id', id); if (r.error) fail(r.error);
 }
@@ -179,3 +185,5 @@ const KZ_OFFSET = 5 * 3600e3;
 export const kzDeadline = (iso: string) => new Date(Date.parse(iso) + KZ_OFFSET).toLocaleString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** Value of a datetime-local field ("2026-12-23T23:59"), meant as Kazakhstan time → ISO for the database; empty → no deadline. */
 export const kzInputToIso = (v: string) => v ? new Date(v + (v.length === 16 ? ':00' : '') + '+05:00').toISOString() : null;
+/** ISO → value of a datetime-local field in Kazakhstan time. */
+export const isoToKzInput = (iso: string | null) => iso ? new Date(Date.parse(iso) + KZ_OFFSET).toISOString().slice(0, 16) : '';

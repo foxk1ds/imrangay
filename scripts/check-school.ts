@@ -1,5 +1,5 @@
 // Pure helpers of the school client (codes, word counts, audio types, recording paths, deadlines, error messages).
-import { normCode, isCodeShape, wordCount, audioType, recordingPath, dueState, friendly, kzDeadline, kzInputToIso } from '../src/school';
+import { normCode, isCodeShape, wordCount, audioType, recordingPath, dueState, friendly, kzDeadline, kzInputToIso, isoToKzInput } from '../src/school';
 let pass = 0, fail = 0;
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
 ok(normCode(' k7mp-2qxa ') === 'K7MP2QXA', 'codes are normalised (case, spaces, dashes)');
@@ -22,5 +22,6 @@ ok(/permission/.test(friendly({ message: 'new row violates row-level security po
 ok(/already been graded/.test(friendly({ message: 'this work has already been graded' })), 'friendly: graded');
 ok(kzDeadline('2026-12-23T18:59:00+00:00') === 'Wed 23 Dec, 23:59' || kzDeadline('2026-12-23T18:59:00+00:00') === 'Wed, 23 Dec, 23:59', 'deadline is shown in Kazakhstan time: ' + kzDeadline('2026-12-23T18:59:00+00:00'));
 ok(kzInputToIso('2026-12-23T23:59') === '2026-12-23T18:59:00.000Z' && kzInputToIso('') === null, 'deadline typed as Kazakhstan time');
+ok(isoToKzInput('2026-12-23T18:59:00+00:00') === '2026-12-23T23:59' && isoToKzInput(null) === '', 'deadline goes back into the form in Kazakhstan time');
 console.log(`school: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
