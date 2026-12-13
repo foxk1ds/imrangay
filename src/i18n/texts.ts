@@ -115,6 +115,18 @@ Teacher account | Аккаунт учителя | Мұғалім аккаунт�
 Account type: | Тип аккаунта: | Аккаунт түрі:
 Teacher (request) | Учитель (по заявке) | Мұғалім (өтінім бойынша)
 Sign in with Apple, Google, email or username | Вход через Apple, Google, почту или имя пользователя | Apple, Google, пошта немесе пайдаланушы аты арқылы кіру
+Opening {}… | Открываем {}… | {} ашылуда…
+Continue in the {} window | Продолжи в окне {} | {} терезесінде жалғастыр
+Choose your account there. LEVEL UP stays open here and signs you in by itself. | Выбери там свой аккаунт. LEVEL UP остаётся открытым здесь и сам выполнит вход. | Сол жерде аккаунтыңды таңда. LEVEL UP осы жерде ашық қалады және өзі кіргізеді.
+Finishing sign-in… | Завершаем вход… | Кіру аяқталуда…
+Your account opens in a few seconds. | Аккаунт откроется через несколько секунд. | Аккаунт бірнеше секундтан кейін ашылады.
+Not signed in yet | Вход ещё не выполнен | Әлі кірген жоқсың
+The {} window was closed before sign-in finished. | Окно {} закрылось до завершения входа. | {} терезесі кіру аяқталғанша жабылды.
+Sign-in with {} was cancelled. Nothing was changed. | Вход через {} отменён. Ничего не изменилось. | {} арқылы кіру тоқтатылды. Ештеңе өзгерген жоқ.
+Sign-in with {} did not finish. Try again or use your email. | Вход через {} не завершился. Попробуй ещё раз или войди по почте. | {} арқылы кіру аяқталмады. Қайталап көр немесе пошта арқылы кір.
+Too many attempts. Wait a minute and try again. | Слишком много попыток. Подожди минуту и попробуй снова. | Әрекет тым көп. Бір минут күтіп, қайталап көр.
+Show the window | Показать окно | Терезені көрсету
+Use another way to sign in | Войти другим способом | Басқа жолмен кіру
 New to LEVEL UP? | Впервые в LEVEL UP? | LEVEL UP-та алғаш рет пе?
 Create an account | Создать аккаунт | Аккаунт ашу
 Create account | Создать аккаунт | Аккаунт ашу

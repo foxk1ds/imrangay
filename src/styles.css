@@ -1602,3 +1602,13 @@ button.lb-row:hover { background: var(--surface2); }
 /* sidebar (desktop): light text on navy */
 .sidebar .lang-select, nav .lang-select { margin: 6px 0 0 12px; background: transparent; color: #f4efe2; border-color: rgba(244, 239, 226, .35); }
 nav .lang-select option { color: #14213d; }
+
+/* Google and Apple: waiting card on the sign-in page */
+.oauth-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 36px 24px; }
+.oauth-wait h1:focus { outline: none; }
+.oauth-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--page-line); border-top-color: var(--coral); animation: oauthSpin .9s linear infinite; }
+@keyframes oauthSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .oauth-spin { animation-duration: 3s; } }
+.oauth-btns { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 6px; }
+.oauth-btns .linkbtn { min-height: 44px; }
+.auth-problem { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--coral); color: var(--page-ink); }

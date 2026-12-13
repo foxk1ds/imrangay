@@ -68,6 +68,8 @@ export async function setLang(l: Lang): Promise<void> {
   });
   watcher.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); walk(document.body);
 }
+/** One text in the chosen language, for places the watcher cannot see (another window). */
+export const tr = (text: string): string => translate(dict, text) ?? text;
 /** Browser dialogs (confirm, prompt) are not part of the page: their texts go through the same dictionary. */
 export function startLang() {
   for (const k of ['confirm', 'prompt', 'alert'] as const) { const real = (window as any)[k].bind(window); (window as any)[k] = (m?: string, ...r: unknown[]) => real(typeof m === 'string' ? translate(dict, m) ?? m : m, ...r); }

@@ -25,6 +25,7 @@ import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
 import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
+import { FinishSignIn, WaitCard, isCallback, providerOf, useProviderSignIn } from './oauth';
 import { AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
 import { AI_POLICY, aiPolicies, setAiPolicy } from './schoolExtra';
 import type { AiPolicy } from './schoolExtra';
@@ -6159,10 +6160,15 @@ const GOOGLE_ONE_TAP = String(((import.meta as any).env || {}).VITE_GOOGLE_ONE_T
 // oauthFlow="popup" keeps LEVEL UP open behind the provider window; oidcPrompt asks Google to show its account list every
 // time (on a shared school computer the last account must not be used silently).
 function AuthFlow() {
-  const [mode, setMode] = useState<'pick' | 'signup' | 'signin'>('pick');
-  const [role, setRole] = useState<'Student' | 'Teacher'>('Student');
-  useEffect(() => { if (location.hash) history.replaceState(null, '', location.pathname + location.search); }, [mode, role]); // each form starts at its first step
-  const choose = (r: 'Student' | 'Teacher') => { setRole(r); setPendingRole(r); setMode('signup'); };
+  const [mode, setMode] = useState<'pick' | 'signup' | 'signin' | 'finish'>(() => (isCallback(location.hash) ? 'finish' : 'pick'));
+  const [role, setRole] = useState<'Student' | 'Teacher'>('Student'), [problem, setProblem] = useState('');
+  const step = useRef(''); // a step of Clerk's form to open instead of its first one
+  const oauth = useProviderSignIn(mode === 'signup' ? 'signup' : 'signin', role);
+  useEffect(() => { // each form starts at its first step; the answer of Google or Apple is read before the address is cleaned
+    if (mode !== 'finish' && (location.hash || location.search)) history.replaceState(null, '', location.pathname + (step.current ? '#' + step.current : '')); step.current = '';
+  }, [mode, role]);
+  if (mode === 'finish') return <FinishSignIn role={pendingRole()} onFail={m => { setProblem(m); setMode('signin'); }} onMore={(path, form) => { step.current = path; setRole(pendingRole() || 'Student'); setMode(form); }} />;
+  const choose = (r: 'Student' | 'Teacher') => { setProblem(''); setRole(r); setPendingRole(r); setMode('signup'); };
   if (mode === 'pick') return (
     <div className="card auth-card role-pick">
       <h1 className="h2">Create your account</h1>
@@ -6183,8 +6189,11 @@ function AuthFlow() {
       {GOOGLE_ONE_TAP && <GoogleOneTap cancelOnTapOutside={false} itpSupport fedCmSupport />}
       {mode === 'signup'
         ? <div className="auth-chip"><span>Account type: <b>{role === 'Teacher' ? 'Teacher (request)' : role}</b></span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Change</button></div>
-        : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Back</button></div>}
-      <div className="clerk-box">
+        : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => { setProblem(''); setMode('pick'); }}>Back</button></div>}
+      {problem && !oauth.wait && <p className="auth-problem small" role="alert">{problem}</p>}
+      <WaitCard {...oauth} />
+      {/* Clerk's own form: email with a code works exactly as before. Only a press on Google or Apple is taken over (src/oauth.tsx). */}
+      <div className="clerk-box" hidden={!!oauth.wait} onClickCapture={e => { const p = providerOf(e.target); if (p) { e.preventDefault(); e.stopPropagation(); setProblem(''); void oauth.start(p); } }}>
         {mode === 'signup'
           ? <SignUp key={role} routing="hash" oauthFlow="popup" oidcPrompt="select_account" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
           : <SignIn routing="hash" oauthFlow="popup" oidcPrompt="select_account" appearance={HIDE_CLERK_FOOTER} />}
