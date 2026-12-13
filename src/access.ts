@@ -1,13 +1,15 @@
 // LEVEL UP: who may open which staff page, and how roles saved in the browser are treated.
 // Pure functions, tested by scripts/check-access.ts. The real security boundary for shared data is the database
 // (Row Level Security); these checks keep the interface honest.
-export type AccessRole = 'Student' | 'Teacher' | 'Moderator' | 'Admin';
+export type AccessRole = 'Student' | 'Teacher' | 'Moderator' | 'Director' | 'Admin';
 
 /** Staff pages and the only roles that may open them. Any page not listed is not a staff page. */
 export const STAFF_PAGES: Record<string, AccessRole[]> = {
   admin: ['Admin'],
   database: ['Teacher', 'Admin'],
   moderation: ['Moderator', 'Admin'],
+  school: ['Director', 'Admin'],
+  materials: ['Teacher', 'Admin'],
 };
 /** Pages for some roles only, that are not staff pages (each role sees its own version of the page). */
 export const ROLE_PAGES: Record<string, AccessRole[]> = {

@@ -413,6 +413,7 @@ export function isDone(answers: PAns[], hasAudio = true): boolean {
 }
 
 // ------------------------------------------------------------------ writing analysis (automatic estimate)
+import { findErrors, findStyle, type Finding } from './grammar';
 export interface WritingTask { id: string; band: [Cefr, Cefr]; title: string; prompt: string; minWords: number; maxWords: number; keywords: string[]; genre: 'message' | 'opinion' | 'essay' | 'letter' | 'report'; minutes: number }
 export const PLACEMENT_WRITING: WritingTask[] = [
   { id: 'pw-low', band: ['A1', 'A2'], title: 'A short message', genre: 'message', minutes: 8, minWords: 30, maxWords: 60, keywords: ['party', 'birthday', 'saturday', 'sunday', 'time', 'come', 'at', 'house', 'flat', 'café', 'food', 'music'],
@@ -433,6 +434,8 @@ export interface Criterion { key: string; label: string; level: 'Limited' | 'Dev
 export interface WritingEval {
   taskId: string; words: number; sentences: number; paragraphs: number;
   criteria: Criterion[]; estimate: Cefr | null; range: string; confidence: 'low'; notes: string[];
+  /** found by the rules in grammar.ts; results saved before December 2026 do not have them */
+  errors: Finding[]; style: Finding[];
 }
 export function analyseWriting(text: string, task: WritingTask): WritingEval {
   const clean = text.trim();
@@ -449,8 +452,8 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   const complex = COMPLEX.reduce((k, re) => k + ((clean.toLowerCase().match(re) || []).length), 0);
   const avgLen = n / sentences;
   const kw = task.keywords.filter(k => lower.includes(k)).length;
-  const errors = (clean.match(/(^|[.!?]\s+)[a-z]/g) || []).length + (clean.match(/\bi\b/g) || []).length + (clean.match(/\b(\w+) \1\b/gi) || []).length;
-  const errRate = n ? errors / n : 0;
+  const errors = findErrors(clean), style = findStyle(clean, task.genre === 'essay' || task.genre === 'report');
+  const errRate = n ? errors.length / n : 0;
   const notes: string[] = [];
   // Repeated sentences add no evidence: count only the words of distinct sentences for length rules.
   const sentList = clean.split(/(?<=[.!?])\s+|\n+/).map(s => s.toLowerCase().replace(/[^a-z0-9’' ]+/g, ' ').replace(/\s+/g, ' ').trim()).filter(s => s.split(' ').length >= 3);
@@ -470,12 +473,12 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   let lr = 0; if (ttr >= 0.45) lr++; if (ttr >= 0.55 && longRatio >= 0.08) lr++; if (ttr >= 0.6 && longRatio >= 0.14) lr++;
   // Grammatical range and accuracy
   let ga = 0; if (avgLen >= 7) ga++; if (complex >= 2 && avgLen >= 10) ga++; if (complex >= 5 && errRate < 0.02) ga++;
-  if (errRate >= 0.04) { ga = Math.max(0, ga - 1); notes.push('Several basic errors (capital letters, repeated words, "i") were detected.'); }
+  if (errRate >= 0.04) { ga = Math.max(0, ga - 1); notes.push('Several basic mistakes were found. Correct them and check the text again.'); }
   const criteria: Criterion[] = [
     { key: 'task', label: 'Task Response', level: lvl(tr), note: nUnique >= task.minWords ? `${n} words; ${kw} of the key ideas from the task are mentioned.` : `Only ${nUnique} words${repeated ? ' once repeated sentences are counted once' : ''}; the task asks for at least ${task.minWords}.` },
     { key: 'coherence', label: 'Coherence and Cohesion', level: lvl(cc), note: `${linkers.length} linking words${adv.length ? ` (including ${adv.slice(0, 3).join(', ')})` : ''}; ${paragraphs} paragraph${paragraphs === 1 ? '' : 's'}.` },
     { key: 'lexis', label: 'Lexical Resource', level: lvl(lr), note: `Word variety ${Math.round(ttr * 100)}%; ${Math.round(longRatio * 100)}% longer words.` },
-    { key: 'grammar', label: 'Grammatical Range and Accuracy', level: lvl(ga), note: `Average ${avgLen.toFixed(1)} words per sentence; ${complex} complex structures detected.` }
+    { key: 'grammar', label: 'Grammatical Range and Accuracy', level: lvl(ga), note: `Average ${avgLen.toFixed(1)} words per sentence; ${complex} complex structures; ${errors.length ? `${errors.length} possible mistake${errors.length === 1 ? '' : 's'} found by the rules` : 'the rules found no common mistakes'}.` }
   ];
   // Map to a CEFR estimate inside the task's band. The task itself caps the estimate:
   // a 40-word message cannot demonstrate C1, and a weak essay can fall below the band.
@@ -490,8 +493,8 @@ export function analyseWriting(text: string, task: WritingTask): WritingEval {
   // counting features cannot separate C1 from C2: the automatic estimate stops at C1
   if (est > CI('C1')) { est = CI('C1'); notes.push('Automatic analysis cannot confirm C2; a teacher review is needed for the highest level.'); }
   const estimate = est >= 0 ? CEFR[est] : null;
-  notes.push('Automatic estimate from countable features (length, linking words, word variety, sentence structure). It cannot judge meaning, accuracy or style the way a teacher can.');
-  return { taskId: task.id, words: n, sentences, paragraphs, criteria, estimate, range: estimate ? `around ${estimate}` : 'not enough evidence', confidence: 'low', notes };
+  notes.push('Automatic estimate from countable features (length, linking words, word variety, sentence structure). The mistakes are found by fixed rules for common cases: this is not AI and not a complete grammar check, so a text without marks can still contain mistakes. A teacher judges meaning, accuracy and style.');
+  return { taskId: task.id, words: n, sentences, paragraphs, criteria, estimate, range: estimate ? `around ${estimate}` : 'not enough evidence', confidence: 'low', notes, errors: errors.slice(0, 30), style: style.slice(0, 6) };
 }
 
 // ------------------------------------------------------------------ result

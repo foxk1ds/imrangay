@@ -24,6 +24,9 @@ import { noteAnswer, flushAnswers, choiceText } from './points';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
+import { AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
+import { AI_POLICY, aiPolicies, setAiPolicy } from './schoolExtra';
+import type { AiPolicy } from './schoolExtra';
 import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
 const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
@@ -39,7 +42,7 @@ import { classify as tutorTopic, REDIRECT as TUTOR_REDIRECT } from '../api/_tuto
 // 01 · ТИПЫ, КОНСТАНТЫ И БАНК ЗАДАНИЙ
 // ============================================================
 
-type Role = 'Student' | 'Teacher' | 'Moderator' | 'Admin';
+type Role = 'Student' | 'Teacher' | 'Moderator' | 'Director' | 'Admin';
 
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const LI = (l: Level) => LEVELS.indexOf(l);
@@ -47,7 +50,7 @@ const LI = (l: Level) => LEVELS.indexOf(l);
 const THRESHOLD: Record<Level, number | null> = { A1: 60, A2: 100, B1: 160, B2: 220, C1: 260, C2: null };
 const LEVEL_TITLE: Record<Level, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced', C2: 'Proficiency' };
 const SKILL_LABEL: Record<Skill, string> = { vocab: 'Vocabulary', grammar: 'Grammar', reading: 'Reading', context: 'Context', listening: 'Listening' };
-const ROLE_LABEL: Record<Role, string> = { Student: 'Student', Teacher: 'Teacher', Moderator: 'Moderator', Admin: 'Admin' };
+const ROLE_LABEL: Record<Role, string> = { Student: 'Student', Teacher: 'Teacher', Moderator: 'Moderator', Director: 'School administration', Admin: 'Admin' };
 const TEST_LEN = 25;
 
 // questions, lessons and grammar rules live in items.ts (also read by supabase/export-keys.ts)
@@ -119,7 +122,7 @@ interface State {
 interface FriendReq { from: string; to: string; t: number }
 type Action = { type: string; [k: string]: any };
 
-const DEMO: Record<Role, string> = { Student: 's1', Teacher: 't1', Moderator: 'm1', Admin: 'a1' };
+const DEMO: Record<Role, string> = { Student: 's1', Teacher: 't1', Moderator: 'm1', Director: '', Admin: 'a1' };
 const STORE_KEY = 'levelup-v1';
 let _c = 0;
 const uid = (p: string) => p + Date.now().toString(36) + (_c++).toString(36);
@@ -555,7 +558,7 @@ function reducer(s: State, a: Action): State {
       const username = String(a.username || '').toLowerCase();
       // Roles other than Student come ONLY from Clerk publicMetadata.role, which can be set only by an administrator in the
       // Clerk dashboard (or a backend) — never from the browser. Choosing "Teacher" at sign-up only sends a request.
-      const serverRole: Role = a.serverRole === 'Admin' || a.serverRole === 'Moderator' || a.serverRole === 'Teacher' ? a.serverRole : 'Student';
+      const serverRole: Role = a.serverRole === 'Admin' || a.serverRole === 'Moderator' || a.serverRole === 'Director' || a.serverRole === 'Teacher' ? a.serverRole : 'Student';
       const wantsT = a.role === 'Teacher';
       const request = (prev: Application | null | undefined): Application | null => serverRole !== 'Student' ? (prev && prev.status === 'pending' ? { ...prev, status: 'approved', reviewedAt: Date.now() } : prev || null)
         : prev && prev.status === 'pending' ? prev : wantsT && !(prev && prev.status !== 'pending') ? { status: 'pending', subject: 'General English', years: 0, text: 'Teacher account requested at sign-up', cert: '', t: Date.now() } : prev || null;
@@ -969,7 +972,7 @@ function parseHash(h: string): { tab: string; param: any } | null {
   return { tab: m[1], param: null };
 }
 function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
-const useApp = () => useContext(AppCtx);
+export const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
@@ -1040,7 +1043,7 @@ function SkillGlyph({ k }: { k: string }) {
     </span>
   );
 }
-function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: number; sw?: number; className?: string }) {
+export function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: number; sw?: number; className?: string }) {
   return (
     <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={sw}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={{ flex: 'none' }}>
@@ -1095,11 +1098,11 @@ function Bar({ v, max, h = 8, tone, className = '' }: { v: number; max: number; 
   const p = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
   return <div className={'bar ' + className} style={{ height: h }} role="presentation"><i style={{ width: p + '%', background: tone || 'var(--accent)' }} /></div>;
 }
-function Btn(p: any) {
+export function Btn(p: any) {
   const { kind = 'g', icon, children, className = '', ...r } = p;
   return <button {...r} className={`btn btn-${kind} ${className}`}>{icon && <Ic n={icon} s={16} />}{children}</button>;
 }
-function Section({ title, right, sub, children }: any) {
+export function Section({ title, right, sub, children }: any) {
   return (
     <section className="flex flex-col gap-3 min-w-0">
       <div className="flex items-end justify-between gap-3 flex-wrap">
@@ -1110,7 +1113,7 @@ function Section({ title, right, sub, children }: any) {
     </section>
   );
 }
-function Page({ title, subtitle, actions, children }: any) {
+export function Page({ title, subtitle, actions, children }: any) {
   return (
     <div className="flex flex-col gap-5 min-w-0">
       <div className="flex items-end justify-between gap-3 flex-wrap">
@@ -1127,7 +1130,7 @@ function Page({ title, subtitle, actions, children }: any) {
 function PageOr({ embedded, children, ...rest }: any) {
   return embedded ? <div className="flex flex-col gap-5 min-w-0">{children}</div> : <Page {...rest}>{children}</Page>;
 }
-function Empty({ icon = 'spark', title, text, action }: { icon?: string; title: string; text?: string; action?: any }) {
+export function Empty({ icon = 'spark', title, text, action }: { icon?: string; title: string; text?: string; action?: any }) {
   return (
     <div className="empty">
       <span className="empty-ico"><Ic n={icon} s={20} /></span>
@@ -1348,7 +1351,7 @@ function navFor(role: Role): { id: string; label: string; icon: string }[] {
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library'] : ids), 'help'];
+  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library', 'materials'] : ids), 'help'];
   return all.filter(socialOk);
 }
 // Menu item that owns a page, so the right destination stays highlighted.
@@ -1371,8 +1374,9 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
   const home = { id: 'home', label: 'Home', icon: 'home' };
   if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'book' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
   if (role === 'Teacher') return [home, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
+  if (role === 'Director') return [{ ...home, label: 'School report' }, { id: 'profile', label: 'Profile', icon: 'user' }];
   if (role === 'Moderator') return [home, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
-  return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
+  return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'school', label: 'School report', icon: 'trophy' }, { id: 'materials', label: 'Material review', icon: 'test' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
 }
 function Nav() {
   const { me, tab, go, s, d, prefs } = useApp();
@@ -1529,16 +1533,18 @@ function Help() {
           <textarea className="inp" rows={4} maxLength={1500} value={what} onChange={e => setWhat(e.target.value)} placeholder="What did you do, and what went wrong? Please do not write passwords, phone numbers, addresses or other personal details." />
         </label>
         <p className="muted tiny">The report contains the category, your role, the page, the time and your browser. It does not include your name, e-mail, homework or recordings.</p>
+        {me.clerkId && <SendSupport cat={cat} what={what} onSent={() => setWhat('')} />}
         <div className="row flex-wrap">
-          <Btn kind="p" icon="file" onClick={copy}>{copied ? 'Copied' : 'Copy report'}</Btn>
+          <Btn icon="file" onClick={copy}>{copied ? 'Copied' : 'Copy report'}</Btn>
           {SUPPORT_EMAIL && <a className="btn" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('LEVEL UP: ' + cat)}&body=${encodeURIComponent(report)}`}>Send by e-mail</a>}
         </div>
-        <p className="muted tiny">{SUPPORT_EMAIL ? 'Or paste the copied report into a message to your teacher or school coordinator.' : <><b>LEVEL UP does not send this report by itself.</b> Copy it and paste it into a message to your teacher or school coordinator; they pass it to the LEVEL UP team.</>}</p>
+        <p className="muted tiny">{SUPPORT_EMAIL ? 'Or paste the copied report into a message to your teacher or school coordinator.' : <>Copying does not send anything: paste the copied report into a message to your teacher or school coordinator; they pass it to the LEVEL UP team.</>}</p>
       </div>
       <div className="card flex flex-col gap-2">
         <h2 className="h2">Your data</h2>
         <p className="small">LEVEL UP stores your name, level, homework, grades and voice recordings in its database; sign-in is handled by Clerk. These services currently run outside Kazakhstan (database in the EU, sign-in service in the USA). Classmates see only your first name, the first letter of your surname and your points (Leaderboard and Friends). Private messages and the wall are turned off. To correct or delete your data, ask your teacher or school coordinator.</p>
         <MyDataButton />
+        {me.clerkId && <PrivacyPanel />}
       </div>
     </Page>
   );
@@ -1938,7 +1944,7 @@ type SchoolData = { sb: any; pid: string; classes: SchoolClass[]; members: Schoo
 type SchoolPending = { id: string; student: string; title: string; kind: 'writing' | 'speaking'; cls: string; at: string };
 type SchoolSummary = { students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
 // CLERK_ON is fixed when the page loads, so the same hook runs on every render; without Clerk there is no provider to ask.
-const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
+export const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
 /** For a signed-in teacher with the school database connected: the teacher's own (not archived) classes, their students,
  *  homework and handed-in work, read from Supabase under Row Level Security. Nothing is generated or kept in the browser. */
 function useSchoolData(on: boolean): { data: SchoolData | null; err: string; reload: () => Promise<void> } {
@@ -2183,6 +2189,7 @@ function StaffHome() {
         <div className="grid gap-4 sm:grid-cols-2">
           {me.role === 'Teacher' && <>
             {quick('Student database', 'Levels, test breakdowns and Speaking grades.', 'db', 'database', 'Open database')}
+            {quick('Material review', 'Check topics, stories and mock exams before students use them.', 'test', 'materials', 'Open the list')}
             {SOCIAL_ON && quick('Wall', 'Share a reminder with your students.', 'feed', 'feed', 'Open wall')}
           </>}
           {me.role === 'Moderator' && <>
@@ -2671,6 +2678,10 @@ function WritingFeedback({ w }: { w: WritingEval }) {
           <div className="muted tiny">{c.note}</div>
         </div>
       ))}
+      {w.errors && w.errors.length > 0 && <div className="flex flex-col gap-1"><b className="small">Possible mistakes ({w.errors.length})</b>
+        <ul className="list small" lang="en">{w.errors.map((e, i) => <li key={i}><s>{e.found}</s>{e.fix && <> → <b>{e.fix}</b></>} <span className="muted">{e.why}</span></li>)}</ul></div>}
+      {w.style && w.style.length > 0 && <div className="flex flex-col gap-1"><b className="small">Style advice (these are not mistakes)</b>
+        <ul className="list small" lang="en">{w.style.map((e, i) => <li key={i}>“{e.found}” <span className="muted">{e.why}</span></li>)}</ul></div>}
       <ul className="list muted tiny mt-1">{w.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
     </div>
   );
@@ -5540,6 +5551,7 @@ function Admin() {
       </div>
 
       {CLERK_ON ? <TeacherRequests q={requests} /> : <ApplicationsPanel />}
+      {CLERK_ON && <AdminPanels />}
 
       <Section title={CLERK_ON ? 'Accounts used in this browser' : 'Users and roles'} sub={CLERK_ON ? 'This is not the full list of users. All accounts and their roles are in the Clerk dashboard.' : 'Role changes and name verification are recorded in the audit log.'}>
         <div className="card flush">
@@ -5561,7 +5573,7 @@ function Admin() {
                         <label className="sr" htmlFor={'role-' + u.id}>Role of {u.name}</label>
                         <select id={'role-' + u.id} className="inp" value={u.role} disabled={locked || CLERK_ON} title={CLERK_ON ? 'Roles are changed in the Clerk dashboard' : locked ? (u.id === me.id ? 'You cannot change your own role' : 'This role is fixed') : undefined}
                           onChange={e => d({ type: 'setRole', id: u.id, role: e.target.value })} style={{ minWidth: 132 }}>
-                          {(['Student', 'Teacher', 'Moderator', 'Admin'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                          {(['Student', 'Teacher', 'Moderator', 'Director', 'Admin'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                         </select>
                       </td>
                       <td data-label="Level">{u.role === 'Student' ? <UserLv u={u} /> : '—'}</td>
@@ -6282,10 +6294,12 @@ function ClassesLive({ staff }: { staff: boolean }) {
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [sel, setSel] = useState('');
+  const [policies, setPolicies] = useState<Record<string, AiPolicy> | null>(null);
   async function load(client?: any) {
     const c = client || sb; if (!c) return;
     const list = await listClasses(c); setClasses(list);
     const t = await listAssignments(c, list.map(x => x.id)); setTasks(t);
+    setPolicies(await aiPolicies(c, list.map(x => x.id)).catch(() => null));
     setSubs(await listSubmissions(c, t.map(x => x.id)));
     if (staff && !sel && list.length) setSel(list[0].id);
   }
@@ -6315,13 +6329,13 @@ function ClassesLive({ staff }: { staff: boolean }) {
       {err && <div className="card" role="alert" style={{ borderColor: 'var(--bad)' }}><b>Could not complete this.</b> <span className="muted">{err}</span></div>}
       {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
       {staff
-        ? <TeacherClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} sel={sel} setSel={setSel} run={run} />
-        : <StudentClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} run={run} />}
+        ? <TeacherClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} sel={sel} setSel={setSel} run={run} policies={policies} />
+        : <StudentClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} run={run} policies={policies} />}
     </Page>
   );
 }
 type Run = (f: () => Promise<any>, ok?: string) => Promise<void>;
-function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; sel: string; setSel: (id: string) => void; run: Run }) {
+function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, policies }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; sel: string; setSel: (id: string) => void; run: Run; policies: Record<string, AiPolicy> | null }) {
   const [name, setName] = useState('');
   const [lvl, setLvl] = useState('');
   const [members, setMembers] = useState<Member[]>([]);
@@ -6365,11 +6379,12 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
                     <Btn className="btn-sm" onClick={() => { if (window.confirm(`Remove ${m.name} from ${cls.name}?`)) run(() => leaveClass(sb, cls.id, m.student_id), 'Student removed.'); }}>Remove</Btn></li>))}
                 </ul>)}
             </div>
-            <NewHomework sb={sb} pid={pid} classId={cls.id} run={run} />
+            <ClassAnalytics sb={sb} classId={cls.id} />
+            <NewHomework sb={sb} pid={pid} classId={cls.id} run={run} aiReady={!!policies} />
             <div className="flex flex-col gap-3">
               <h2 className="h2">Homework</h2>
               {!tasks.filter(t => t.class_id === cls.id).length && <div className="card"><Empty icon="file" title="No homework yet" text="Set a Writing or Speaking task above." /></div>}
-              {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members} run={run} />)}
+              {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members} run={run} ai={policies ? policies[t.id] : undefined} />)}
             </div>
           </>}
         </div>
@@ -6377,12 +6392,13 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
     </>
   );
 }
-function NewHomework({ sb, pid, classId, run }: { sb: any; pid: string; classId: string; run: Run }) {
+function NewHomework({ sb, pid, classId, run, aiReady }: { sb: any; pid: string; classId: string; run: Run; aiReady: boolean }) {
   const [kind, setKind] = useState<'writing' | 'speaking'>('writing');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [minW, setMinW] = useState('');
   const [due, setDue] = useState('');
+  const [ai, setAi] = useState<AiPolicy>('none');
   return (
     <div className="card flex flex-col gap-3">
       <h2 className="h2">Set homework</h2>
@@ -6394,15 +6410,17 @@ function NewHomework({ sb, pid, classId, run }: { sb: any; pid: string; classId:
       <div className="row flex-wrap">
         <label className="row tiny muted">Deadline (Kazakhstan time) <input className="inp" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} aria-label="Deadline" /></label>
         {kind === 'writing' && <label className="row tiny muted">Minimum words <input className="inp" style={{ maxWidth: 100 }} type="number" min={0} max={2000} value={minW} onChange={e => setMinW(e.target.value)} aria-label="Minimum words" /></label>}
+        {aiReady && <label className="row tiny muted">AI tools <select className="inp" value={ai} onChange={e => setAi(e.target.value as AiPolicy)} aria-label="AI rule for this homework">{Object.entries(AI_POLICY).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</select></label>}
         <Btn kind="p" icon="send" disabled={!title.trim()} onClick={() => run(async () => {
-          await createAssignment(sb, { class_id: classId, created_by: pid, kind, title, instructions: text, min_words: kind === 'writing' && minW ? Math.max(0, Math.min(2000, Number(minW))) : null, due_at: kzInputToIso(due) });
+          const id = await createAssignment(sb, { class_id: classId, created_by: pid, kind, title, instructions: text, min_words: kind === 'writing' && minW ? Math.max(0, Math.min(2000, Number(minW))) : null, due_at: kzInputToIso(due) });
+          if (aiReady && ai !== 'none') await setAiPolicy(sb, id, ai);
           setTitle(''); setText(''); setMinW(''); setDue('');
         }, 'Homework set. Students in this class can see it now.')}>Set homework</Btn>
       </div>
     </div>
   );
 }
-function TeacherTask({ sb, task, subs, members, run }: { sb: any; task: Assignment; subs: Submission[]; members: Member[]; run: Run }) {
+function TeacherTask({ sb, task, subs, members, run, ai }: { ai?: AiPolicy;  sb: any; task: Assignment; subs: Submission[]; members: Member[]; run: Run }) {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(false);
   const [due, setDue] = useState('');
@@ -6415,6 +6433,7 @@ function TeacherTask({ sb, task, subs, members, run }: { sb: any; task: Assignme
         <div className="row flex-wrap">
           <span className="muted tiny">{subs.length} of {members.length} handed in{waiting ? ` · ${waiting} to review` : ''}</span>
           <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide work' : 'Review work'}</Btn>
+          {ai && <select className="inp" style={{ maxWidth: 140 }} value={ai} aria-label={'AI rule of ' + task.title} onChange={e => { const v = e.target.value as AiPolicy; run(() => setAiPolicy(sb, task.id, v), 'AI rule changed. Students see it in the homework.'); }}>{Object.entries(AI_POLICY).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</select>}
           <Btn className="btn-sm" icon="clock" aria-label={'Change the deadline of ' + task.title} aria-expanded={edit} onClick={() => { setDue(isoToKzInput(task.due_at)); setEdit(!edit); }}>Deadline</Btn>
           <Btn className="btn-sm" icon="trash" aria-label={'Delete homework ' + task.title} onClick={() => { if (window.confirm(`Delete "${task.title}" and all work handed in for it? This cannot be undone.`)) run(() => deleteAssignment(sb, task.id), 'Homework deleted.'); }} />
         </div>
@@ -6456,7 +6475,7 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
     </div>
   );
 }
-function StudentClasses({ sb, pid, classes, tasks, subs, run }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
+function StudentClasses({ sb, pid, classes, tasks, subs, run, policies }: { policies: Record<string, AiPolicy> | null;  sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
   const [code, setCode] = useState('');
   const { me } = useApp();
   const asked = !!(me.application && me.application.status === 'pending');
@@ -6480,12 +6499,12 @@ function StudentClasses({ sb, pid, classes, tasks, subs, run }: { sb: any; pid: 
         </div>
         <h2 className="h2">Homework {todo.length > 0 && <span className="pill pending">{todo.length} to do</span>}</h2>
         {!tasks.length && <div className="card"><Empty icon="file" title="No homework yet" text="Homework from your teacher appears here." /></div>}
-        {tasks.map(t => <StudentTask key={t.id} sb={sb} pid={pid} task={t} cls={classes.find(c => c.id === t.class_id)} sub={subs.find(x => x.assignment_id === t.id) || null} run={run} />)}
+        {tasks.map(t => <StudentTask key={t.id} sb={sb} pid={pid} task={t} cls={classes.find(c => c.id === t.class_id)} sub={subs.find(x => x.assignment_id === t.id) || null} run={run} ai={policies ? policies[t.id] : undefined} />)}
       </>}
     </>
   );
 }
-function StudentTask({ sb, pid, task, cls, sub, run }: { sb: any; pid: string; task: Assignment; cls?: SchoolClass; sub: Submission | null; run: Run }) {
+function StudentTask({ sb, pid, task, cls, sub, run, ai }: { ai?: AiPolicy;  sb: any; pid: string; task: Assignment; cls?: SchoolClass; sub: Submission | null; run: Run }) {
   const { me } = useApp();
   const [open, setOpen] = useState(false);
   const draftKey = `levelup-hw-${me.id}-${task.id}`;
@@ -6505,6 +6524,7 @@ function StudentTask({ sb, pid, task, cls, sub, run }: { sb: any; pid: string; t
       </div>
       {open && <>
         {task.instructions && <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
+        {ai && <p className="small"><span className="pill">{AI_POLICY[ai].label}</span> {AI_POLICY[ai].text}</p>}
         {graded && <div className="card" style={{ borderColor: 'var(--good)' }}><b>Teacher feedback</b>{sub!.score !== null && <span className="pill graded" style={{ marginLeft: 8 }}>{sub!.score}/100</span>}<p className="small mt-1" style={{ whiteSpace: 'pre-line' }}>{sub!.feedback || 'No comment.'}</p></div>}
         {task.kind === 'writing' ? <>
           <textarea className="inp" rows={8} value={text} disabled={!!graded} onChange={e => setText(e.target.value)} aria-label={'Your answer: ' + task.title} placeholder="Write your answer here" maxLength={12000} />
@@ -6871,7 +6891,7 @@ function App() {
     : tab === 'friends' || tab === 'people' ? <Friends initial="friends" />
       : tab === 'chat' ? <Friends initial="messages" />
         : tab === 'speaking' ? <Learn initialSkill="speaking" /> : null;
-  const view = studentView || (tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
+  const view = studentView || (tab === 'school' || (tab === 'home' && me.role === 'Director') ? <SchoolReport /> : tab === 'materials' ? <Materials /> : tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
     : tab === 'speaking' ? (schoolTeacher(me) ? <SchoolSpeaking /> : <Speaking />) : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
         : tab === 'database' ? (schoolTeacher(me) ? <SchoolStudentDb /> : <StudentDb />) : tab === 'help' ? <Help /> : tab === 'classes' ? <Classes /> : <Dashboard />);

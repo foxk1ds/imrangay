@@ -2,7 +2,7 @@
 import { canOpen, distrustRoles, pickPublic, STAFF_PAGES, type AccessRole } from '../src/access';
 let pass = 0, fail = 0;
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
-const ROLES: AccessRole[] = ['Student', 'Teacher', 'Moderator', 'Admin'];
+const ROLES: AccessRole[] = ['Student', 'Teacher', 'Moderator', 'Director', 'Admin'];
 
 // 1. Students never open a staff page
 for (const page of Object.keys(STAFF_PAGES)) ok(!canOpen('Student', page), `student must not open ${page}`);
@@ -10,6 +10,7 @@ ok(!canOpen('Teacher', 'admin') && !canOpen('Teacher', 'moderation'), 'teacher c
 ok(canOpen('Teacher', 'database') && canOpen('Teacher', 'classes'), 'teacher opens database and classes');
 ok(canOpen('Student', 'classes') && !canOpen('Moderator', 'classes'), 'students open Classes (their own view); moderators do not');
 ok(!canOpen('Moderator', 'admin') && !canOpen('Moderator', 'database') && canOpen('Moderator', 'moderation'), 'moderator only moderation');
+ok(canOpen('Director', 'school') && Object.keys(STAFF_PAGES).every(x => x === 'school' || !canOpen('Director', x)) && !canOpen('Director', 'classes'), 'school administration opens only the school report'); ok(!canOpen('Teacher', 'school') && canOpen('Teacher', 'materials'), 'teacher reviews materials, not the school report');
 for (const page of Object.keys(STAFF_PAGES)) ok(canOpen('Admin', page), `admin opens ${page}`);
 for (const r of ROLES) ok(canOpen(r, 'learn') && canOpen(r, 'home'), `${r} opens ordinary pages`);
 
