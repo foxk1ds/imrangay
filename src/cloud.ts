@@ -78,7 +78,11 @@ export async function pushState(sb: SupabaseClient, profileId: string, u: CloudU
   if (snap.error) throw snap.error;
   await sb.from('profiles').update({ display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).eq('id', profileId);
   const reading = Object.entries(u.reading || {}).map(([book_id, r]) => ({ profile_id: profileId, book_id, position: r.para, percent: r.pct, updated_at: iso(r.t) }));
-  if (reading.length) await sb.from('reading_progress').upsert(reading, { onConflict: 'profile_id,book_id' });
+  // LEVEL UP Stories are sent apart: until migration 9 adds them to the books table the database refuses them, and one refused
+  // row would take the places in all other books with it (the place is also kept in the snapshot above).
+  const isStory = (id: string) => id.startsWith('lu-');
+  for (const part of [reading.filter(x => !isStory(x.book_id)), reading.filter(x => isStory(x.book_id))])
+    if (part.length) await sb.from('reading_progress').upsert(part, { onConflict: 'profile_id,book_id' });
   // bookmarks: replace the set for each book that has any
   for (const [book_id, list] of Object.entries(u.bookmarks || {})) {
     await sb.from('bookmarks').delete().eq('profile_id', profileId).eq('book_id', book_id);

@@ -1,0 +1,30 @@
+# Runs on every push and pull request. It only reads the code: no deployment, no secrets, no access to the real database
+# (database tests run on PGlite, a Postgres inside Node). Vercel keeps deploying exactly as before.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - name: Types and production build (not deployed)
+        run: npm run build
+      - name: Unit, integration, database and authorization tests
+        run: npm test
+      - name: Secrets in the code and in the built site
+        run: npm run test:secrets
+      - name: Known vulnerabilities (high and critical fail the check)
+        run: npm audit --audit-level=high

@@ -1,4 +1,7 @@
-// LEVEL UP — books students can read online. Only public-domain texts are included.
+// LEVEL UP — books students can read online: public-domain classics, and original LEVEL UP Stories for A1–A2 (stories.ts).
+import { STORIES } from './stories';
+//
+// Classics:
 // Source: Project Gutenberg (mirror gutenberg.pglaf.org), downloaded 2026-12-03. The Project Gutenberg
 // header, footer and licence text were removed, as the Project Gutenberg licence allows for redistribution
 // of public-domain works without the trademark. All authors died more than 70 years ago, so the works are
@@ -13,7 +16,7 @@ export interface ReaderBook {
 // CEFR labels reviewed 2026-12-12 against sentence length, share of low-frequency words and old-fashioned style
 // (see the library audit report): these are original, unsimplified texts, so they sit higher than graded readers.
 const PD = 'Public domain (author died more than 70 years ago). Text from Project Gutenberg with the Project Gutenberg header and licence removed.';
-export const READER_BOOKS: ReaderBook[] = [
+export const CLASSICS: ReaderBook[] = [
   { id: 'peter-rabbit', title: 'The Tale of Peter Rabbit', author: 'Beatrix Potter', level: 'B1', category: 'Children\'s story', language: 'English', format: 'text', file: '/books/peter-rabbit.txt', cover: '/covers/peter-rabbit.jpg', words: 983, year: 1902,
     about: 'A very short classic story about a naughty rabbit in Mr McGregor\'s garden. Short and in the past simple, but the original 1902 text has many garden words and old-fashioned verbs (implored, sieve, scuttered): a good first real book at B1.', source: 'https://www.gutenberg.org/ebooks/14838', license: PD },
   { id: 'happy-prince', title: 'The Happy Prince and Other Tales', author: 'Oscar Wilde', level: 'B2', category: 'Fairy tales', language: 'English', format: 'text', file: '/books/happy-prince.txt', cover: '/covers/happy-prince.jpg', words: 16372, year: 1888,
@@ -27,3 +30,4 @@ export const READER_BOOKS: ReaderBook[] = [
   { id: 'pride-and-prejudice', title: 'Pride and Prejudice', author: 'Jane Austen', level: 'C2', category: 'Novel', language: 'English', format: 'text', file: '/books/pride-and-prejudice.txt', cover: '/covers/pride-and-prejudice.jpg', words: 126630, year: 1813,
     about: 'Elizabeth Bennet and Mr Darcy in Austen\'s sharpest social comedy. Long sentences, irony and formal 19th-century style — real C2 reading. Includes George Saintsbury\'s 1894 preface.', source: 'https://www.gutenberg.org/ebooks/1342', license: PD }
 ];
+export const READER_BOOKS: ReaderBook[] = [...STORIES, ...CLASSICS];

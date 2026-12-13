@@ -17,7 +17,7 @@
     "test:db": "node supabase/tests/rls.test.mjs",
     "test:school": "node supabase/tests/school.test.mjs",
     "db:seed": "tsx supabase/export-seed.ts",
-    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:headers && npm run test:export && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school && npm run test:hardening",
+    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:headers && npm run test:export && npm run test:books && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school && npm run test:hardening",
     "test:british": "tsx scripts/check-british.ts",
     "test:vocab": "tsx scripts/check-vocab.ts",
     "test:access": "tsx scripts/check-access.ts",
@@ -29,7 +29,10 @@
     "test:headers": "tsx scripts/check-headers.ts",
     "test:teachers": "tsx scripts/check-teacher-requests.ts",
     "db:keys": "tsx supabase/export-keys.ts",
-    "test:hardening": "tsx supabase/tests/hardening.test.mts"
+    "test:hardening": "tsx supabase/tests/hardening.test.mts",
+    "lint": "eslint .",
+    "test:books": "tsx scripts/check-books.ts",
+    "test:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
     "@clerk/react": "^6.20.0",
@@ -44,10 +47,13 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.23.15",
     "typescript": "~5.7.2",
+    "typescript-eslint": "^8.75.0",
     "vite": "^6.0.7"
   }
 }

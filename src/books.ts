@@ -1,4 +1,4 @@
-// LEVEL UP Library: the KBO-prep book plan for 2026–27, sorted by CEFR level.
+// LEVEL UP Library: Books by English Level: a reading and study plan for 2026–27, sorted by CEFR level.
 // Only titles, levels and the weekly plan are stored here — not the books themselves.
 export type BookLevel = 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
 export type BookKind = 'Grammar' | 'Vocabulary' | 'Grammar & vocabulary' | 'Exam practice' | 'Common mistakes' | 'Prepositions';
@@ -8,7 +8,7 @@ export interface Book {
   plan: string[]; // 32 weekly targets: Sep w1–4, Oct w1–4, … Apr w1–4 (the unit to reach by the end of that week)
 }
 export const PLAN_MONTHS = ['September', 'October', 'November', 'December', 'January', 'February', 'March', 'April'];
-export const KBO_STAGES = [{ name: 'KBO-1', from: 0, to: 2 }, { name: 'KBO-2', from: 3, to: 4 }, { name: 'KBO-3', from: 5, to: 7 }];
+export const PLAN_STAGES = [{ name: 'Stage 1', from: 0, to: 2 }, { name: 'Stage 2', from: 3, to: 4 }, { name: 'Stage 3', from: 5, to: 7 }];
 
 const E = '';
 // helper: build a 32-week plan from [startIndex, values...]

@@ -23,13 +23,14 @@ import type { Item, Lesson, Level, Skill } from './items';
 import { noteAnswer, flushAnswers, choiceText } from './points';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
+import { STORY_QUIZ } from './stories';
 import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
 const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
 import { ErrorScreen } from './ErrorScreen';
 import { collectMyData } from './exportData';
-import { BOOKS, PLAN_MONTHS, KBO_STAGES, planWeek, targetAt } from './books';
+import { BOOKS, PLAN_MONTHS, PLAN_STAGES, planWeek, targetAt } from './books';
 import type { Book, BookLevel } from './books';
 import type { MockExam, MQ } from './mockExams';
 import { classify as tutorTopic, REDIRECT as TUTOR_REDIRECT } from '../api/_tutor.js';
@@ -1588,9 +1589,12 @@ async function cloudReply(text: string, history: any[], ctx: AiCtx, level: strin
     const task = it ? { level: it.level, skill: it.skill, q: it.q, options: it.options, answered: ctx.answered, explain: ctx.answered ? it.explain : undefined } : undefined;
     const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 75000); // HTML learning pages can take up to a minute
     const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ messages, task, level }), signal: ctl.signal }).finally(() => clearTimeout(tm));
+    const j0 = await r.json().catch(() => null);
     if (r.status === 403) return { text: 'The AI assistant is available to teachers only.' };
+    if (r.status === 429 && j0 && j0.error === 'user_day') return { text: 'You have reached your limit of AI questions for today. It starts again tomorrow.' };
+    if (r.status === 429 && j0 && j0.error === 'budget') return { text: 'The AI limit for the whole school has been reached. The administrator can see it. Built-in rules and the dictionary still work.' };
     if (r.status === 404 || r.status === 503) { CLOUD_AI_OFF = true; CLOUD_AI_WHY = r.status === 503 ? 'service not configured' : 'service not deployed'; return null; }
-    const j = await r.json().catch(() => null);
+    const j = j0;
     if (r.status === 429 && j && j.error === 'project_limit') return { text: 'You have asked for several HTML pages this hour. Try again later; meanwhile I can help with grammar, vocabulary or writing.' };
     if (r.status === 429) return { text: j && j.error === 'quota' ? 'The smart assistant has used up its free daily quota. Try again later; meanwhile I can explain rules and words from my built-in dictionary.' : 'You have sent a lot of questions this hour. Try again a little later.' };
     if (!r.ok) { CLOUD_AI_WHY = `error ${r.status}${j && j.error ? ' ' + j.error : ''}`; console.warn('LEVEL UP assistant:', CLOUD_AI_WHY); return null; }
@@ -1621,7 +1625,8 @@ function HtmlCard({ html }: { html: string }) {
       {view && (
         <Modal onClose={() => setView(false)} label={title} wide>
           <div className="card-head"><h3 className="h3">{title}</h3><button className="icon-b" onClick={() => setView(false)} aria-label="Close preview"><Ic n="x" s={16} /></button></div>
-          <iframe className="ai-frame" title={title} sandbox="allow-scripts" srcDoc={html} />
+          <iframe className="ai-frame" title={title} sandbox="" srcDoc={html} />
+          <p className="muted tiny">This is a safe preview: buttons and quizzes inside the page work after you download it.</p>
         </Modal>
       )}
     </div>
@@ -1901,7 +1906,7 @@ function Dashboard() {
           </button>
           <button className="card home-mini home-library" onClick={() => go('library')}>
             <Ic n="book" s={24} />
-            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">{READER_BOOKS.length} classics to read online and {BOOKS.length} KBO-prep books, A2 to C2.</span>
+            <span className="min-w-0"><b>Your Library</b><span className="muted tiny">{READER_BOOKS.length} books to read online and {BOOKS.length} textbook study plans, A1 to C2.</span>
               <span className="home-link">Open the library <Ic n="arrowR" s={13} /></span></span>
           </button>
         </div>
@@ -6547,10 +6552,10 @@ function HomeworkRecorder({ value, onChange }: { value: { blob: Blob; url: strin
 }
 
 // ============================================================
-// LIBRARY · KBO-prep books by level with a weekly plan
+// LIBRARY · Books by English Level, with a weekly plan for paper textbooks
 // ============================================================
-const BOOK_LEVELS: BookLevel[] = ['A2', 'B1', 'B2', 'C1', 'C2'];
-const BOOK_LEVEL_TITLE: Record<BookLevel, string> = { A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced', C2: 'Proficiency' };
+const BOOK_LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+const BOOK_LEVEL_TITLE: Record<Level, string> = { A1: 'Beginner', A2: 'Elementary', B1: 'Intermediate', B2: 'Upper-Intermediate', C1: 'Advanced', C2: 'Proficiency' };
 function BookCover({ b, big = false }: { b: Book; big?: boolean }) {
   return (
     <div className={'book-cover' + (big ? ' big' : '')} data-l={b.level} aria-hidden="true">
@@ -6563,7 +6568,7 @@ function BookCover({ b, big = false }: { b: Book; big?: boolean }) {
 function weekLabel(w: number) {
   if (w < 0) return 'The plan starts in September 2026';
   if (w > 31) return 'The 2026–27 plan has finished';
-  const st = KBO_STAGES.find(x => Math.floor(w / 4) >= x.from && Math.floor(w / 4) <= x.to);
+  const st = PLAN_STAGES.find(x => Math.floor(w / 4) >= x.from && Math.floor(w / 4) <= x.to);
   return `${PLAN_MONTHS[Math.floor(w / 4)]} · week ${(w % 4) + 1}${st ? ` · ${st.name}` : ''}`;
 }
 // ---------- Online reader (public-domain books) ----------
@@ -6652,8 +6657,9 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
               <input type="range" min={1} max={total} value={page + 1} onChange={e => goPage(Number(e.target.value) - 1)} aria-label="Go to page" /></label>
             <Btn kind="p" onClick={() => goPage(page + 1)} disabled={page >= total - 1}>Next <Ic n="arrowR" s={16} /></Btn>
           </div>
+          {page === total - 1 && STORY_QUIZ[b.id] && <div className="card flex flex-col gap-4"><h2 className="h2">Did you understand the story?</h2><p className="muted small">Five questions for practice. They do not give points or a grade. You can go back and read again.</p>{STORY_QUIZ[b.id].map((q, i) => <PracticeQ key={q.id} q={prepQ(q)} n={i + 1} />)}</div>}
           {marks.length > 0 && <div className="card flex flex-col gap-2"><b className="small">Bookmarks</b><div className="row">{marks.slice().sort((x, y) => x - y).map(m => <button key={m} className="chip" onClick={() => goPage(pageOf(m))}>Page {pageOf(m) + 1}</button>)}</div></div>}
-          <p className="muted tiny">{b.license} Source: <a className="link" href={b.source} target="_blank" rel="noopener noreferrer">Project Gutenberg</a>. Keys ← → or swipe to turn pages.</p>
+          <p className="muted tiny">{b.license} {b.source && <>Source: <a className="link" href={b.source} target="_blank" rel="noopener noreferrer">Project Gutenberg</a>. </>}Keys ← → or swipe to turn pages.</p>
         </>}
     </div>
   );
@@ -6665,7 +6671,7 @@ function ReaderCard({ b, onOpen }: { b: ReaderBook; onOpen: () => void }) {
     <button className="book-card" onClick={onOpen} aria-label={`Read ${b.title}`}>
       <span className="book-cover book-cover-img" aria-hidden="true"><img src={b.cover} alt="" loading="lazy" /><span className="book-cover-lvl">{b.level}</span>{r && <span className="book-cover-read">{Math.round(r.pct * 100)}%</span>}</span>
       <b className="small book-card-title">{b.title}</b>
-      <span className="muted tiny">{b.category} · {Math.round(b.words / 1000) || '<1'}k words</span>
+      <span className="muted tiny">{b.category} · {b.words < 1000 ? `${b.words} words` : `${Math.round(b.words / 1000)}k words`}</span>
       <Bar v={r ? Math.round(r.pct * 100) : 0} max={100} />
       <span className="muted tiny num">{r ? `${Math.round(r.pct * 100)}% read` : 'Not started'}</span>
     </button>
@@ -6677,7 +6683,7 @@ function Library() {
   const open: string | null = (param && param.plan) || null, reading: string | null = (param && param.read) || null;
   const setOpen = (id: string | null) => go('library', id ? { plan: id } : null), setReading = (id: string | null) => go('library', id ? { read: id } : null);
   const [q, setQ] = useState('');
-  const mine = BOOK_LEVELS.includes(me.level as BookLevel) ? (me.level as BookLevel) : 'all';
+  const mine = me.placed ? me.level : 'all';
   const [lv, setLv] = useState<string>(mine);
   const w = planWeek(new Date());
   useEffect(() => { window.scrollTo({ top: 0 }); }, [open, reading]);
@@ -6690,7 +6696,7 @@ function Library() {
   const online = READER_BOOKS.filter(b => (lv === 'all' || b.level === lv) && match(b.title, b.author));
   const recent = READER_BOOKS.filter(b => (me.reading || {})[b.id]).sort((x, y) => (me.reading || {})[y.id].t - (me.reading || {})[x.id].t).slice(0, 3);
   return (
-    <Page title="Library" subtitle="Read public-domain books online, and follow the KBO-prep plan for 2026–27. Everything is sorted by level." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
+    <Page title="Books by English Level" eyebrow="Library" subtitle="Read free books online, and follow a weekly plan for your paper textbooks in 2026–27. Everything is sorted by level." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
       {recent.length > 0 && !q && (
         <Section title="Continue reading">
           <div className="flex flex-col gap-2">{recent.map(b => { const r = (me.reading || {})[b.id]; return (
@@ -6714,7 +6720,7 @@ function Library() {
             <div className="book-grid mt-3"><ReaderCard b={READER_BOOKS[0]} onOpen={() => setReading(READER_BOOKS[0].id)} /></div></>}
       </Section>
       <Section title="Paper textbooks · study plans" sub="These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy.">{null}</Section>
-      {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 books yet. Start with the A2 books once your lessons feel easy.</p>}
+      {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 textbooks in the plan. Start with the A1 stories above and the A2 textbooks once your lessons feel easy.</p>}
       {shown.map(l => BOOKS.some(b => b.level === l && match(b.title, b.author || b.publisher)) && (
         <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
           <div className="book-grid">
@@ -6733,7 +6739,7 @@ function Library() {
           </div>
         </Section>
       ))}
-      <p className="muted tiny">The KBO-prep books are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here. Online books are public-domain texts from Project Gutenberg.</p>
+      <p className="muted tiny">The textbooks are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here. Online books are public-domain classics from Project Gutenberg and short stories written for LEVEL UP.</p>
     </Page>
   );
 }
