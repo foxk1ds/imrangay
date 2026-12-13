@@ -489,7 +489,7 @@ begin
     (select count(*)::int from public.assignments a where a.class_id = p_class),
     (select count(*)::int from public.submissions s join public.assignments a on a.id = s.assignment_id where a.class_id = p_class and s.student_id = p.id and a.due_at is not null and s.submitted_at > a.due_at),
     (select round(avg(s.score), 0) from public.submissions s join public.assignments a on a.id = s.assignment_id where a.class_id = p_class and s.student_id = p.id),
-    (select c.decision from public.consents c where c.profile_id = p.id and c.doc = 'parent' order by c.at desc limit 1)
+    (select c.decision from public.consents c where c.profile_id = p.id and c.doc = 'parent' order by c.at desc, (c.decision = 'withdrawn') desc limit 1)
   from public.class_members m join public.profiles p on p.id = m.student_id cross join lateral public.points_of(p.id) pt
   where m.class_id = p_class order by p.display_name;
 end $$;

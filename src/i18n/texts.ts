@@ -487,6 +487,22 @@ Detective stories | Детективы | Детектив әңгімелер
 Fairy tales | Сказки | Ертегілер
 Children's story | Детская книга | Балалар кітабы
 {} words | Слов: {} | Сөз: {}
+There is no such book in the Library. Choose one below. | Такой книги в библиотеке нет. Выберите из списка ниже. | Кітапханада мұндай кітап жоқ. Төменнен таңдаңыз.
+Library sections | Разделы библиотеки | Кітапхана бөлімдері
+Read online | Читать онлайн | Онлайн оқу
+Paper textbook plans | Планы по бумажным учебникам | Қағаз оқулықтар жоспары
+Show the books of every level | Показать книги всех уровней | Барлық деңгейдің кітаптарын көрсету
+Show matching textbook plans | Показать подходящие планы учебников | Сәйкес оқулық жоспарларын көрсету
+Online books are public-domain classics from Project Gutenberg and short stories written for LEVEL UP. | Онлайн-книги: классика из общественного достояния (Project Gutenberg) и рассказы, написанные для LEVEL UP. | Онлайн кітаптар: қоғамдық игіліктегі классика (Project Gutenberg) және LEVEL UP үшін жазылған әңгімелер.
+No textbook plans match. | Подходящих планов нет. | Сәйкес жоспар табылмады.
+There are no textbook plans at this level. | На этом уровне планов по учебникам нет. | Бұл деңгейде оқулық жоспарлары жоқ.
+Plan only, no book text | Только план, без текста книги | Тек жоспар, кітап мәтіні жоқ
+The textbooks are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here. | Это коммерческие учебники, поэтому LEVEL UP не хранит их файлы и показывает только план занятий. Занимайтесь по своему экземпляру и отмечайте прогресс здесь. | Бұл коммерциялық оқулықтар, сондықтан LEVEL UP олардың файлдарын сақтамайды, тек оқу жоспарын көрсетеді. Өз кітабыңызбен жұмыс істеп, барысыңызды осында белгілеңіз.
+Read at this level now | Что читать на этом уровне прямо сейчас | Осы деңгейде қазір оқуға болатын кітаптар
+These books have their full text here, free of charge. | У этих книг здесь есть полный текст, бесплатно. | Бұл кітаптардың толық мәтіні осында, тегін.
+Back to Library | Назад в библиотеку | Кітапханаға оралу
+Chapter | Глава | Тарау
+Go to chapter | Перейти к главе | Тарауға өту
 Paper textbooks · study plans | Бумажные учебники · планы занятий | Қағаз оқулықтар · оқу жоспарлары
 These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy. | Это платные учебники. Их страницы защищены авторским правом, поэтому LEVEL UP их не показывает. Откройте учебник, чтобы увидеть план по неделям и отмечать прогресс по своей книге. | Бұл ақылы оқулықтар. Беттері авторлық құқықпен қорғалған, сондықтан LEVEL UP оларды көрсетпейді. Апталық жоспарды көріп, өз кітабыңыз бойынша прогресті белгілеу үшін оқулықты ашыңыз.
 · Study Plan · | · План занятий · | · Оқу жоспары ·

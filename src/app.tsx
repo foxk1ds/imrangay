@@ -22,6 +22,7 @@ import { ITEMS, LESSONS, TEST_IDS, RULES, DICT, SPEAKING_PROMPTS } from './items
 import type { Item, Lesson, Level, Skill } from './items';
 import { noteAnswer, flushAnswers, choiceText } from './points';
 import { READER_BOOKS } from './readers';
+import { chaptersOf, isScrap, paginate, splitParas, type Para } from './reading';
 import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
 import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
@@ -968,17 +969,18 @@ function setNavGuard(msg: string | null) { NAV_GUARD = msg; }
 function passGuard() { if (!NAV_GUARD) return true; if (!window.confirm(NAV_GUARD)) return false; NAV_GUARD = null; return true; }
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (NAV_GUARD) { e.preventDefault(); e.returnValue = ''; } });
 function useNavGuard(active: boolean, msg: string) { useEffect(() => { setNavGuard(active ? msg : null); return () => setNavGuard(null); }, [active]); }
-// #tab, #test/mock, #learn/topic/<level>/<topic-id>, #library/read/<book-id>, #library/plan/<book-id>
+// #tab, #test/mock, #learn/topic/<level>/<topic-id>, #library/read/<book-id>, #library/plans, #library/plan/<book-id>
 function parseHash(h: string): { tab: string; param: any } | null {
   const m = h.match(/^([a-z]+)(?:\/(.+))?$/); if (!m || m[1] === 'main') return null;
   const sub = m[2] || '';
   if (m[1] === 'test' && sub === 'mock') return { tab: 'test', param: { mock: true } };
   if (m[1] === 'profile' && /^[A-Za-z0-9_-]+$/.test(sub)) return { tab: 'profile', param: { id: sub } };
   const bk = sub.match(/^(read|plan)\/([a-z0-9-]+)$/); if (m[1] === 'library' && bk) return { tab: 'library', param: { [bk[1]]: bk[2] } };
+  if (m[1] === 'library' && sub === 'plans') return { tab: 'library', param: { plans: true } };
   const t = sub.match(/^topic\/([A-C][12])\/([a-z0-9-]+)$/); if (m[1] === 'learn' && t) return { tab: 'learn', param: { topic: t[2], l: t[1] } };
   return { tab: m[1], param: null };
 }
-function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
+function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'library' && param && param.plans ? '/plans' : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
 export const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
@@ -6643,22 +6645,6 @@ function weekLabel(w: number) {
   return `${PLAN_MONTHS[Math.floor(w / 4)]} · week ${(w % 4) + 1}${st ? ` · ${st.name}` : ''}`;
 }
 // ---------- Online reader (public-domain books) ----------
-type Para = { text: string; pre: boolean };
-function splitParas(raw: string): Para[] {
-  // Project Gutenberg leftovers that are not part of the text: picture captions and layout markers (/* NIND … */)
-  const clean = raw.replace(/\r\n/g, '\n').replace(/\[Picture:[^\]]*\]/g, '').replace(/\/\*\s*(?:NIND|RIGHT|IND|CENTER)?\s*/g, '').replace(/\s*\*\//g, '');
-  return clean.split(/\n\s*\n/).map(p => p.replace(/\s+$/, '')).filter(p => p.trim()).map(p => {
-    const lines = p.split('\n');
-    const pre = lines.length > 1 && (lines.every(l => l.trim().length < 48) || lines.some(l => /^\s{3,}/.test(l)));
-    return { text: pre ? lines.map(l => l.trim()).join('\n') : lines.map(l => l.trim()).join(' '), pre };
-  });
-}
-function paginate(paras: Para[], size: number): number[] {
-  const budget = Math.round(1900 * Math.pow(17 / size, 2));
-  const starts = [0]; let acc = 0;
-  paras.forEach((p, i) => { const n = p.text.length + 40; if (acc > 0 && acc + n > budget) { starts.push(i); acc = 0; } acc += n; });
-  return starts;
-}
 function Emph({ t }: { t: string }) {
   const parts = t.split(/(_[^_\n]+_)/g);
   return <>{parts.map((x, i) => /^_[^_]+_$/.test(x) ? <em key={i}>{x.slice(1, -1)}</em> : <React.Fragment key={i}>{x}</React.Fragment>)}</>;
@@ -6675,18 +6661,20 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
   const turned = useRef(false);
   useEffect(() => { if (saved && !turned.current) setAnchor(saved.para); }, [saved && saved.para]);
   const marks = (me.bookmarks || {})[b.id] || [];
-  const touch = useRef<number | null>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true; setErr('');
     fetch(b.file).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); const ct = r.headers.get('content-type') || ''; if (/text\/html/.test(ct)) throw new Error('not a text file'); return r.text(); })
       .then(t => { if (live) setParas(splitParas(t)); }).catch(e => { if (live) setErr(String(e.message || e)); });
     return () => { live = false; };
-  }, [b.file]);
-  const starts = useMemo(() => paras ? paginate(paras, size) : [0], [paras, size]);
+  }, [b.file, attempt]);
+  const chapters = useMemo(() => paras ? chaptersOf(b.id, paras) : [], [b.id, paras]);
+  const starts = useMemo(() => paras ? paginate(paras, size, chapters) : [0], [paras, size, chapters]);
   let page = 0; for (let k = 0; k < starts.length; k++) if (starts[k] <= anchor) page = k;
   const total = starts.length;
-  const goPage = (n: number) => {
-    const p = Math.max(0, Math.min(total - 1, n)); const a = starts[p];
+  const goPage = (n: number, at?: number) => {
+    const p = Math.max(0, Math.min(total - 1, n)); const a = at === undefined ? starts[p] : at;
     turned.current = true; setAnchor(a); window.scrollTo({ top: 0 });
     d({ type: 'readProgress', id: b.id, para: a, pct: total > 1 ? p / (total - 1) : 1 });
   };
@@ -6701,7 +6689,9 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   });
   const shown = paras ? paras.slice(starts[page], page + 1 < total ? starts[page + 1] : paras.length) : [];
-  const marked = marks.includes(starts[page]);
+  // a bookmark is a paragraph, so it belongs to this page at every text size
+  const pageEnd = page + 1 < total ? starts[page + 1] : Infinity, here = marks.filter(m => m >= starts[page] && m < pageEnd), marked = here.length > 0;
+  let chapter = -1; chapters.forEach((c, i) => { if (c.para <= Math.max(anchor, starts[page])) chapter = i; });
   const pageOf = (para: number) => { let p = 0; starts.forEach((s0, k) => { if (s0 <= para) p = k; }); return p; };
   return (
     <div className="reader flex flex-col gap-4 min-w-0">
@@ -6711,16 +6701,23 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
         <div className="row" role="group" aria-label="Text size">
           <Btn className="btn-sm" onClick={() => setSize(READER_SIZES[Math.max(0, READER_SIZES.indexOf(size) - 1)])} disabled={size === READER_SIZES[0]} aria-label="Smaller text">A−</Btn>
           <Btn className="btn-sm" onClick={() => setSize(READER_SIZES[Math.min(READER_SIZES.length - 1, READER_SIZES.indexOf(size) + 1)])} disabled={size === READER_SIZES[READER_SIZES.length - 1]} aria-label="Larger text">A+</Btn>
-          <Btn className="btn-sm" kind={marked ? 'p' : undefined} onClick={() => paras && d({ type: 'bookmark', id: b.id, para: starts[page] })} disabled={!paras} aria-pressed={marked}>{marked ? 'Bookmarked' : 'Bookmark'}</Btn>
+          <Btn className="btn-sm" kind={marked ? 'p' : undefined} onClick={() => { if (!paras) return; if (marked) here.forEach(m => d({ type: 'bookmark', id: b.id, para: m })); else d({ type: 'bookmark', id: b.id, para: Math.max(anchor, starts[page]) }); }} disabled={!paras} aria-pressed={marked}>{marked ? 'Bookmarked' : 'Bookmark'}</Btn>
         </div>
       </div>
-      {err ? <div className="card"><Empty icon="warn" title="This book could not be opened" text={`The file did not load (${err}). Check your connection and try again.`} action={<Btn onClick={onBack}>Back to Library</Btn>} /></div>
+      {err ? <div className="card"><Empty icon="warn" title="This book could not be opened" text={`The file did not load (${err}). Check your connection and try again.`} action={<div className="row"><Btn kind="p" onClick={() => setAttempt(n => n + 1)}>Try again</Btn><Btn onClick={onBack}>Back to Library</Btn></div>} /></div>
         : !paras ? <div className="card muted">Opening the book…</div>
         : <>
+          {chapters.length > 1 && (
+            <label className="reader-toc"><span className="muted tiny">Chapter</span>
+              <select className="inp" value={chapter} onChange={e => { const c = chapters[Number(e.target.value)]; if (c) goPage(pageOf(c.para), c.para); }} aria-label="Go to chapter">
+                {chapter < 0 && <option value={-1}>—</option>}
+                {chapters.map((c, i) => <option key={c.para} value={i} lang="en">{c.title}</option>)}
+              </select></label>
+          )}
           <article className="reader-page card" style={{ fontSize: size + 'px' }} lang="en"
-            onTouchStart={e => { touch.current = e.touches[0].clientX; }}
-            onTouchEnd={e => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 60) goPage(page + (dx < 0 ? 1 : -1)); }}>
-            {shown.map((p, k) => <p key={starts[page] + k} className={p.pre ? 'pre' : ''}><Emph t={p.text} /></p>)}
+            onTouchStart={e => { touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }}
+            onTouchEnd={e => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current.x, dy = e.changedTouches[0].clientY - touch.current.y; touch.current = null; if (String(window.getSelection() || '')) return; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) goPage(page + (dx < 0 ? 1 : -1)); }}>
+            {shown.map((p, k) => isScrap(p) ? null : <p key={starts[page] + k} className={p.pre ? 'pre' : ''}><Emph t={p.text} /></p>)}
           </article>
           <div className="reader-nav">
             <Btn onClick={() => goPage(page - 1)} disabled={page === 0} icon="back">Previous</Btn>
@@ -6752,7 +6749,8 @@ function Library() {
   // The open book is part of the address (#library/read/…), so a refresh or Back does not lose it.
   const { me, go, param } = useApp();
   const open: string | null = (param && param.plan) || null, reading: string | null = (param && param.read) || null;
-  const setOpen = (id: string | null) => go('library', id ? { plan: id } : null), setReading = (id: string | null) => go('library', id ? { read: id } : null);
+  const plans = !!(param && param.plans); // two shelves: books with their text, and weekly plans for paper textbooks
+  const setOpen = (id: string | null) => go('library', id ? { plan: id } : { plans: true }), setReading = (id: string | null) => go('library', id ? { read: id } : null);
   const [q, setQ] = useState('');
   const mine = me.placed ? me.level : 'all';
   const [lv, setLv] = useState<string>(mine);
@@ -6761,60 +6759,71 @@ function Library() {
   const book = open ? BOOKS.find(b => b.id === open) : null;
   const rbook = reading ? READER_BOOKS.find(b => b.id === reading) : null;
   if (rbook) return <Reader key={rbook.id} b={rbook} onBack={() => setReading(null)} />;
-  if (book) return <BookPage b={book} week={w} onBack={() => setOpen(null)} />;
+  if (book) return <BookPage b={book} week={w} onBack={() => setOpen(null)} onRead={() => setReading(null)} onOpen={id => setReading(id)} />;
+  const lost = !!(open || reading); // an old or mistyped address
   const match = (t: string, a?: string) => !q.trim() || (t + ' ' + (a || '')).toLowerCase().includes(q.trim().toLowerCase());
   const shown = BOOK_LEVELS.filter(l => lv === 'all' || l === lv);
   const online = READER_BOOKS.filter(b => (lv === 'all' || b.level === lv) && match(b.title, b.author));
+  const paper = BOOKS.filter(b => (lv === 'all' || b.level === lv) && match(b.title, b.author || b.publisher));
+  const shelf: { level: string }[] = plans ? BOOKS : READER_BOOKS;
   const recent = READER_BOOKS.filter(b => (me.reading || {})[b.id]).sort((x, y) => (me.reading || {})[y.id].t - (me.reading || {})[x.id].t).slice(0, 3);
   return (
     <Page title="Books by English Level" eyebrow="Library" subtitle="Read free books online, and follow a weekly plan for your paper textbooks in 2026–27. Everything is sorted by level." actions={<Btn icon="back" onClick={() => go('home')}>Home</Btn>}>
-      {recent.length > 0 && !q && (
+      {lost && <p className="rulebox small" role="status">There is no such book in the Library. Choose one below.</p>}
+      <Tabs label="Library sections" value={plans ? 'plans' : 'read'} onChange={v => go('library', v === 'plans' ? { plans: true } : null)} items={[['read', 'Read online'], ['plans', 'Paper textbook plans']]} />
+      {!plans && recent.length > 0 && !q && (
         <Section title="Continue reading">
           <div className="flex flex-col gap-2">{recent.map(b => { const r = (me.reading || {})[b.id]; return (
             <button key={b.id} className="card row text-left" onClick={() => setReading(b.id)}><img className="book-thumb" src={b.cover} alt="" /><span className="grow min-w-0"><b className="small truncate block">{b.title}</b><span className="muted tiny">{b.author} · {Math.round(r.pct * 100)}% read · {fmtDate(r.t)}</span></span><Ic n="arrowR" s={16} /></button>); })}</div>
         </Section>
       )}
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="pill accent"><Ic n="clock" s={13} /> {weekLabel(w)}</span>
+        {plans && <span className="pill accent"><Ic n="clock" s={13} /> {weekLabel(w)}</span>}
         <span className="grow" />
         <div className="row" role="group" aria-label="Filter by level">
           {[['all', 'All'], ...BOOK_LEVELS.map(l => [l, l])].map(([k, t]) => (
-            <button key={k} className={'chip' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}>{t}<span className="num">{k === 'all' ? BOOKS.length + READER_BOOKS.length : BOOKS.filter(b => b.level === k).length + READER_BOOKS.filter(b => b.level === k).length}</span></button>
+            <button key={k} className={'chip' + (lv === k ? ' on' : '')} onClick={() => setLv(k)}>{t}<span className="num">{k === 'all' ? shelf.length : shelf.filter(b => b.level === k).length}</span></button>
           ))}
         </div>
       </div>
       <label className="fld"><span className="sr-only">Search books</span><input className="inp" type="search" placeholder="Search by title or author" value={q} onChange={e => setQ(e.target.value)} /></label>
-      <Section title="Read online · free books" sub="Tap a cover and the book opens right here, page by page. Your place and bookmarks are saved.">
-        {online.length ? <div className="book-grid">{online.map(b => <ReaderCard key={b.id} b={b} onOpen={() => setReading(b.id)} />)}</div>
-          : q.trim() ? <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}. Choose All to search every level` : ''}.</p>
-          : <><p className="muted small">There are no free books at {lv} yet. The easiest one is at {READER_BOOKS[0].level}; choose <b>All</b> to see every free book.</p>
-            <div className="book-grid mt-3"><ReaderCard b={READER_BOOKS[0]} onOpen={() => setReading(READER_BOOKS[0].id)} /></div></>}
-      </Section>
-      <Section title="Paper textbooks · study plans" sub="These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy.">{null}</Section>
-      {me.placed && me.level === 'A1' && lv === 'all' && <p className="muted small">There are no A1 textbooks in the plan. Start with the A1 stories above and the A2 textbooks once your lessons feel easy.</p>}
-      {shown.map(l => BOOKS.some(b => b.level === l && match(b.title, b.author || b.publisher)) && (
-        <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
-          <div className="book-grid">
-            {BOOKS.filter(b => b.level === l && match(b.title, b.author || b.publisher)).map(b => {
-              const done = (me.books || {})[b.id] || 0;
-              return (
-                <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Study plan for ${b.title} (no online file)`}>
-                  <BookCover b={b} />
-                  <b className="small book-card-title">{b.title}</b>
-                  <span className="muted tiny">{b.kind} · Study Plan · {b.units} {b.unitLabel}</span>
-                  <Bar v={done} max={b.units} />
-                  <span className="muted tiny num">{done} / {b.units}</span>
-                </button>
-              );
-            })}
-          </div>
+      {!plans && <>
+        <Section title="Read online · free books" sub="Tap a cover and the book opens right here, page by page. Your place and bookmarks are saved.">
+          {online.length ? <div className="book-grid">{online.map(b => <ReaderCard key={b.id} b={b} onOpen={() => setReading(b.id)} />)}</div>
+            : <p className="muted small">No online books match{lv !== 'all' ? ` at ${lv}. Choose All to search every level` : ''}.</p>}
         </Section>
-      ))}
-      <p className="muted tiny">The textbooks are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here. Online books are public-domain classics from Project Gutenberg and short stories written for LEVEL UP.</p>
+        {lv !== 'all' && !q.trim() && <div className="row"><Btn className="btn-sm" onClick={() => setLv('all')}>Show the books of every level</Btn></div>}
+        {q.trim() && paper.length > 0 && <div className="row"><Btn className="btn-sm" onClick={() => go('library', { plans: true })}>Show matching textbook plans</Btn></div>}
+        <p className="muted tiny">Online books are public-domain classics from Project Gutenberg and short stories written for LEVEL UP.</p>
+      </>}
+      {plans && <>
+        <Section title="Paper textbooks · study plans" sub="These are paid school textbooks. Their pages are protected by copyright, so LEVEL UP cannot show them: open one to see the weekly plan and track your progress in your own copy.">{null}</Section>
+        {!paper.length && <p className="muted small">{q.trim() ? 'No textbook plans match.' : 'There are no textbook plans at this level.'}</p>}
+        {shown.map(l => paper.some(b => b.level === l) && (
+          <Section key={l} title={`${l} · ${BOOK_LEVEL_TITLE[l]}`}>
+            <div className="book-grid">
+              {paper.filter(b => b.level === l).map(b => {
+                const done = (me.books || {})[b.id] || 0;
+                return (
+                  <button key={b.id} className="book-card" onClick={() => setOpen(b.id)} aria-label={`Study plan for ${b.title} (no online file)`}>
+                    <BookCover b={b} />
+                    <b className="small book-card-title">{b.title}</b>
+                    <span className="muted tiny">{b.kind} · Study Plan · {b.units} {b.unitLabel}</span>
+                    <span className="tiny"><b>Plan only, no book text</b></span>
+                    <Bar v={done} max={b.units} />
+                    <span className="muted tiny num">{done} / {b.units}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Section>
+        ))}
+        <p className="muted tiny">The textbooks are commercial titles, so LEVEL UP does not host their files: it shows the study plan only. Work through your own copy and mark your progress here.</p>
+      </>}
     </Page>
   );
 }
-function BookPage({ b, week, onBack }: { b: Book; week: number; onBack: () => void }) {
+function BookPage({ b, week, onBack, onRead, onOpen }: { b: Book; week: number; onBack: () => void; onRead: () => void; onOpen: (id: string) => void }) {
   const { me, d } = useApp();
   const done = (me.books || {})[b.id] || 0;
   const goal = targetAt(b, week);
@@ -6826,7 +6835,7 @@ function BookPage({ b, week, onBack }: { b: Book; week: number; onBack: () => vo
       <div><Btn icon="back" onClick={onBack}>Library</Btn></div>
       <div className="rulebox flex items-center gap-3 flex-wrap" role="note">
         <span className="grow min-w-0 small"><b>This is a paper textbook{b.publisher ? ` (${b.publisher})` : ''}.</b> Its pages are protected by copyright, so they cannot be shown here. Work in your own or the school library's copy and mark your progress on this page.</span>
-        <Btn kind="p" onClick={onBack}>Read a free book online</Btn>
+        <Btn kind="p" onClick={onRead}>Read a free book online</Btn>
       </div>
       <div className="book-hero">
         <BookCover b={b} big />
@@ -6865,6 +6874,9 @@ function BookPage({ b, week, onBack }: { b: Book; week: number; onBack: () => vo
             </div>
           ))}
         </div>
+      </Section>
+      <Section title="Read at this level now" sub="These books have their full text here, free of charge.">
+        <div className="book-grid">{READER_BOOKS.filter(x => x.level === b.level).map(x => <ReaderCard key={x.id} b={x} onOpen={() => onOpen(x.id)} />)}</div>
       </Section>
     </div>
   );

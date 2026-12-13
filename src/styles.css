@@ -1502,6 +1502,8 @@ button.lb-row:hover { background: var(--surface2); }
 .reader-page { font-family: Georgia, 'Times New Roman', serif; line-height: 1.7; color: var(--ink); padding: clamp(18px, 4vw, 40px); min-height: 50vh; }
 .reader-page p { margin: 0 0 1em; text-wrap: pretty; hyphens: auto; }
 .reader-page p.pre { white-space: pre-line; text-align: center; }
+.reader-toc { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.reader-toc select { flex: 1; min-width: 0; max-width: 420px; text-overflow: ellipsis; }
 .reader-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .reader-range { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: center; }
 .reader-range input { width: 100%; accent-color: var(--coral); }
