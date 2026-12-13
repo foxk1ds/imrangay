@@ -94,7 +94,8 @@ await su(`insert into lessons (id, level, skill, title) values ('N-A1-1', 'A1', 
 await su(`insert into question_bank (id, level, skill, sub, difficulty, type, question, answer, explanation, source) values ('p-A1-g1', 'A1', 'grammar', 'x', 1, 'mcq', 'Q', '0', 'E', 'test')`);
 ok('anon can read lessons', (await as('anon', null, `select * from lessons`)).rows.length === 1);
 ok('anon cannot read the placement bank (answers)', !!(await as('anon', null, `select * from question_bank`)).error);
-ok('student can read the placement bank', (await as('authenticated', A, `select * from question_bank`)).rows.length === 1);
+// changed with migration 8: the bank holds the right answers and the app never reads it from the database
+ok('student cannot read the placement bank (answers)', !!(await as('authenticated', A, `select * from question_bank`)).error);
 ok('student cannot edit lessons', !!(await as('authenticated', A, `update lessons set title = 'x'`)).error);
 ok('student cannot add books', !!(await as('authenticated', A, `insert into books (id, title, level, format, license) values ('x', 'x', 'A1', 'text', 'x')`)).error);
 
