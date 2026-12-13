@@ -17,7 +17,7 @@
     "test:db": "node supabase/tests/rls.test.mjs",
     "test:school": "node supabase/tests/school.test.mjs",
     "db:seed": "tsx supabase/export-seed.ts",
-    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school",
+    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:headers && npm run test:export && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school",
     "test:british": "tsx scripts/check-british.ts",
     "test:vocab": "tsx scripts/check-vocab.ts",
     "test:access": "tsx scripts/check-access.ts",
@@ -25,6 +25,8 @@
     "test:school-client": "tsx scripts/check-school.ts",
     "test:tutor": "tsx scripts/check-tutor.ts",
     "test:device": "tsx scripts/check-device.ts",
+    "test:export": "tsx scripts/check-export.ts",
+    "test:headers": "tsx scripts/check-headers.ts",
     "test:teachers": "tsx scripts/check-teacher-requests.ts"
   },
   "dependencies": {

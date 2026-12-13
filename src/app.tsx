@@ -28,6 +28,8 @@ const LISTENING_DEFS = [...LISTENING_DEFS_1, ...LISTENING_DEFS_2];
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
 const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
+import { ErrorScreen } from './ErrorScreen';
+import { collectMyData } from './exportData';
 import { BOOKS, PLAN_MONTHS, KBO_STAGES, planWeek, targetAt } from './books';
 import type { Book, BookLevel } from './books';
 import type { MockExam, MQ } from './mockExams';
@@ -1674,6 +1676,33 @@ function Nav() {
 
 // ---------- Help ----------
 // Optional support address (VITE_SUPPORT_EMAIL). Without it the report is copied for the teacher or school administrator.
+// "Download my data": one JSON file with the signed-in person's own rows (src/exportData.ts).
+function MyDataButton() {
+  const { me } = useApp();
+  const { session } = useSessionIfClerk();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  if (!CLOUD_ON || !CLERK_ON || !me.clerkId) return null;
+  async function download() {
+    if (busy || !session) return;
+    setBusy(true); setMsg('');
+    try {
+      const c = await cloudClient(async () => await session.getToken()); if (!c) throw new Error('The school database is not available.');
+      const data = await collectMyData(c, me.clerkId || '');
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      const a = document.createElement('a'); a.href = url; a.download = `level-up-my-data-${data.exported_at.slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setMsg('Your file is ready. On a shared computer, delete it from Downloads when you finish.');
+    } catch (e) { setMsg('The file was not created. ' + friendly(e)); }
+    setBusy(false);
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="row flex-wrap"><Btn kind="s" icon="file" disabled={busy || !session} onClick={download}>{busy ? 'Preparing…' : 'Download my data'}</Btn></div>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </div>
+  );
+}
 const SUPPORT_EMAIL = String(((import.meta as any).env || {}).VITE_SUPPORT_EMAIL || '').trim();
 const HELP_CATS = ['Cannot sign in', 'A page does not work', 'Homework or grades', 'Voice recording', 'Wrong answer in a task', 'Something else'];
 function Help() {
@@ -1736,6 +1765,7 @@ function Help() {
       <div className="card flex flex-col gap-2">
         <h2 className="h2">Your data</h2>
         <p className="small">LEVEL UP stores your name, level, homework, grades and voice recordings in its database; sign-in is handled by Clerk. These services currently run outside Kazakhstan (database in the EU, sign-in service in the USA). Classmates see only your first name, the first letter of your surname and your points (Leaderboard and Friends). Private messages and the wall are turned off. To correct or delete your data, ask your teacher or school coordinator.</p>
+        <MyDataButton />
       </div>
     </Page>
   );
@@ -1831,6 +1861,11 @@ function Assistant() {
   const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am the LEVEL UP teacher assistant. I draft exercises, quizzes, lesson plans, differentiated tasks, rubrics and feedback for you to check before your students see them. Please do not paste student names or personal details. I always answer in English.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
+  // The AI is used only after the teacher confirms the rules. Kept for this sign-in only: signing out removes it (device.ts).
+  const okKey = 'levelup-ai-ok-v1-' + me.id;
+  const [agreed, setAgreed] = useState(() => { try { return localStorage.getItem(okKey) === '1'; } catch (e) { return false; } });
+  const [tick, setTick] = useState(false);
+  const agree = () => { if (!tick) return; try { localStorage.setItem(okKey, '1'); } catch (e) { /* storage blocked: ask again next time */ } setAgreed(true); };
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight; }, [msgs, open, busy]);
   useEffect(() => {
@@ -1839,7 +1874,7 @@ function Assistant() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
   async function send(text: string) {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || !agreed) return;
     const history = msgs;
     setMsgs(m => [...m, { from: 'me', text }]); setVal(''); setBusy(true);
     // Same topic rule as the server (api/_tutor.js): clearly unrelated requests get the tutor's redirect at once.
@@ -1862,6 +1897,23 @@ function Assistant() {
             <div className="ai-title"><b>Teacher assistant</b><span>Drafts for you to check · no student data</span></div>
             <button className="icon-b" onClick={() => setOpen(false)} aria-label="Collapse assistant"><Ic n="x" s={16} /></button>
           </div>
+          {!agreed ? (
+            <div className="ai-body">
+              <h2 className="h3">Before you start</h2>
+              <ul className="small flex flex-col gap-1" style={{ paddingLeft: 18, listStyle: 'disc' }}>
+                <li>You are writing to an AI (Google Gemini), not to a person.</li>
+                <li>It can make mistakes. Check everything before students see it.</li>
+                <li>Your messages are sent to Google, outside Kazakhstan.</li>
+                <li>Never write student names, contacts or other personal details.</li>
+                <li>The AI does not give grades. You decide.</li>
+              </ul>
+              <label className="small flex gap-2" style={{ alignItems: 'flex-start', cursor: 'pointer' }}>
+                <input type="checkbox" checked={tick} onChange={e => setTick(e.target.checked)} style={{ width: 20, height: 20, flex: 'none', marginTop: 1 }} />
+                <span>I am 18 or older, I have read these rules and I agree to follow them.</span>
+              </label>
+              <div><Btn kind="p" disabled={!tick} onClick={agree}>Start</Btn></div>
+            </div>
+          ) : <>
           <div className="ai-body" ref={ref} aria-live="polite">
             {msgs.map((m, i) => (
               <div key={i} className={'ai-m ' + m.from}>{m.text}{m.html && <HtmlCard html={m.html} />}{m.goto && <button className="link" onClick={() => { go(m.goto.tab); setOpen(false); }}>{m.goto.label} →</button>}</div>
@@ -1877,6 +1929,7 @@ function Assistant() {
             <input id="ai-input" className="inp" value={val} onChange={e => setVal(e.target.value)} placeholder="Describe the material you need (no student names)" disabled={ctx.inTest} aria-label="Message the teacher assistant" />
             <Btn kind="p" icon="send" type="submit" disabled={ctx.inTest || busy || !val.trim()} aria-label="Send" />
           </form>
+          </>}
         </div>
       )}
     </>
@@ -7042,7 +7095,7 @@ function App() {
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
         <Nav />
-        <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}>{view}</main>
+        <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}><ErrorScreen inPage>{view}</ErrorScreen></main>
       </div>
       {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
       {askTest && me && me.role === 'Student' && (
