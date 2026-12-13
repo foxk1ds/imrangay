@@ -9,7 +9,9 @@ import './styles.css';
 import App from './app';
 import { ErrorScreen } from './ErrorScreen';
 import { CLERK_KEY, CLERK_ON, CLERK_APPEARANCE, CLERK_TEXT } from './clerk';
+import { startLang } from './i18n';
 
+startLang();
 const container = document.getElementById('root');
 if (container) {
   createRoot(container).render(<ErrorScreen>{CLERK_ON ? <ClerkProvider publishableKey={CLERK_KEY} appearance={CLERK_APPEARANCE} localization={CLERK_TEXT}

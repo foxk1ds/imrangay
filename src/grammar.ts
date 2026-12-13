@@ -29,7 +29,7 @@ const AUX = /^(do|does|did|don't|doesn't|didn't|can|could|will|would|shall|shoul
 const asksBefore = (b: string) => tail(b).slice(-5).some(w => AUX.test(w.replace(/[^a-z']/g, '')));
 
 const RULES: Rule[] = [
-  { id: 'he-go', re: new RegExp(String.raw`\b(he|she|it)\s+(${ADV})(${BASE})\b(?!['’-])`, 'gi'), why: 'With he, she and it, the present simple verb takes -s.', fix: (m, b) => asksBefore(b) ? null : `${m[1]} ${m[2]}${S3[m[3].toLowerCase()]}` },
+  { id: 'he-go', re: new RegExp(String.raw`\b(he|she|it)\s+(${ADV})(${BASE})\b(?!['’-])`, 'gi'), why: 'With he, she and it, the present simple verb takes -s.', fix: (m, b) => asksBefore(b) || /^it like$/i.test(m[0]) ? null : `${m[1]} ${m[2]}${S3[m[3].toLowerCase()]}` },
   { id: 'noun-go', re: new RegExp(String.raw`(?:^|[.!?]\s+|\n)((?:my|his|her|our|your)\s+(?:mother|father|mum|dad|brother|sister|friend|teacher|son|daughter|uncle|aunt|grandmother|grandfather|cat|dog))\s+(${ADV})(${BASE})\b(?!['’-])`, 'gi'), why: 'One person or thing: the present simple verb takes -s.', fix: m => `${m[1]} ${m[2]}${S3[m[3].toLowerCase()]}` },
   { id: 'he-dont', re: /\b(he|she|it)\s+(don['’]t|do not)\b/gi, why: 'With he, she and it, use doesn’t.', fix: (m, b) => asksBefore(b) ? null : `${m[1]} ${/not/i.test(m[2]) ? 'does not' : 'doesn’t'}` },
   { id: 'they-doesnt', re: new RegExp(START + String.raw`(I|you|we|they)\s+(doesn['’]t|does not)\b`, 'gi'), why: 'With I, you, we and they, use don’t.', fix: m => `${m[2]} ${/not/i.test(m[3]) ? 'do not' : 'don’t'}` },

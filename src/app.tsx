@@ -24,6 +24,7 @@ import { noteAnswer, flushAnswers, choiceText } from './points';
 import { READER_BOOKS } from './readers';
 import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
+import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
 import { AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
 import { AI_POLICY, aiPolicies, setAiPolicy } from './schoolExtra';
 import type { AiPolicy } from './schoolExtra';
@@ -294,7 +295,8 @@ function mixedScript(x: string) { return /\p{Script=Latin}/u.test(x) && /\p{Scri
 const capName = (x: string) => x.trim().replace(/\s+/g, ' ').split(/([-' ])/).map(w => w.length > 3 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w ? w[0].toUpperCase() + w.slice(1) : w).join('');
 /** Adds a full stop unless the text already ends with punctuation (answers that are whole sentences). */
 const endDot = (t: string) => /[.!?…]['"”’)]*$/.test(t.trim()) ? t.trim() : t.trim() + '.';
-function validRealName(first: string, last: string, s: State): string | null {
+/** Rules for one name part; null when it is fine. */
+function namePartError(first: string, last: string): string | null {
   for (const [lab, v] of [['First name', first], ['Last name', last]] as [string, string][]) {
     const x = v.trim();
     if (x.length < 2) return lab + ': at least 2 letters';
@@ -304,6 +306,10 @@ function validRealName(first: string, last: string, s: State): string | null {
     if (/(.)\1{3,}/u.test(x.toLowerCase())) return lab + ': too many identical letters in a row';
     if (hasBad(x) || /^(test|asdf|qwer|admin|user|name|noname|тест|аааа|ыыыы)/i.test(x)) return lab + ': looks fictional or invalid';
   }
+  return null;
+}
+function validRealName(first: string, last: string, s: State): string | null {
+  const part = namePartError(first, last); if (part) return part;
   const full = capName(first) + ' ' + capName(last);
   if (Object.values(s.users).some(u => u.name.toLowerCase() === full.toLowerCase())) return 'A student with this name is already registered. If it is you, pick your account in the list';
   return null;
@@ -564,8 +570,8 @@ function reducer(s: State, a: Action): State {
         : prev && prev.status === 'pending' ? prev : wantsT && !(prev && prev.status !== 'pending') ? { status: 'pending', subject: 'General English', years: 0, text: 'Teacher account requested at sign-up', cert: '', t: Date.now() } : prev || null;
       const teach = (u: User) => serverRole === 'Teacher' && u.role !== 'Teacher' ? { level: 'C1' as Level, placed: true } : {};
       if (id) {
-        const u = s.users[id];
-        return setU({ ...s, meId: id, authMsg: null }, { ...u, ...teach(u), role: serverRole, application: request(u.application), username: username || u.username, clerkId: cid, email: u.email || email, emailOk: true, registered: true, online: true });
+        const u = s.users[id], given = (capName(String(a.first || '').trim()) + ' ' + capName(String(a.last || '').trim())).trim();
+        return setU({ ...s, meId: id, authMsg: null }, { ...u, name: given || u.name, ...teach(u), role: serverRole, application: request(u.application), username: username || u.username, clerkId: cid, email: u.email || email, emailOk: true, registered: true, online: true });
       }
       const nid = uid('s');
       const first = capName(String(a.first || '').trim()), last = capName(String(a.last || '').trim());
@@ -1318,6 +1324,7 @@ function Header() {
               <BrandMark /><span>LEVEL UP</span>
             </a>
             <div className="top-actions">
+              <LangSelect />
               <button className="icon-b btn-inbox" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`} title="Inbox">
                 <Ic n="mail" s={17} />{unread > 0 && <span className="count-dot">{unread > 9 ? '9+' : unread}</span>}
               </button>
@@ -1526,7 +1533,7 @@ function Help() {
         <h2 className="h2">Report a problem</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="fld">What kind of problem?
-            <select className="inp" value={cat} onChange={e => setCat(e.target.value)}>{HELP_CATS.map(c => <option key={c}>{c}</option>)}</select>
+            <select className="inp" value={cat} onChange={e => setCat(e.target.value)}>{HELP_CATS.map(c => <option key={c} value={c}>{c}</option>)}</select>
           </label>
         </div>
         <label className="fld">What happened?
@@ -5144,6 +5151,7 @@ function Profile() {
       )}
 
       {own && u.role === 'Student' && <ProfileEditor />}
+      {own && CLERK_ON && me.clerkId && <NameEditor />}
       {own && CLERK_ON && me.clerkId && <AccountLogin />}
       {own && canTeacherAccess(u) && !CLERK_ON && <TeacherApplyCard />}
       {SOCIAL_ON && own && u.role === 'Student' && (
@@ -5236,6 +5244,31 @@ function AccountLogin() {
       </div>
     </div>
   );
+}
+
+/** First and last name, stored in the sign-in account; the profile and the class lists follow it. */
+function NameEditor() {
+  const { user } = useUser();
+  const [f, setF] = useState({ first: '', last: '' }), [msg, setMsg] = useState(''), [bad, setBad] = useState(false), [busy, setBusy] = useState(false);
+  const cur = { first: (user && user.firstName) || '', last: (user && user.lastName) || '' };
+  useEffect(() => { setF(cur); }, [cur.first, cur.last]); // eslint-disable-line react-hooks/exhaustive-deps
+  const same = f.first.trim() === cur.first && f.last.trim() === cur.last, err = same ? null : namePartError(f.first, f.last);
+  async function save() {
+    if (!user || err || same) return; setBusy(true); setMsg('');
+    try { await user.update({ firstName: capName(f.first.trim()), lastName: capName(f.last.trim()) }); setBad(false); setMsg('Name saved.'); }
+    catch (e) { setBad(true); setMsg(clerkErr(e).msg || 'The name could not be saved. Try again.'); }
+    setBusy(false);
+  }
+  return <div className="card flex flex-col gap-3" id="name-editor">
+    <div><h3 className="h3">Your name</h3><p className="muted small mt-1">Use your real name, so your teacher can find your work. Classmates see only the first name and the first letter of the surname.</p></div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="fld">First name<input className="inp" value={f.first} maxLength={30} autoComplete="given-name" onChange={e => { setF({ ...f, first: e.target.value }); setMsg(''); }} /></label>
+      <label className="fld">Last name<input className="inp" value={f.last} maxLength={30} autoComplete="family-name" onChange={e => { setF({ ...f, last: e.target.value }); setMsg(''); }} /></label>
+    </div>
+    {err && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{err}</p>}
+    {msg && <p className="small" role="status" style={{ color: bad ? 'var(--bad)' : 'var(--good)' }}>{msg}</p>}
+    <div><Btn kind="p" icon="check" disabled={same || !!err || busy} onClick={save}>Save name</Btn></div>
+  </div>;
 }
 
 function ProfileEditor() {
@@ -5555,7 +5588,7 @@ function Admin() {
 
       <Section title={CLERK_ON ? 'Accounts used in this browser' : 'Users and roles'} sub={CLERK_ON ? 'This is not the full list of users. All accounts and their roles are in the Clerk dashboard.' : 'Role changes and name verification are recorded in the audit log.'}>
         <div className="card flush">
-          <div className="scroll-x">
+          <div className="scroll-x" tabIndex={0} role="region" aria-label="Table">
             <table className="tbl tbl-stack">
               <thead><tr><th>Real name</th><th>Nickname</th><th>Name check</th><th>Role</th><th>Level</th><th>Status</th></tr></thead>
               <tbody>
@@ -5868,7 +5901,7 @@ function StudentDb() {
               {Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton" style={{ height: 42 }} />)}
             </div>
           ) : (
-            <div className="scroll-x">
+            <div className="scroll-x" tabIndex={0} role="region" aria-label="Table">
               <table className="tbl">
                 <thead><tr><th>Student</th><th>Level</th><th>Progress</th><th>XP</th><th>Tasks</th><th>Streak</th><th>Speaking</th><th>Badges</th></tr></thead>
                 <tbody>
@@ -6073,6 +6106,12 @@ function PwHints({ pw }: { pw: string }) {
   const rules: [string, boolean][] = [['8+ characters', pw.length >= 8], ['a letter', /\p{L}/u.test(pw)], ['a digit', /\d/.test(pw)]];
   return <div className="flex gap-2 flex-wrap">{rules.map(([l, ok]) => <span key={l} className={'pill ' + (ok ? 'graded' : '')}>{ok ? '✓' : '○'} {l}</span>)}</div>;
 }
+/** Interface language. Lessons, tests and books stay in English. */
+function LangSelect() {
+  const [l, setL] = useState<Lang>(savedLang());
+  useEffect(() => { const f = () => setL(currentLang()); window.addEventListener('levelup-lang', f); return () => window.removeEventListener('levelup-lang', f); }, []);
+  return <select className="inp lang-select" translate="no" value={l} onChange={e => void setLang(e.target.value as Lang)} aria-label="Interface language · Язык · Тіл">{LANGS.map(([k, t]) => <option key={k} value={k} lang={k}>{t}</option>)}</select>;
+}
 function AuthScreen() {
   return (
     <div className="auth">
@@ -6098,6 +6137,7 @@ function AuthScreen() {
       </aside>
 
       <div className="auth-in">
+        <div className="auth-lang"><LangSelect /></div>
         <div className="brand auth-brand lg:hidden"><BrandMark /><span>LEVEL UP</span></div>
         <p className="auth-sub lg:hidden">Learn. Improve. Communicate. English by CEFR levels, A1 to C2.</p>
         {CLERK_ON ? <AuthFlow />
@@ -6176,13 +6216,14 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
       if (p && fresh) { role = p; user.update({ unsafeMetadata: { ...meta, role: p } }).catch(() => { /* kept locally */ }); }
     }
     if (role) setPendingRole(null);
-    if (meClerk !== user.id || prevName.current !== (user.username || '')) {
-      prevName.current = user.username || '';
+    const seen = [user.username, user.firstName, user.lastName].join('|');
+    if (meClerk !== user.id || prevName.current !== seen) {
+      prevName.current = seen;
       const ext = (user.externalAccounts || [])[0] as any;
       const pub = (user.publicMetadata || {}) as Record<string, unknown>;
       d({ type: 'clerkLogin', clerkId: user.id, role, serverRole: String(pub.role || ''), username: user.username || '', email: user.primaryEmailAddress?.emailAddress || '', first: user.firstName || '', last: user.lastName || '', provider: ext ? String(ext.provider || '').replace(/^oauth_/, '') : 'email' });
     }
-  }, [isLoaded, isSignedIn, user && user.id, user && user.username, meId, meClerk]);
+  }, [isLoaded, isSignedIn, user && user.id, user && user.username, user && user.firstName, user && user.lastName, meId, meClerk]);
   return null;
 }
 

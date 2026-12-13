@@ -5,7 +5,7 @@
 // preferences (theme, reader text size) are kept, because they say nothing about a person.
 
 /** localStorage keys kept after sign-out: display settings only. */
-export const KEEP_KEYS = ['levelup-prefs-v1', 'levelup-reader-size', 'levelup-signing-out'];
+export const KEEP_KEYS = ['levelup-prefs-v1', 'levelup-reader-size', 'levelup-signing-out', 'levelup-lang'];
 /** sessionStorage keys kept: the account type chosen on the sign-up form a moment ago. */
 export const KEEP_SESSION = ['levelup-signup-role'];
 /** After this long without any input, a signed-in session is ended (also when the browser was closed and reopened). */
