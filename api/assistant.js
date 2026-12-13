@@ -114,7 +114,7 @@ export default async function handler(req, res) {
     if (!r.ok) {
       let reason = ''; try { const e = await r.json(); reason = String((e.error && (e.error.status || e.error.message)) || '').slice(0, 80); } catch { /* ignore */ }
       console.warn('assistant: Gemini HTTP', r.status, reason);
-      return { status: 502, upstream: r.status, reason };
+      return { status: 502 };
     }
     const data = await r.json();
     const text = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
@@ -127,7 +127,7 @@ export default async function handler(req, res) {
     if (out.status === 200 && out.text && cyrillicShare(out.text) > 0.4)
       out = await ask(system + '\n\nIMPORTANT: Your previous reply was not in English. Write the whole reply in English only.');
     if (out.status === 429) return res.status(429).json({ error: 'quota' });
-    if (out.status !== 200) return res.status(502).json({ error: 'upstream', status: out.upstream, reason: out.reason });
+    if (out.status !== 200) return res.status(502).json({ error: 'upstream' }); // the cause stays in the server log
     if (!out.text) return res.status(502).json({ error: 'empty_reply' });
     const done = finishReply(out.text);
     if (done.redirected) return res.status(200).json({ text: REDIRECT, redirected: true });

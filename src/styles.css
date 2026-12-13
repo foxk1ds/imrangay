@@ -1431,9 +1431,11 @@ button.lb-row:hover { background: var(--surface2); }
   .fr-invite .btn { width: 100%; justify-content: center; }
 }
 
-/* active menu item: Coral with white text, as in the reference */
-.shell .nav .nav-i.on, .shell .nav .nav-i.on:hover { color: #FFFFFF; }
-.shell .nav .nav-i.on em { background: #FFFFFF; color: var(--coral); }
+/* readable text on Coral (WCAG AA 4.5:1): the active menu item keeps the Navy ink set above; white on Coral is only 2.8:1 */
+.lv[data-l="C2"] { color: var(--navy); }
+.pill.accent, .pill.bad, .chip.on { color: color-mix(in srgb, var(--coral-deep) 84%, var(--navy)); }
+.linkbtn { min-height: 32px; padding: 4px 2px; }
+.chip.on .num { opacity: 1; }
 
 /* Tests: placement and mock exams */
 .listen-box { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: var(--rb);

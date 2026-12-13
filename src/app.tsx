@@ -1822,7 +1822,7 @@ async function cloudReply(text: string, history: any[], ctx: AiCtx, level: strin
     const j = await r.json().catch(() => null);
     if (r.status === 429 && j && j.error === 'project_limit') return { text: 'You have asked for several HTML pages this hour. Try again later; meanwhile I can help with grammar, vocabulary or writing.' };
     if (r.status === 429) return { text: j && j.error === 'quota' ? 'The smart assistant has used up its free daily quota. Try again later; meanwhile I can explain rules and words from my built-in dictionary.' : 'You have sent a lot of questions this hour. Try again a little later.' };
-    if (!r.ok) { CLOUD_AI_WHY = `error ${r.status}${j && j.error ? ' ' + j.error : ''}${j && j.status ? ' ' + j.status : ''}${j && j.reason ? ': ' + j.reason : ''}`; console.warn('LEVEL UP assistant:', CLOUD_AI_WHY); return null; }
+    if (!r.ok) { CLOUD_AI_WHY = `error ${r.status}${j && j.error ? ' ' + j.error : ''}`; console.warn('LEVEL UP assistant:', CLOUD_AI_WHY); return null; }
     CLOUD_AI_WHY = '';
     return j && j.text ? { text: String(j.text), html: j.html ? String(j.html) : undefined } : null;
   } catch (e: any) { CLOUD_AI_WHY = e && e.name === 'AbortError' ? 'timeout' : 'network error'; return null; }
@@ -1883,7 +1883,7 @@ function Assistant() {
     let r: AiReply | null = local; let why = '';
     const level = null; // teacher mode: no learner level is sent
     if (!r) { const c = await cloudReply(text, history, ctx, level); why = c ? '' : CLOUD_AI_WHY; r = c || (/[\u0400-\u04FF]/.test(text) ? { text: 'I always answer in English. Translating from Russian or Kazakh needs the smart tutor, which is not available right now (you need to be signed in, or the service is not connected yet). Meanwhile I can explain English grammar and words, for example: "What does cogent mean?"' } : assistantReply(text, ctx)); }
-    setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? `\n\n(Smart tutor unavailable: ${why}.)` : ''), goto: r!.goto, html: r!.html }]); setBusy(false);
+    setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? '\n\n(The AI did not answer this time, so this reply comes from the built-in dictionary and rules. You can try again later.)' : ''), goto: r!.goto, html: r!.html }]); setBusy(false);
   }
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests
   return (
@@ -1980,10 +1980,10 @@ function ActivityPanel({ u, compact = false, aside }: { u: User; compact?: boole
         <div className="card-head">
           <div><h3 className="h3">Last 35 days</h3><p className="muted small">{msum} tasks · {act} active day{act === 1 ? '' : 's'}</p></div>
         </div>
-        <div className="heat" role="grid" aria-label="Daily activity heat map, last 35 days">
+        <div className="heat" role="group" aria-label="Daily activity heat map, last 35 days">
           {Array.from({ length: pad }).map((_, i) => <span key={'p' + i} className="hm pad" aria-hidden="true" />)}
           {month.map(x => (
-            <span key={x.k} className="hm" data-b={bucket(x.n)} tabIndex={0} role="gridcell"
+            <span key={x.k} className="hm" data-b={bucket(x.n)} role="img"
               aria-label={`${x.k}: ${labelFor(x.n)}`} title={`${x.k} · ${labelFor(x.n)}`} />
           ))}
         </div>
@@ -2140,7 +2140,7 @@ function Dashboard() {
         <ActivityPanel u={me} compact aside={
           <div className="home-stats">
             <span><Ic n="flame" s={16} /><span><span className="muted tiny">Streak</span><b className="num">{me.streak} day{me.streak === 1 ? '' : 's'}</b></span></span>
-            <span><Ic n="star" s={16} /><span><span className="muted tiny">XP</span><b className="num">{me.xp}</b></span></span>
+            <span><Ic n="star" s={16} /><span><span className="muted tiny">XP to spend</span><b className="num">{me.xp}</b><span className="muted tiny num">{me.xpAll} earned in total</span></span></span>
             <button className="home-freeze" onClick={() => d({ type: 'buyFreeze' })} disabled={me.xp < 100} title={st.text}>Freeze · 100 XP{me.freezes ? ` (${me.freezes})` : ''}</button>
           </div>
         } />
@@ -5326,7 +5326,7 @@ function Profile() {
 
       {u.role === 'Student' && <>
         <div className="grid gap-4 grid-cols-2 md:grid-cols-4">
-          <div className="card kpi"><span className="kpi-label">Total XP</span><span className="kpi-value">{u.xpAll}</span></div>
+          <div className="card kpi"><span className="kpi-label">XP earned in total</span><span className="kpi-value">{u.xpAll}</span></div>
           <div className="card kpi"><span className="kpi-label">Tasks</span><span className="kpi-value">{u.tasksAll}</span></div>
           <div className="card kpi"><span className="kpi-label">Streak / best</span><span className="kpi-value">{u.streak}<small>/ {u.bestStreak}</small></span></div>
           <div className="card kpi"><span className="kpi-label">Level ups</span><span className="kpi-value">{u.levelUps}</span></div>
@@ -5419,10 +5419,11 @@ function AccountLogin() {
   return (
     <div className="card flex flex-col gap-4" id="account-login">
       <div>
-        <h3 className="h3">Username and sign-in</h3>
-        <p className="muted small mt-1">Your username is your public name in LEVEL UP (profile, friends, messages). It is unique: no two accounts can have the same username, whatever the letter case.</p>
+        <h3 className="h3">{enabled === false ? 'Sign-in' : 'Username and sign-in'}</h3>
+        {enabled !== false && <p className="muted small mt-1">Your username is your public name on your LEVEL UP profile. It is unique: no two accounts can have the same username, whatever the letter case.</p>}
       </div>
-      {enabled === false && <div className="hintbox card"><Ic n="lock" s={16} /><div className="small">Changing the username is not available yet. You can sign in with your e-mail, Google or Apple.</div></div>}
+      {/* usernames are switched off in the sign-in service: do not offer a form that cannot be saved */}
+      {enabled !== false && <>
       <label className="fld">Username
         <input id="username-input" className="inp" value={name} maxLength={USERNAME_MAX} placeholder="e.g. english_master" autoComplete="username" spellCheck={false}
           aria-invalid={!!err} aria-describedby="username-help" onChange={e => { touched.current = true; setName(e.target.value.replace(/\s/g, '')); setState({ kind: 'idle', msg: '' }); }} />
@@ -5431,13 +5432,13 @@ function AccountLogin() {
       {err && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{err}</p>}
       {state.msg && <p className="small" role="status" style={{ color: state.kind === 'bad' ? 'var(--bad)' : state.kind === 'ok' ? 'var(--good)' : undefined }}>{state.msg}</p>}
       <div className="flex gap-2 flex-wrap">
-        <Btn kind="p" icon="check" disabled={!typed || same || !!err || state.kind === 'busy' || enabled === false} onClick={save}>{cur ? 'Change username' : 'Save username'}</Btn>
+        <Btn kind="p" icon="check" disabled={!typed || same || !!err || state.kind === 'busy'} onClick={save}>{cur ? 'Change username' : 'Save username'}</Btn>
       </div>
-      <hr className="hr" />
+      <hr className="hr" /></>}
       <div>
         <h4 className="h4">Sign-in methods</h4>
         <ul className="small mt-2 flex flex-col gap-1">{methods.length ? methods.map(m => <li key={m}>• {m}</li>) : <li className="muted">Loading…</li>}</ul>
-        <p className="muted small mt-2">Add a password (to sign in with username or email and password), or connect Apple or Google to this same account. Each new method is verified first, so no duplicate account is created and your progress, results, friends and role stay on this account.</p>
+        <p className="muted small mt-2">Add a password, or connect Apple or Google to this same account. Each new method is verified first, so no duplicate account is created and your progress, results, friends and role stay on this account.</p>
         <Btn className="mt-3" icon="shield" onClick={() => clerk.openUserProfile()}>Manage sign-in methods</Btn>
       </div>
     </div>
@@ -6560,7 +6561,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run }: { s
       </div>
       {!mine.length ? <div className="card"><Empty icon="users" title="No classes yet" text="Create your first class above. Students join it with the 8-character code." /></div> : (
         <div className="flex flex-col gap-3">
-          <div className="row flex-wrap" role="tablist" aria-label="Your classes">
+          <div className="row flex-wrap" role="group" aria-label="Your classes">
             {mine.map(c => <Btn key={c.id} kind={cls && c.id === cls.id ? 'p' : 'g'} className="btn-sm" onClick={() => setSel(c.id)} aria-pressed={!!cls && c.id === cls.id}>{c.name}{c.archived ? ' (archived)' : ''}</Btn>)}
           </div>
           {cls && <>
