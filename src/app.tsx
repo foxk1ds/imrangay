@@ -1186,16 +1186,17 @@ function setNavGuard(msg: string | null) { NAV_GUARD = msg; }
 function passGuard() { if (!NAV_GUARD) return true; if (!window.confirm(NAV_GUARD)) return false; NAV_GUARD = null; return true; }
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (NAV_GUARD) { e.preventDefault(); e.returnValue = ''; } });
 function useNavGuard(active: boolean, msg: string) { useEffect(() => { setNavGuard(active ? msg : null); return () => setNavGuard(null); }, [active]); }
-// #tab, #test/mock, #learn/topic/<level>/<topic-id>
+// #tab, #test/mock, #learn/topic/<level>/<topic-id>, #library/read/<book-id>, #library/plan/<book-id>
 function parseHash(h: string): { tab: string; param: any } | null {
   const m = h.match(/^([a-z]+)(?:\/(.+))?$/); if (!m || m[1] === 'main') return null;
   const sub = m[2] || '';
   if (m[1] === 'test' && sub === 'mock') return { tab: 'test', param: { mock: true } };
   if (m[1] === 'profile' && /^[A-Za-z0-9_-]+$/.test(sub)) return { tab: 'profile', param: { id: sub } };
+  const bk = sub.match(/^(read|plan)\/([a-z0-9-]+)$/); if (m[1] === 'library' && bk) return { tab: 'library', param: { [bk[1]]: bk[2] } };
   const t = sub.match(/^topic\/([A-C][12])\/([a-z0-9-]+)$/); if (m[1] === 'learn' && t) return { tab: 'learn', param: { topic: t[2], l: t[1] } };
   return { tab: m[1], param: null };
 }
-function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
+function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
 const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
@@ -5725,15 +5726,15 @@ function Admin() {
   return (
     <Page eyebrow="Platform" title="Administration" subtitle="Population health, service status, teacher applications and permissions — all in one console.">
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {tile('Users', users.length, 'users')}
-        {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}
+        {tile('Users', users.length, 'users', CLERK_ON ? 'in this browser' : undefined)}
+        {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt', CLERK_ON ? 'in this browser' : undefined)}
         {tile('Open reports', s.reports.filter((r: Report) => r.status === 'open').length, 'flag')}
         {tile('Teacher applications', CLERK_ON ? (requests.list ? requests.list.length : requests.err ? '—' : '…') : pendingApps(s).length, 'file', 'pending')}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col gap-2">
-          <div className="card-head"><h3 className="h3">CEFR distribution</h3><span className="pill">{students.length} students</span></div>
+          <div className="card-head"><h3 className="h3">CEFR distribution</h3><span className="pill">{students.length} students{CLERK_ON ? ' in this browser' : ''}</span></div>
           {LEVELS.map((l, i) => {
             const n = students.filter(u => u.level === l).length;
             return (
@@ -5757,7 +5758,7 @@ function Admin() {
 
       {CLERK_ON ? <TeacherRequests q={requests} /> : <ApplicationsPanel />}
 
-      <Section title="Users and roles" sub="Role changes and name verification are recorded in the audit log.">
+      <Section title={CLERK_ON ? 'Accounts used in this browser' : 'Users and roles'} sub={CLERK_ON ? 'This is not the full list of users. All accounts and their roles are in the Clerk dashboard.' : 'Role changes and name verification are recorded in the audit log.'}>
         <div className="card flush">
           <div className="scroll-x">
             <table className="tbl tbl-stack">
@@ -5775,7 +5776,7 @@ function Admin() {
                       </td>
                       <td data-label="Role">
                         <label className="sr" htmlFor={'role-' + u.id}>Role of {u.name}</label>
-                        <select id={'role-' + u.id} className="inp" value={u.role} disabled={locked} title={locked ? (u.id === me.id ? 'You cannot change your own role' : 'This role is fixed') : undefined}
+                        <select id={'role-' + u.id} className="inp" value={u.role} disabled={locked || CLERK_ON} title={CLERK_ON ? 'Roles are changed in the Clerk dashboard' : locked ? (u.id === me.id ? 'You cannot change your own role' : 'This role is fixed') : undefined}
                           onChange={e => d({ type: 'setRole', id: u.id, role: e.target.value })} style={{ minWidth: 132 }}>
                           {(['Student', 'Teacher', 'Moderator', 'Admin'] as Role[]).map(r => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
                         </select>
@@ -6816,6 +6817,9 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
   const [size, setSize] = useState<number>(() => { const v = Number(localStorage.getItem('levelup-reader-size')); return READER_SIZES.includes(v) ? v : 17; });
   const saved = (me.reading || {})[b.id];
   const [anchor, setAnchor] = useState<number>(saved ? saved.para : 0); // first paragraph of the current page
+  // after a refresh on a new device the saved place arrives a moment later; use it unless the reader already turned a page
+  const turned = useRef(false);
+  useEffect(() => { if (saved && !turned.current) setAnchor(saved.para); }, [saved && saved.para]);
   const marks = (me.bookmarks || {})[b.id] || [];
   const touch = useRef<number | null>(null);
   useEffect(() => {
@@ -6829,7 +6833,7 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
   const total = starts.length;
   const goPage = (n: number) => {
     const p = Math.max(0, Math.min(total - 1, n)); const a = starts[p];
-    setAnchor(a); window.scrollTo({ top: 0 });
+    turned.current = true; setAnchor(a); window.scrollTo({ top: 0 });
     d({ type: 'readProgress', id: b.id, para: a, pct: total > 1 ? p / (total - 1) : 1 });
   };
   useEffect(() => { localStorage.setItem('levelup-reader-size', String(size)); }, [size]);
@@ -6890,9 +6894,10 @@ function ReaderCard({ b, onOpen }: { b: ReaderBook; onOpen: () => void }) {
   );
 }
 function Library() {
-  const { me, go } = useApp();
-  const [open, setOpen] = useState<string | null>(null);
-  const [reading, setReading] = useState<string | null>(null);
+  // The open book is part of the address (#library/read/…), so a refresh or Back does not lose it.
+  const { me, go, param } = useApp();
+  const open: string | null = (param && param.plan) || null, reading: string | null = (param && param.read) || null;
+  const setOpen = (id: string | null) => go('library', id ? { plan: id } : null), setReading = (id: string | null) => go('library', id ? { read: id } : null);
   const [q, setQ] = useState('');
   const mine = BOOK_LEVELS.includes(me.level as BookLevel) ? (me.level as BookLevel) : 'all';
   const [lv, setLv] = useState<string>(mine);
@@ -6900,7 +6905,7 @@ function Library() {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [open, reading]);
   const book = open ? BOOKS.find(b => b.id === open) : null;
   const rbook = reading ? READER_BOOKS.find(b => b.id === reading) : null;
-  if (rbook) return <Reader b={rbook} onBack={() => setReading(null)} />;
+  if (rbook) return <Reader key={rbook.id} b={rbook} onBack={() => setReading(null)} />;
   if (book) return <BookPage b={book} week={w} onBack={() => setOpen(null)} />;
   const match = (t: string, a?: string) => !q.trim() || (t + ' ' + (a || '')).toLowerCase().includes(q.trim().toLowerCase());
   const shown = BOOK_LEVELS.filter(l => lv === 'all' || l === lv);
@@ -7095,7 +7100,7 @@ function App() {
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
         <Nav />
-        <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param ? JSON.stringify(nav.param) : '')}><ErrorScreen inPage>{view}</ErrorScreen></main>
+        <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param && tab !== 'library' ? JSON.stringify(nav.param) : '')}><ErrorScreen inPage>{view}</ErrorScreen></main>
       </div>
       {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
       {askTest && me && me.role === 'Student' && (

@@ -1307,7 +1307,7 @@ button.home-mini:hover { border-color: var(--accent-t); }
 .home-stats { display: flex; flex-direction: column; gap: 12px; padding-left: 18px; border-left: 1px solid var(--line); }
 .home-stats > span { display: flex; align-items: center; gap: 10px; }
 .home-stats > span > svg { color: var(--coral); }
-.home-freeze { font-size: .75rem; font-weight: 600; color: var(--muted); text-align: left; }
+.home-freeze { font-size: .75rem; font-weight: 600; color: var(--muted); text-align: left; display: block; min-height: 40px; padding: 8px 0; }
 .home-freeze:hover:not(:disabled) { color: var(--accent-t); }
 .home-freeze:disabled { opacity: .6; }
 .home-stats b { display: block; font-size: .875rem; }
