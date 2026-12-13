@@ -24,9 +24,11 @@ function issuerFromPk(pk) {
   return /^[a-z0-9.-]+$/i.test(host) ? 'https://' + host : null;
 }
 const ISSUER = issuerFromPk(process.env.CLERK_PUBLISHABLE_KEY || process.env.VITE_CLERK_PUBLISHABLE_KEY || DEFAULT_PK);
-let jwks = null, jwksAt = 0;
+let jwks = null, jwksAt = 0, jwksTried = 0;
 async function keyFor(kid) {
-  if (!jwks || Date.now() - jwksAt > 3600e3 || !jwks.find(k => k.kid === kid)) {
+  // an unknown key id may mean that Clerk changed its keys, but invented ids must not cause a request each
+  if (!jwks || Date.now() - jwksAt > 3600e3 || (!jwks.find(k => k.kid === kid) && Date.now() - jwksTried > 60e3)) {
+    jwksTried = Date.now();
     const r = await fetch(ISSUER + '/.well-known/jwks.json'); if (!r.ok) throw new Error('jwks ' + r.status);
     jwks = (await r.json()).keys || []; jwksAt = Date.now();
   }
@@ -97,7 +99,7 @@ export default async function handler(req, res) {
   if (!providers.length) return res.status(503).json({ error: 'not_configured' });
   const origin = req.headers.origin || '';
   const host = req.headers['x-forwarded-host'] || req.headers.host || '';
-  if (origin && origin.replace(/^https?:\/\//, '') !== host) return res.status(403).json({ error: 'origin' });
+  if (!origin || origin.replace(/^https?:\/\//, '') !== host) return res.status(403).json({ error: 'origin' });
 
   const auth = String(req.headers.authorization || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
@@ -125,13 +127,14 @@ export default async function handler(req, res) {
   // The database decides the homework rule (No AI / Limited / Allowed) and counts the request; the browser cannot choose either.
   let mode = 'allowed';
   const maxTokens = project ? 12000 : 900;
+  const cost = { p_tokens: Math.ceil((SYSTEM.length + TEACHER_MODE.length + msgs.reduce((a, x) => a + x.text.length, 0)) / 3) + maxTokens };
   try {
     const asg = /^[0-9a-f-]{36}$/i.test(String(body.assignment || '')) ? body.assignment : null;
     const m = staff ? undefined : await db('ai_mode', { p_assignment: asg }, token);
     if (!staff) mode = m === 'allowed' || m === 'limited' ? m : 'none'; // no rule can be read → no AI for a student
     if (mode === 'none') return res.status(403).json({ error: 'no_ai_for_this_task' });
     if (mode === 'limited' && project) return res.status(403).json({ error: 'hints_only' });
-    const took = await db('ai_take', { p_tokens: Math.ceil((SYSTEM.length + TEACHER_MODE.length + msgs.reduce((a, x) => a + x.text.length, 0)) / 3) + maxTokens }, token);
+    const took = await db('ai_take', cost, token);
     if (took === undefined) { if (!staff) return res.status(503).json({ error: 'not_configured' }); } // before migration 8 only the hourly counter above applies
     else if (took !== 'ok') return res.status(took === 'off' ? 503 : 429).json({ error: took === 'off' ? 'not_configured' : took === 'user_limit' ? 'user_day' : 'budget' });
   } catch (e) { console.warn('assistant: limits could not be checked', e && e.name); return res.status(502).json({ error: 'limits' }); } // never call a paid service uncounted
@@ -152,7 +155,8 @@ export default async function handler(req, res) {
   try {
     let out = await ask(system);
     // English-only rule: if the reply is mostly Russian/Kazakh, ask once more with a stricter instruction.
-    if (out.status === 200 && out.text && cyrillicShare(out.text) > 0.4)
+    // The second question is counted too, so the monthly limit stays an upper estimate of the real use.
+    if (out.status === 200 && out.text && cyrillicShare(out.text) > 0.4 && ['ok', undefined].includes(await db('ai_take', cost, token)))
       out = await ask(system + '\n\nIMPORTANT: Your previous reply was not in English. Write the whole reply in English only.');
     if (out.status === 429) return res.status(429).json({ error: 'quota' });
     if (out.status !== 200) return res.status(502).json({ error: 'upstream' }); // the cause stays in the server log

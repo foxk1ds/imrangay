@@ -20,8 +20,9 @@ export const SETUP = `
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;`;
 const root = new URL('../', import.meta.url);
-export async function freshDb(upTo = 99): Promise<PGlite> {
-  const db = new PGlite(); await db.exec(SETUP);
+/** openDefaults = the platform gives every new table and function to the browser roles (some Supabase projects and servers do). */
+export async function freshDb(upTo = 99, openDefaults = true): Promise<PGlite> {
+  const db = new PGlite(); await db.exec(openDefaults ? SETUP : SETUP.replace(/alter default privileges[^;]*;/g, ''));
   const files = readdirSync(new URL('migrations', root)).sort();
   for (const f of files.slice(0, upTo)) {
     if (f.includes('000009')) await db.exec(readFileSync(new URL('seed.sql', root), 'utf8'));
