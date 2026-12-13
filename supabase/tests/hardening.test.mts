@@ -45,6 +45,8 @@ const P: Record<string, string> = {};
 for (const [k, c] of Object.entries(U)) { await as(c, `insert into profiles (clerk_id, display_name) values ($1, $2)`, [c, k === 's1' ? 'Aida Serik' : k === 's2' ? 'Bek Omarov' : k]); P[k] = (await su(`select id from profiles where clerk_id = $1`, [c]))[0].id; }
 await su(`insert into user_state (profile_id, data) values ($1, $2)`, [P.old, JSON.stringify({ xpAll: 999999, tasksAll: 70, xpWeek: 999 })]);
 await db.exec(sql(files[7])); const keys = await allKeys(); await db.exec(keysSql(keys)); await db.exec(sql(files[7])); await db.exec(keysSql(keys));
+// migration 10 (faster read rules): apply, take back, apply again; every check below then runs against the new rules
+const down10 = readFileSync(join(here, '..', 'rollback', '20261213000010_down.sql'), 'utf8'); await db.exec(sql(files[9])); await db.exec(down10); await db.exec(sql(files[9])); await db.exec(sql(files[9]));
 console.log(`migration 8 and ${keys.length} answer keys applied twice`);
 for (const t of ['t1', 't2'] as const) await as(U[t], `select sync_profile_role()`, [], { levelup_role: 'Teacher' });
 await as(U.a, `select sync_profile_role()`, [], { levelup_role: 'Admin' });

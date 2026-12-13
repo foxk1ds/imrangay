@@ -1451,6 +1451,7 @@ function Nav() {
         <button className={'nav-i' + (tab === 'help' ? ' on' : '')} onClick={() => go('help')} aria-label="Help"><Ic n="quote" s={18} /><span>Help</span></button>
         <button className="nav-i" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`}><Ic n="mail" s={18} /><span>Inbox</span>{unread > 0 && <em>{unread}</em>}</button>
         <button className="nav-i" onClick={() => { d({ type: 'signout' }); go('home'); }} aria-label="Sign out"><Ic n="logout" s={18} /><span>Sign out</span></button>
+        <LangSelect />
       </div>
     </nav>
     </>

@@ -1599,3 +1599,6 @@ button.lb-row:hover { background: var(--surface2); }
 @media (max-width: 480px) { .top .lang-select { padding-left: 8px; padding-right: 22px; } }
 
 .hintbox .linkbtn { color: color-mix(in srgb, var(--accent-t) 78%, var(--ink)); }
+/* sidebar (desktop): light text on navy */
+.sidebar .lang-select, nav .lang-select { margin: 6px 0 0 12px; background: transparent; color: #f4efe2; border-color: rgba(244, 239, 226, .35); }
+nav .lang-select option { color: #14213d; }
