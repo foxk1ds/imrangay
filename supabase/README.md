@@ -1,6 +1,6 @@
 # LEVEL UP · Supabase
 
-Status: **schema, security policies, tests and client code are ready; no live Supabase project is connected yet.**
+Status: **migrations 1–7 are installed on the live project. Migrations 8–11 exist only in this repository** and wait for the owner's approval (see `docs/BACKUP_RESTORE.md`); the site works with and without them.
 The app connects to the LEVEL UP project (`psoqccybdsclqxgfexle`) by default: its URL and publishable key are written in `src/cloud.ts` (both are public by design; Row Level Security protects the data). `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` override them, and `VITE_SUPABASE_URL=off` keeps all data in the browser (localStorage) only.
 
 ## What is here
@@ -11,6 +11,8 @@ The app connects to the LEVEL UP project (`psoqccybdsclqxgfexle`) by default: it
 | `migrations/20261203000002_levelup_storage.sql` | Buckets `book-files` (public), `audio` (public), `recordings` (private) and their policies |
 | `migrations/20261207000003_speaking_recording_guard.sql` | Closes a hole where a student could point a submission at another student's recording |
 | `migrations/20261209000004_school_classes.sql` | **School system:** classes with database-generated invitation codes, joining by code, homework with deadlines, Writing/Speaking submissions with stored recordings, teacher grading and feedback, role sync from the Clerk token |
+| `migrations/…0008` to `…0011` | Server-side points and levels, action history, Help and privacy requests, AI limits, reports, reviews (8); book levels and stories (9); faster read rules (10); explicit rights (11). Undo: `rollback/` |
+| `tests/attack.test.mts`, `restore.test.mts`, `load.test.mts` | Dishonest-user checks, backup and restore, load; all on a local database with invented people |
 | `tests/rls.test.mjs` | 62 checks of SELECT / INSERT / UPDATE / DELETE rules for students, teachers and anonymous users, run on PGlite (`npm run test:db`) |
 | `tests/school.test.mjs` | 56 checks of the school system: classes, codes, joining, homework, submissions, recordings, grading, removal (`npm run test:school`) |
 | `../src/school.ts` | Browser client for classes, homework, submissions, recordings and feedback (the **Classes** page) |

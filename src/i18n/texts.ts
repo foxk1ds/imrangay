@@ -857,7 +857,7 @@ Your scale | Ваша шкала | Сіздің шкалаңыз
 How grading works | Как ставят оценки | Баға қалай қойылады
 Only a live teacher can give a score. | Балл ставит только учитель. | Ұпайды тек мұғалім қояды.
 Every graded task updates your scale immediately. | Каждая оценка сразу меняет вашу шкалу. | Әр баға шкалаңызды бірден өзгертеді.
-The teacher's comment arrives in your inbox and messages. | Комментарий учителя придёт во «Входящие». | Мұғалім түсініктемесі «Кіріс хабарларға» келеді.
+The teacher's comment arrives in your inbox. | Комментарий учителя придёт во «Входящие». | Мұғалім түсініктемесі «Кіріс хабарларға» келеді.
 Submissions stay visible here with their result. | Работы и результаты остаются здесь. | Жұмыстар мен нәтижелер осында қалады.
 Write your answer, or a transcript of your voice reply (at least 20 characters) | Напишите ответ или текст голосового ответа (минимум 20 знаков) | Жауапты не дауыстық жауаптың мәтінін жазыңыз (кемінде 20 таңба)
 queue | очередь | кезек

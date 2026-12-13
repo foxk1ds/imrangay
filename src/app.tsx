@@ -4428,7 +4428,7 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
             <ul className="list mt-2 small">
               <li>Only a live teacher can give a score.</li>
               <li>Every graded task updates your scale immediately.</li>
-              <li>The teacher's comment arrives in your inbox and messages.</li>
+              <li>The teacher's comment arrives in your inbox.</li>
               <li>Submissions stay visible here with their result.</li>
             </ul>
           </div>
