@@ -1631,3 +1631,23 @@ nav .lang-select option { color: #14213d; }
 @media (max-width: 640px) { .btn { max-width: 100%; white-space: normal; line-height: 1.25; } }
 /* fingers need bigger targets than a mouse: small buttons and level chips on phones and tablets */
 @media (pointer: coarse), (max-width: 640px) { .btn-sm, .chip { min-height: 38px; } .top .brand { min-height: 40px; } }
+/* sign-in: two equal choices */
+.auth-start { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.auth-start .btn { justify-content: center; width: 100%; }
+@media (max-width: 420px) { .auth-start { grid-template-columns: 1fr; } }
+/* the name in the phone's top bar opens the profile; the tutor's button stands beside it and covers nothing */
+button.who-n { background: none; border: 0; padding: 4px; margin: -4px 0; min-height: 40px; border-radius: 999px; font: inherit; cursor: pointer; }
+button.who-n:hover, button.who-n[aria-current="page"] { background: var(--chrome-3); }
+.tutor-slot { display: contents; }
+@media (max-width: 767px) { .nav-in-top { display: none; } }
+@media (max-width: 480px) { .top .who-n b { display: none; } }
+/* teacher's morning list */
+.today-row { width: 100%; flex-wrap: nowrap; padding: 8px 6px; border-radius: var(--rb); cursor: pointer; }
+.today-row:hover { background: var(--surface2); }
+/* the narrowest phones: all six sections of a student fit without scrolling */
+@media (max-width: 360px) {
+  .shell[data-nav] .nav:has(.nav-in-top) { gap: 0; padding-left: 3px; padding-right: 3px; }
+  .shell[data-nav] .nav:has(.nav-in-top) > .nav-i { padding-left: 1px; padding-right: 1px; letter-spacing: -.02em; }
+}
+/* a long label ("Deadline passed · …") wraps on a narrow phone instead of widening the page */
+@media (max-width: 480px) { .pill { white-space: normal; max-width: 100%; } }

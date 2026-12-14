@@ -188,3 +188,16 @@ export const kzDeadline = (iso: string) => new Date(Date.parse(iso) + KZ_OFFSET)
 export const kzInputToIso = (v: string) => v ? new Date(v + (v.length === 16 ? ':00' : '') + '+05:00').toISOString() : null;
 /** ISO → value of a datetime-local field in Kazakhstan time. */
 export const isoToKzInput = (iso: string | null) => iso ? new Date(Date.parse(iso) + KZ_OFFSET).toISOString().slice(0, 16) : '';
+
+// ---------------------------------------------------------------- the teacher's day
+export interface HomeworkState { id: string; class_id: string; title: string; students: number; missing: string[]; late: boolean; tomorrow: boolean }
+const kzDay = (ms: number) => Math.floor((ms + KZ_OFFSET) / 864e5);
+/** Homework with a deadline: who has not handed it in, is the deadline over, is it tomorrow (Kazakhstan days).
+ *  A student who joined the class after the deadline is not counted: that homework was never theirs. */
+export function homeworkState(tasks: Assignment[], members: (Member & { class_id: string })[], subs: Pick<Submission, 'assignment_id' | 'student_id'>[], now = Date.now()): HomeworkState[] {
+  const handed = new Set(subs.map(x => x.assignment_id + '|' + x.student_id));
+  return tasks.filter(t => t.due_at).map(t => {
+    const due = Date.parse(t.due_at as string), mine = members.filter(m => m.class_id === t.class_id && !(Date.parse(m.joined_at) > due));
+    return { id: t.id, class_id: t.class_id, title: t.title, students: mine.length, missing: mine.filter(m => !handed.has(t.id + '|' + m.student_id)).map(m => m.name), late: due < now, tomorrow: due >= now && kzDay(due) === kzDay(now) + 1 };
+  });
+}

@@ -2,6 +2,27 @@
 // The Kazakh column and the school terms were written without a native reviewer: a teacher of Kazakh must read them
 // before the school uses them (docs/CONTENT_REVIEW.md).
 const COMMON = `
+Welcome to LEVEL UP | Добро пожаловать в LEVEL UP | LEVEL UP-қа қош келдіңіз
+Sign in if you already have an account, or create a new one. | Войдите, если аккаунт уже есть, или создайте новый. | Аккаунтыңыз болса, кіріңіз немесе жаңасын ашыңыз.
+Show all {} topics | Показать все темы: {} | Барлық тақырыптарды көрсету: {}
+Show fewer topics | Показать меньше тем | Азырақ тақырып көрсету
+Today | Сегодня | Бүгін
+Not handed in on time | Не сдали вовремя | Уақытында тапсырмағандар
+Everyone handed in the homework that is due. | Все сдали работы, срок которых прошёл. | Мерзімі өткен жұмыстарды бәрі тапсырды.
+Waiting for your grade | Ждут вашей оценки | Бағаңызды күтуде
+Due tomorrow | Срок сдачи завтра | Тапсыру мерзімі ертең
+No homework is due tomorrow. | На завтра нет работ со сроком сдачи. | Ертеңге мерзімі бар жұмыс жоқ.
+and {} more | и ещё {} | және тағы {}
+earned | получено | алынды
+{}: earned | {}: получено | {}: алынды
+New badge: {} | Новый значок: {} | Жаңа белгі: {}
+Level Assessed | Уровень определён | Деңгей анықталды
+Seven Days in a Row | Семь дней подряд | Қатарынан жеті күн
+Teacher's Grade | Оценка учителя | Мұғалім бағасы
+50 Tasks Completed | 50 выполненных заданий | 50 тапсырма орындалды
+New CEFR Level | Новый уровень CEFR | Жаңа CEFR деңгейі
+Mistakes Mastered | Ошибки исправлены | Қателер түзетілді
+New CEFR level: {}. Bonus +50 XP. | Новый уровень CEFR: {}. Бонус +50 XP. | Жаңа CEFR деңгейі: {}. Бонус +50 XP.
 Skip to content | Перейти к содержанию | Мазмұнға өту
 Home | Главная | Басты бет
 Learn | Обучение | Оқу

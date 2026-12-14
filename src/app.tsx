@@ -4,8 +4,11 @@ import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
 import { friendly, kzDeadline, kzInputToIso, isoToKzInput, setDeadline, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
+import { homeworkState } from './school';
+import type { HomeworkState } from './school';
 import type { SchoolClass, Member, Assignment, Submission, LeaderRow, Mate } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
+import { createPortal } from 'react-dom';
 import React, { useState, useEffect, useMemo, useRef, useReducer, useContext, createContext, useCallback } from 'react';
 import { BANK, BANK_BY_ID, CEFR, CI, CEFR_TITLE, CEFR_CAN_DO, ASKILL_LABEL, isCorrect, norm, seededShuffle, isDone as placementDone, pickNextId, computePlacement, analyseWriting, writingTaskFor, PLACEMENT_WRITING, bounds as placementBounds, maxItemsFor } from './assessment';
 import type { Cefr, PAns, PlacementResult, WritingEval, Line, WritingTask, ASkill } from './assessment';
@@ -379,16 +382,15 @@ function weekRank(s: State, id: string) {
   const arr = Object.values(s.users).filter(u => u.role === 'Student').sort((a, b) => b.xpWeek - a.xpWeek);
   return arr.findIndex(u => u.id === id) + 1;
 }
-const LEVEL_QUIPS = ['Training montage unlocked.', 'Plus Ultra!', 'You shall pass... to the next level.', 'Power level rising.', 'The prophecy was true.'];
 const BADGES: { id: string; name: string; desc: string; prog: (s: State, u: User) => [number, number] }[] = [
-  { id: 'test', name: 'Chosen One', desc: 'Take the placement test', prog: (s, u) => [(u.test && u.test.status === 'done') || (u.testHistory || []).length ? 1 : 0, 1] },
-  { id: 'streak7', name: 'Training Arc', desc: 'Study 7 days in a row', prog: (s, u) => [Math.min(7, u.bestStreak), 7] },
-  { id: 'speak1', name: 'Sensei Approved', desc: 'Get a grade from a live teacher', prog: (s, u) => [Math.min(1, speakingOf(s, u.id).graded), 1] },
-  { id: 'top3', name: 'Podium Finish', desc: 'Reach the top three of the week', prog: (s, u) => [u.xpWeek > 0 && (Object.values(s.users) as User[]).filter(x => x.role === 'Student').length >= 4 && weekRank(s, u.id) <= 3 ? 1 : 0, 1] },
-  { id: 'tasks50', name: 'Power Level Rising', desc: 'Complete 50 tasks', prog: (s, u) => [Math.min(50, u.tasksAll), 50] },
-  { id: 'lvl', name: 'Plus Ultra', desc: 'Raise your CEFR level', prog: (s, u) => [Math.min(1, u.levelUps), 1] },
-  { id: 'fix5', name: 'Rocky Comeback', desc: 'Master 5 mistakes from the mistake bank', prog: (s, u) => [Math.min(5, u.mastered), 5] },
-  { id: 'poster', name: 'Hello, World', desc: 'Write a post on the wall', prog: (s, u) => [Math.min(1, s.posts.filter(p => p.by === u.id).length), 1] }
+  { id: 'test', name: 'Level Assessed', desc: 'Take the placement test', prog: (s, u) => [(u.test && u.test.status === 'done') || (u.testHistory || []).length ? 1 : 0, 1] },
+  { id: 'streak7', name: 'Seven Days in a Row', desc: 'Study 7 days in a row', prog: (s, u) => [Math.min(7, u.bestStreak), 7] },
+  { id: 'speak1', name: "Teacher's Grade", desc: 'Get a grade from a live teacher', prog: (s, u) => [Math.min(1, speakingOf(s, u.id).graded), 1] },
+  { id: 'top3', name: 'Top Three of the Week', desc: 'Reach the top three of the week', prog: (s, u) => [u.xpWeek > 0 && (Object.values(s.users) as User[]).filter(x => x.role === 'Student').length >= 4 && weekRank(s, u.id) <= 3 ? 1 : 0, 1] },
+  { id: 'tasks50', name: '50 Tasks Completed', desc: 'Complete 50 tasks', prog: (s, u) => [Math.min(50, u.tasksAll), 50] },
+  { id: 'lvl', name: 'New CEFR Level', desc: 'Raise your CEFR level', prog: (s, u) => [Math.min(1, u.levelUps), 1] },
+  { id: 'fix5', name: 'Mistakes Mastered', desc: 'Master 5 mistakes from the mistake bank', prog: (s, u) => [Math.min(5, u.mastered), 5] },
+  { id: 'poster', name: 'First Post', desc: 'Write a post on the wall', prog: (s, u) => [Math.min(1, s.posts.filter(p => p.by === u.id).length), 1] }
 ];
 // Badges that need the wall or the shared leaderboard are hidden while those features are off (SOCIAL_ON).
 const SOCIAL_BADGES = ['top3', 'poster'];
@@ -513,7 +515,7 @@ function completeTask(s: State, id: string, itemId: string | null, correct: bool
       if (n !== null && u.progress >= n) {
         const nl = LEVELS[LI(u.level) + 1];
         u = { ...gainXp(u, 50), level: nl, progress: 0, levelUps: u.levelUps + 1, lvlLog: [...(u.lvlLog || []), { level: nl, t: Date.now() }] };
-        out = ev(out, `New CEFR level: ${nl}. Bonus +50 XP. ${LEVEL_QUIPS[LI(nl) % LEVEL_QUIPS.length]}`, 'level');
+        out = ev(out, `New CEFR level: ${nl}. Bonus +50 XP.`, 'level');
         if (u.autoShare) out = newPost(setU(out, u), id, `I moved up to CEFR level ${nl}!`, 'achievement');
       }
     }
@@ -1296,7 +1298,7 @@ function StaffHud() {
 
 // ---------- Header ----------
 function Header() {
-  const { me, d, go, s } = useApp();
+  const { tab, me, d, go, s } = useApp();
   const [inbox, setInbox] = useState(false);
   const ref = useRef<HTMLElement>(null);
   const unread = s.mail.filter((m: Mail) => m.to === me.email && !m.read).length;
@@ -1333,7 +1335,8 @@ function Header() {
               <button className="icon-b btn-inbox" onClick={() => setInbox(true)} aria-label={`Inbox, ${unread} unread`} title="Inbox">
                 <Ic n="mail" s={17} />{unread > 0 && <span className="count-dot">{unread > 9 ? '9+' : unread}</span>}
               </button>
-              <span className="who-n"><Avatar u={me} size={28} /><b className="truncate">{dname(me)}</b>{me.role !== 'Student' && <RoleTag r={me.role} />}</span>
+              <span id="tutor-slot" className="tutor-slot" />
+              <button className="who-n" onClick={() => go('profile')} aria-label="Profile" title="Profile" aria-current={tab === 'profile' ? 'page' : undefined}><Avatar u={me} size={28} /><b className="truncate">{dname(me)}</b>{me.role !== 'Student' && <RoleTag r={me.role} />}</button>
               <button className="btn btn-sm btn-ghost" onClick={() => { d({ type: 'signout' }); go('home'); }} aria-label="Sign out" title="Sign out">
                 <Ic n="logout" s={16} /><span className="hidden md:inline">Sign out</span>
               </button>
@@ -1344,6 +1347,21 @@ function Header() {
       </header>
     </>
   );
+}
+
+/** True on phones, where the top bar and the bottom section bar replace the sidebar. */
+const PHONE = '(max-width: 767px)';
+function usePhone(): boolean {
+  const [on, setOn] = useState(() => window.matchMedia(PHONE).matches);
+  useEffect(() => { const m = window.matchMedia(PHONE), h = () => setOn(m.matches); h(); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
+  return on;
+}
+/** Opens the tutor or the teacher's assistant: a floating button on a computer, a button in the top bar on a phone, where it would cover the page. */
+export function TutorButton({ open, onClick, label, text }: { open: boolean; onClick: () => void; label: string; text: string }) {
+  const phone = usePhone(), [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(phone ? document.getElementById('tutor-slot') : null); }, [phone]);
+  if (phone && slot) return createPortal(<button className="icon-b" onClick={onClick} aria-expanded={open} aria-label={label} title={label}><Ic n="bot" s={18} /></button>, slot);
+  return phone ? null : <button className="ai-fab" onClick={onClick} aria-expanded={open} aria-label={label}><Ic n="bot" s={20} /><span>{text}</span></button>;
 }
 
 // ---------- Navigation ----------
@@ -1363,7 +1381,7 @@ function navFor(role: Role): { id: string; label: string; icon: string }[] {
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed', 'library'] : role === 'Teacher' ? [...ids, 'test', 'library', 'materials'] : ids), 'help'];
+  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed'] : role === 'Teacher' ? [...ids, 'test', 'library', 'materials'] : ids), 'help'];
   return all.filter(socialOk);
 }
 // Menu item that owns a page, so the right destination stays highlighted.
@@ -1371,7 +1389,6 @@ function navOwner(role: Role, tab: string) {
   if (role === 'Teacher' && (tab === 'test' || tab === 'library')) return 'learn';
   if (role !== 'Student') return tab;
   if (tab === 'test' || tab === 'review' || tab === 'speaking') return 'learn';
-  if (tab === 'library') return 'home';
   if (tab === 'people' || tab === 'chat') return 'friends';
   return tab;
 }
@@ -1384,7 +1401,7 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
     { id: 'profile', label: 'Profile', icon: 'user' }
   ];
   const home = { id: 'home', label: 'Home', icon: 'home' };
-  if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'book' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
+  if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'test' }, { id: 'library', label: 'Library', icon: 'book' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
   if (role === 'Teacher') return [home, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
   if (role === 'Director') return [{ ...home, label: 'School report' }, { id: 'profile', label: 'Profile', icon: 'user' }];
   if (role === 'Moderator') return [home, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
@@ -1435,6 +1452,7 @@ function Nav() {
                 : 0;
   const items = me.role === 'Student' ? navFor(me.role) : orderNav(navFor(me.role), prefs);
   const active = navOwner(me.role, tab);
+  const top = me.role === 'Student'; // on phones the student's profile is the button in the top bar
   return (
     <>
     {inbox && <InboxModal onClose={() => setInbox(false)} />}
@@ -1445,7 +1463,7 @@ function Nav() {
         const prof = it.id === 'profile';
         return (
           <button key={it.id} title={it.label} aria-label={it.label} aria-current={active === it.id ? 'page' : undefined}
-            className={'nav-i ' + (prof ? 'nav-profile ' : '') + (active === it.id ? 'on' : '')} onClick={() => go(it.id)}>
+            className={'nav-i ' + (prof ? 'nav-profile ' + (top ? 'nav-in-top ' : '') : '') + (active === it.id ? 'on' : '')} onClick={() => go(it.id)}>
             {prof ? <><span className="nav-ico"><Ic n={it.icon} s={18} /></span><span className="nav-ava"><Avatar u={me} size={34} /></span></> : <Ic n={it.icon} s={18} />}
             <span className={prefs.navIcons ? 'sr' : ''}>{it.label}</span>{b > 0 && <em>{b}</em>}
             {prof && <span className="nav-chev"><Ic n="chevR" s={15} /></span>}
@@ -1683,9 +1701,7 @@ function Assistant() {
   if (ctx.inTest) return null; // no study help during placement, topic and mock tests
   return (
     <>
-      <button className="ai-fab" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label="Study assistant">
-        <Ic n="bot" s={20} /><span>Assistant</span>
-      </button>
+      <TutorButton open={open} onClick={() => setOpen(o => !o)} label="Study assistant" text="Assistant" />
       {open && (
         <div className="ai-panel" role="dialog" aria-label="Study assistant">
           <div className="ai-head">
@@ -1915,7 +1931,7 @@ function Dashboard() {
             <p className="muted small">{nextLesson ? (me.placed ? `${me.level} · ${nextLesson.title}` : nextLesson.title) : 'Choose your next lesson in Learn'}</p>
             <div className="home-progress"><Bar v={lessonsDone} max={lessons.length || 1} h={8} /><span className="num">{lessonsDone} / {lessons.length} lessons</span></div>
           </div>
-          <Btn kind="p" className="btn-lg btn-pill flex-none" onClick={() => go('learn')}>Continue <Ic n="arrowR" s={16} /></Btn>
+          <Btn kind={me.placed ? 'p' : undefined} className="btn-lg btn-pill flex-none" onClick={() => go('learn')}>Continue <Ic n="arrowR" s={16} /></Btn>
         </div>
         <div className="home-pair">
           <button className="card home-mini" onClick={() => go('review')}>
@@ -1954,8 +1970,9 @@ function Dashboard() {
 // ---------- Teacher data from the school database ----------
 type SchoolMember = Member & { class_id: string };
 type SchoolData = { sb: any; pid: string; classes: SchoolClass[]; members: SchoolMember[]; tasks: Assignment[]; subs: Submission[] };
+type Homework = HomeworkState & { cls: string };
 type SchoolPending = { id: string; student: string; title: string; kind: 'writing' | 'speaking'; cls: string; at: string };
-type SchoolSummary = { students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
+type SchoolSummary = { work: Homework[]; students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
 // CLERK_ON is fixed when the page loads, so the same hook runs on every render; without Clerk there is no provider to ask.
 export const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
 /** For a signed-in teacher with the school database connected: the teacher's own (not archived) classes, their students,
@@ -1989,7 +2006,7 @@ function summarise(d: SchoolData): SchoolSummary {
   const pending = d.subs.filter(x => x.status === 'submitted' && task[x.assignment_id])
     .sort((a, b) => a.submitted_at < b.submitted_at ? -1 : 1)
     .map(x => ({ id: x.id, student: names[x.student_id] || 'Student', title: task[x.assignment_id].title, kind: task[x.assignment_id].kind, cls: cname[task[x.assignment_id].class_id] || '', at: x.submitted_at }));
-  return { students: new Set(d.members.map(m => m.student_id)).size, classes: d.classes.length, pending, graded: graded.length,
+  return { work: homeworkState(d.tasks, d.members, d.subs).map(w => ({ ...w, cls: cname[w.class_id] || '' })), students: new Set(d.members.map(m => m.student_id)).size, classes: d.classes.length, pending, graded: graded.length,
     avg: scored.length ? Math.round(scored.reduce((a, b) => a + (b.score as number), 0) / scored.length) : 0 };
 }
 function useSchoolSummary(on: boolean): { sum: SchoolSummary | null; err: string } {
@@ -2109,6 +2126,29 @@ function TeacherAccessNote() {
 }
 
 // ---------- Staff home ----------
+/** What a teacher asks first in the morning: who has not handed in, what waits for a grade, what is due tomorrow. */
+function TeacherToday({ sum }: { sum: SchoolSummary }) {
+  const { go } = useApp();
+  const late = sum.work.filter(w => w.late && w.missing.length), soon = sum.work.filter(w => w.tomorrow);
+  const names = (w: Homework) => w.missing.slice(0, 3).join(', ') + (w.missing.length > 3 ? ` +${w.missing.length - 3}` : '');
+  const row = (icon: string, title: string, n: number, none: string, lines: { id: string; a: string; b: string }[]) => (
+    <button className="row text-left today-row" onClick={() => go('classes')}>
+      <span className="empty-ico" style={{ width: 30, height: 30, flexShrink: 0 }}><Ic n={icon} s={14} /></span>
+      <span className="min-w-0 grow"><b className="small block">{title}</b>
+        {n === 0 ? <span className="muted tiny block">{none}</span> : lines.slice(0, 3).map(l => <span key={l.id} className="tiny block"><span translate="no">{l.a}</span><span className="muted"> · </span><span className="muted" translate="no">{l.b}</span></span>)}
+        {lines.length > 3 && <span className="muted tiny block">{`and ${lines.length - 3} more`}</span>}</span>
+      <span className="h2 num" style={{ flexShrink: 0 }}>{n}</span>
+    </button>
+  );
+  return (
+    <div className="card flex flex-col gap-1" aria-label="Today">
+      <h2 className="h2 mb-1">Today</h2>
+      {row('warn', 'Not handed in on time', late.reduce((a, w) => a + w.missing.length, 0), 'Everyone handed in the homework that is due.', late.map(w => ({ id: w.id, a: `${w.title} (${w.cls})`, b: names(w) })))}
+      {row('file', 'Waiting for your grade', sum.pending.length, 'Nothing to review', sum.pending.map(x => ({ id: x.id, a: x.student, b: `${x.title} (${x.cls})` })))}
+      {row('clock', 'Due tomorrow', soon.length, 'No homework is due tomorrow.', soon.map(w => ({ id: w.id, a: `${w.title} (${w.cls})`, b: `${w.students - w.missing.length} / ${w.students}` })))}
+    </div>
+  );
+}
 function StaffHome() {
   const { me, s, go } = useApp();
   const school = schoolTeacher(me);
@@ -2140,6 +2180,8 @@ function StaffHome() {
         {me.role === 'Moderator' && <>{tile('Open reports', open.length, 'flag')}{tile('Photos pending', photos.length, 'image')}{tile('Hidden posts', s.posts.filter((p: Post) => p.hidden).length, 'eyeoff')}{tile('Students', students.length, 'users')}</>}
         {me.role === 'Admin' && <>{tile('Applications', waiting, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
       </div>
+
+      {school && sum && sum.classes > 0 && <TeacherToday sum={sum} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col gap-3">
@@ -3385,7 +3427,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
           <Ic n="arrowR" s={16} />
         </button>
         {next
-          ? <Btn kind="p" className="btn-lg btn-pill" onClick={() => start(next)}>Continue learning <Ic n="arrowR" s={16} /></Btn>
+          ? <Btn kind={me.placed ? 'p' : undefined} className="btn-lg btn-pill" onClick={() => start(next)}>Continue learning <Ic n="arrowR" s={16} /></Btn>
           : <Btn kind="p" className="btn-lg btn-pill" onClick={() => setLevels(true)}>Browse all levels <Ic n="arrowR" s={16} /></Btn>}
       </div>
 
@@ -3752,6 +3794,9 @@ function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
   const { topics, hasTopics, err } = useLevelContent(lv);
   const done = (id: string) => { const a = (me.topics || {})[id] || []; return a.length ? a.reduce((m: number, x: TopicAttempt) => Math.max(m, pct(x.score, x.max)), 0) : null; };
   const mastered = (topics || []).filter(t => (done(t.id) || 0) >= 80).length;
+  const phone = usePhone(), [all, setAll] = useState(false), FEW = 5;
+  const firstOpen = Math.max(0, (topics || []).findIndex(t => (done(t.id) || 0) < 80)), from = Math.max(0, Math.min(firstOpen, (topics || []).length - FEW));
+  const shown = phone && !all ? (topics || []).slice(from, from + FEW) : topics || [];
   return (
     <Section title="Topic course" sub="Study one topic at a time, practise, then take its Topic Test. Topic Tests check what you studied — they do not change your CEFR level.">
       <Tabs value={lv} onChange={v => setLv(v as Level)} label="Topic level" items={LEVELS.map(l => [l, me.placed && l === me.level ? `${l} · your level` : l] as [string, string])} />
@@ -3761,7 +3806,7 @@ function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
         : (
           <div className="flex flex-col gap-2">
             <span className="muted tiny num">{LEVEL_TITLE[lv]} · {topics.length} topics · {mastered} mastered</span>
-            {topics.map(t => {
+            {shown.map(t => {
               const b = done(t.id);
               return (
                 <button key={t.id} className="lesson-row topic-row" onClick={() => onOpen(lv, t.id)}>
@@ -3772,6 +3817,7 @@ function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
                 </button>
               );
             })}
+            {phone && topics.length > FEW && <Btn onClick={() => setAll(x => !x)} aria-expanded={all}>{all ? 'Show fewer topics' : `Show all ${topics.length} topics`}</Btn>}
           </div>
         )}
     </Section>
@@ -5116,13 +5162,13 @@ function Profile() {
   const [report, setReport] = useState(false);
   const [why, setWhy] = useState('The nickname or avatar breaks the rules');
   return (
-    <Page eyebrow="Identity" title={dn(u)} subtitle={u.bio || (!own ? 'This person has not added a bio yet.' : u.role === 'Student' ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'Your account and sign-in settings.')}
+    <Page eyebrow="Identity" title={own ? u.name || dn(u) : dn(u)} subtitle={u.bio || (!own ? 'This person has not added a bio yet.' : u.role === 'Student' ? 'Add a short bio from the editor below — it helps teachers and friends know you.' : 'Your account and sign-in settings.')}
       actions={!own && SOCIAL_ON ? <><Btn icon={fr || sentReq ? 'check' : 'plus'} onClick={friendClick} title={fr ? 'Remove from friends' : undefined}>{fr ? 'Friends' : sentReq ? 'Request sent · cancel' : gotReq ? 'Accept request' : 'Add friend'}</Btn><Btn icon="chat" onClick={() => go('chat', { peer: u.id })}>Message</Btn>{u.role === 'Student' && <Btn icon="flag" onClick={() => setReport(true)}>Report</Btn>}</> : null}>
       <div className="card feature flex gap-4 items-center flex-wrap">
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
-          <div className="row"><h2 className="h2">{dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
-          <div className="row mt-1"><span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· {u.placed ? `joined the ${LEVEL_TITLE[u.level]} cohort` : 'level not assessed yet'}</span>}</div>
+          <div className="row"><h2 className="h2">{own ? u.name || dn(u) : dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
+          <div className="row mt-1">{own && u.name && dname(u) !== u.name && <span className="muted tiny" translate="no">@{dname(u)}</span>}<span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· {u.placed ? `joined the ${LEVEL_TITLE[u.level]} cohort` : 'level not assessed yet'}</span>}</div>
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
         </div>
         {me.role === 'Student' && u.role === 'Teacher' && !own && <Btn kind="p" icon="mic" onClick={() => go('speaking', { teacher: u.id })}>Send Speaking</Btn>}
@@ -6165,7 +6211,7 @@ const GOOGLE_ONE_TAP = String(((import.meta as any).env || {}).VITE_GOOGLE_ONE_T
 // oauthFlow="popup" keeps LEVEL UP open behind the provider window; oidcPrompt asks Google to show its account list every
 // time (on a shared school computer the last account must not be used silently).
 function AuthFlow() {
-  const [mode, setMode] = useState<'pick' | 'signup' | 'signin' | 'finish'>(() => (isCallback(location.hash) ? 'finish' : 'pick'));
+  const [mode, setMode] = useState<'start' | 'pick' | 'signup' | 'signin' | 'finish'>(() => (isCallback(location.hash) ? 'finish' : 'start'));
   const [role, setRole] = useState<'Student' | 'Teacher'>('Student'), [problem, setProblem] = useState('');
   const step = useRef(''); // a step of Clerk's form to open instead of its first one
   const oauth = useProviderSignIn(mode === 'signup' ? 'signup' : 'signin', role);
@@ -6174,6 +6220,17 @@ function AuthFlow() {
   }, [mode, role]);
   if (mode === 'finish') return <FinishSignIn role={pendingRole()} onFail={m => { setProblem(m); setMode('signin'); }} onMore={(path, form) => { step.current = path; setRole(pendingRole() || 'Student'); setMode(form); }} />;
   const choose = (r: 'Student' | 'Teacher') => { setProblem(''); setRole(r); setPendingRole(r); setMode('signup'); };
+  const toSignIn = () => { setProblem(''); setPendingRole(null); setMode('signin'); };
+  if (mode === 'start') return (
+    <div className="card auth-card">
+      <h1 className="h2">Welcome to LEVEL UP</h1>
+      <p className="muted small mt-1">Sign in if you already have an account, or create a new one.</p>
+      <div className="auth-start mt-4">
+        <Btn kind="p" className="btn-lg" onClick={toSignIn}>Sign in</Btn>
+        <Btn className="btn-lg" onClick={() => setMode('pick')}>Create account</Btn>
+      </div>
+    </div>
+  );
   if (mode === 'pick') return (
     <div className="card auth-card role-pick">
       <h1 className="h2">Create your account</h1>
@@ -6185,7 +6242,7 @@ function AuthFlow() {
           </button>
         ))}
       </div>
-      <p className="small mt-4 text-center">Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></p>
+      <p className="small mt-4 text-center">Already have an account? <button type="button" className="linkbtn" onClick={toSignIn}>Sign in</button></p>
     </div>
   );
   return (
@@ -6194,7 +6251,7 @@ function AuthFlow() {
       {GOOGLE_ONE_TAP && <GoogleOneTap cancelOnTapOutside={false} itpSupport fedCmSupport />}
       {mode === 'signup'
         ? <div className="auth-chip"><span>Account type: <b>{role === 'Teacher' ? 'Teacher (request)' : role}</b></span><button type="button" className="linkbtn" onClick={() => setMode('pick')}>Change</button></div>
-        : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => { setProblem(''); setMode('pick'); }}>Back</button></div>}
+        : <div className="auth-chip"><span>Sign in with Apple, Google, email or username</span><button type="button" className="linkbtn" onClick={() => { setProblem(''); setMode('start'); }}>Back</button></div>}
       {problem && !oauth.wait && <p className="auth-problem small" role="alert">{problem}</p>}
       <WaitCard {...oauth} />
       {/* Clerk's own form: email with a code works exactly as before. Only a press on Google or Apple is taken over (src/oauth.tsx). */}
@@ -6205,7 +6262,7 @@ function AuthFlow() {
       </div>
       {mode === 'signup' && <ConsentDraft />}
       <p className="small text-center">{mode === 'signup'
-        ? <>Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></>
+        ? <>Already have an account? <button type="button" className="linkbtn" onClick={toSignIn}>Sign in</button></>
         : <>New to LEVEL UP? <button type="button" className="linkbtn" onClick={() => setMode('pick')}>Create an account</button></>}</p>
     </div>
   );

@@ -2,7 +2,7 @@
 // homework rule applies and how many questions are left. When the model is not available the same window answers from the
 // built-in rules and dictionary, and every answer says where it came from. Chats are not saved by LEVEL UP.
 import React, { useEffect, useRef, useState } from 'react';
-import { useApp, useSessionIfClerk, Btn, Ic, assistantReply, localOnlyReply, type AiCtx, type AiReply } from './app';
+import { useApp, useSessionIfClerk, Btn, Ic, TutorButton, assistantReply, localOnlyReply, type AiCtx, type AiReply } from './app';
 import { CLOUD_ON, cloudClient } from './cloud';
 import { CLERK_ON } from './clerk';
 import { act } from './schoolExtra';
@@ -85,7 +85,7 @@ export function StudentTutor() {
   }
   if (ctx.inTest) return null; // no help during placement, topic and mock tests
   return <>
-    <button className="ai-fab" onClick={() => { setOpen(o => !o); }} aria-expanded={open} aria-label="English tutor"><Ic n="bot" s={20} /><span>English tutor</span></button>
+    <TutorButton open={open} onClick={() => setOpen(o => !o)} label="English tutor" text="English tutor" />
     {open && <div className="ai-panel" role="dialog" aria-label="English tutor">
       <div className="ai-head"><div className="ai-title"><b>English tutor</b><span>Explains and gives hints · you do the work</span></div>
         <button className="icon-b" onClick={() => setOpen(false)} aria-label="Close the tutor"><Ic n="x" s={16} /></button></div>
