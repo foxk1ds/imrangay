@@ -1629,3 +1629,5 @@ nav .lang-select option { color: #14213d; }
 .consent-draft[open] summary { margin-bottom: 10px; }
 /* a long button text ("Next topic: …") wraps on a phone instead of leaving the screen */
 @media (max-width: 640px) { .btn { max-width: 100%; white-space: normal; line-height: 1.25; } }
+/* fingers need bigger targets than a mouse: small buttons and level chips on phones and tablets */
+@media (pointer: coarse), (max-width: 640px) { .btn-sm, .chip { min-height: 38px; } .top .brand { min-height: 40px; } }

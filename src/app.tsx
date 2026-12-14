@@ -27,7 +27,7 @@ import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
 import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
 import { FinishSignIn, WaitCard, isCallback, providerOf, useProviderSignIn } from './oauth';
-import { AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
+import { AdminNumbers, AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
 import { AI_POLICY, aiPolicies, setAiPolicy, aiStatements, sayAi } from './schoolExtra';
 import { StudentTutor, AiStatement, openTutor } from './tutor';
 import { ConsentDraft } from './consentDraft';
@@ -1105,7 +1105,7 @@ function LevelPrompt() {
 }
 function RoleTag({ r }: { r: Role }) { return <span className="role" data-r={r}>{ROLE_LABEL[r]}</span>; }
 const roleText = (u: User) => ROLE_LABEL[u.role];
-function Bar({ v, max, h = 8, tone, className = '' }: { v: number; max: number; h?: number; tone?: string; className?: string }) {
+export function Bar({ v, max, h = 8, tone, className = '' }: { v: number; max: number; h?: number; tone?: string; className?: string }) {
   const p = max > 0 ? Math.max(0, Math.min(100, (v / max) * 100)) : 0;
   return <div className={'bar ' + className} style={{ height: h }} role="presentation"><i style={{ width: p + '%', background: tone || 'var(--accent)' }} /></div>;
 }
@@ -3743,7 +3743,7 @@ function TopicHost({ level, id, onBack, onOpen }: { level: Level; id: string; on
   if (err) return <Empty title="Could not load this topic" text="Check your connection and try again." action={<Btn onClick={onBack}>Back</Btn>} />;
   if (!topics) return <p className="muted small">Loading…</p>;
   const i = topics.findIndex(x => x.id === id);
-  if (i < 0) return <Empty title="Topic not found" action={<Btn onClick={onBack}>Back</Btn>} />;
+  if (i < 0) return <Empty title="Topic not found" text="The link may be old or typed with a mistake. Choose the topic from the list in Learn." action={<Btn onClick={onBack}>Back</Btn>} />;
   return <TopicView t={topics[i]} next={topics[i + 1] || null} onBack={onBack} onOpen={onOpen} />;
 }
 function TopicCourse({ onOpen }: { onOpen: (l: Level, id: string) => void }) {
@@ -5558,15 +5558,16 @@ function Admin() {
   );
   return (
     <Page eyebrow="Platform" title="Administration" subtitle="Population health, service status, teacher applications and permissions — all in one console.">
+      {CLOUD_ON && CLERK_ON && <AdminNumbers />}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {tile('Users', users.length, 'users', CLERK_ON ? 'in this browser' : undefined)}
-        {tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt', CLERK_ON ? 'in this browser' : undefined)}
+        {!CLOUD_ON && tile('Users', users.length, 'users', CLERK_ON ? 'in this browser' : undefined)}
+        {!CLOUD_ON && tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt', CLERK_ON ? 'in this browser' : undefined)}
         {tile('Open reports', s.reports.filter((r: Report) => r.status === 'open').length, 'flag')}
         {tile('Teacher applications', CLERK_ON ? (requests.list ? requests.list.length : requests.err ? '—' : '…') : pendingApps(s).length, 'file', 'pending')}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="card flex flex-col gap-2">
+        {!(CLOUD_ON && CLERK_ON) && <div className="card flex flex-col gap-2">
           <div className="card-head"><h3 className="h3">CEFR distribution</h3><span className="pill">{students.length} students{CLERK_ON ? ' in this browser' : ''}</span></div>
           {LEVELS.map((l, i) => {
             const n = students.filter(u => u.level === l).length;
@@ -5578,7 +5579,7 @@ function Admin() {
               </div>
             );
           })}
-        </div>
+        </div>}
         <div className="card flex flex-col gap-3">
           <div className="card-head"><h3 className="h3">Service status</h3><span className="pill">checked now</span></div>
           {([['db', 'Database (classes, homework, grades)'], ['auth', 'Sign-in (Clerk)'], ['ai', 'Teacher assistant (AI)']] as const).map(([k, label]) => (
@@ -6433,7 +6434,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
               <h3 className="h3 mt-2">Students ({members.length})</h3>
               {!members.length ? <p className="muted">No students have joined yet.</p> : (
                 <ul className="flex flex-col gap-1">{members.map(m => (
-                  <li key={m.student_id} className="row justify-between"><span>{m.name} {m.level && <span className="pill">{m.level}</span>}</span>
+                  <li key={m.student_id} className="row justify-between"><span>{m.name} <span className="pill">{m.level || 'not tested'}</span></span>
                     <Btn className="btn-sm" onClick={() => { if (window.confirm(`Remove ${m.name} from ${cls.name}?`)) run(() => leaveClass(sb, cls.id, m.student_id), 'Student removed.'); }}>Remove</Btn></li>))}
                 </ul>)}
             </div>

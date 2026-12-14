@@ -733,6 +733,9 @@ checked now | проверено сейчас | қазір тексерілді
 Teacher requests | Заявки учителей | Мұғалім өтінімдері
 People who chose “Teacher” at sign-up. Approve only teachers you know: check the name and the e-mail with the school. | Те, кто выбрал «Учитель» при регистрации. Одобряйте только знакомых учителей: сверьте имя и почту со школой. | Тіркелу кезінде «Мұғалім» таңдағандар. Тек өзіңіз білетін мұғалімдерді мақұлдаңыз: аты мен поштасын мектеппен салыстырыңыз.
 All users | Все пользователи | Барлық пайдаланушылар
+School in numbers | Школа в цифрах | Мектеп сандармен
+Students who have finished the placement test. | Ученики, которые прошли Placement Test. | Placement Test тапсырған оқушылар.
+The link may be old or typed with a mistake. Choose the topic from the list in Learn. | Ссылка могла устареть или содержит ошибку. Выберите тему из списка в разделе «Обучение». | Сілтеме ескірген немесе қате жазылған болуы мүмкін. Тақырыпты «Оқу» бөліміндегі тізімнен таңдаңыз.
 Everyone who has opened LEVEL UP with an account. Roles are changed only in the Clerk dashboard. | Все, кто заходил в LEVEL UP с аккаунтом. Роли меняются только в панели Clerk. | LEVEL UP-қа аккаунтпен кіргендердің бәрі. Рөлдер тек Clerk панелінде өзгереді.
 All roles | Все роли | Барлық рөлдер
 Last active | Был активен | Соңғы белсенділік

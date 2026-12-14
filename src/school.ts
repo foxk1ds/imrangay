@@ -61,10 +61,10 @@ export async function listMembers(sb: SupabaseClient, classId: string): Promise<
   if (r.error) fail(r.error);
   const rows = (r.data || []) as { student_id: string; joined_at: string }[];
   if (!rows.length) return [];
-  const p = await sb.from('profiles').select('id, display_name, cefr_level').in('id', rows.map(x => x.student_id));
+  const p = await sb.from('profiles').select('id, display_name, cefr_level, placed').in('id', rows.map(x => x.student_id));
   if (p.error) fail(p.error);
   const by = new Map(((p.data || []) as any[]).map(x => [x.id, x]));
-  return rows.map(x => ({ student_id: x.student_id, joined_at: x.joined_at, name: by.get(x.student_id)?.display_name || 'Student', level: by.get(x.student_id)?.cefr_level || null }));
+  return rows.map(x => ({ student_id: x.student_id, joined_at: x.joined_at, name: by.get(x.student_id)?.display_name || 'Student', level: (by.get(x.student_id)?.placed && by.get(x.student_id)?.cefr_level) || null })); // A1 is only the starting value: no level is shown before the placement test
 }
 
 // ---------------------------------------------------------------- homework

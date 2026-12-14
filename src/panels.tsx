@@ -2,7 +2,7 @@
 // lists, the school report and the review of learning materials. Who may see what is decided by the database.
 import React, { useCallback, useEffect, useState } from 'react';
 import { ConsentDraft } from './consentDraft';
-import { useApp, useSessionIfClerk, Page, Section, Btn, Empty, Ic } from './app';
+import { useApp, useSessionIfClerk, Page, Section, Btn, Bar, Empty, Ic } from './app';
 import { CLOUD_ON, cloudClient, ensureProfile } from './cloud';
 import { syncRole } from './school';
 import { CLERK_ON } from './clerk';
@@ -126,6 +126,22 @@ function ClassAnalyticsBody({ sb, classId }: { sb: any; classId: string }) {
 }
 
 // ---------------------------------------------------------------- administrator
+/** The whole school in numbers, from the database: what one browser has seen says nothing about 700 students. */
+export function AdminNumbers() {
+  const l = useLoad<{ users: number; levels: Record<string, number>; students: number; tested: number; classes: SchoolRow[] }>(async sb => {
+    const all = await rpc<AdminUser[]>(sb, 'admin_users', { p_search: '', p_role: '', p_limit: 1, p_offset: 0 }), classes = await rpc<SchoolRow[]>(sb, 'school_report'); if (!all || !classes) return null;
+    const list: AdminUser[] = []; for (let at = 0; at < 5000; at += 100) { const part = await rpc<AdminUser[]>(sb, 'admin_users', { p_search: '', p_role: 'Student', p_limit: 100, p_offset: at }); list.push(...(part || [])); if (!part || part.length < 100) break; }
+    const tested = list.filter(u => u.placed), levels: Record<string, number> = {}; for (const u of tested) levels[u.level] = (levels[u.level] || 0) + 1;
+    return { users: all.length ? Number(all[0].total) : 0, students: list.length, tested: tested.length, levels, classes };
+  });
+  if (!l.v) return <Wait l={l} what="School in numbers" />; const v = l.v;
+  return <>
+    <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">{([['All users', v.users], ['Students', v.students], ['Classes', v.classes.length], ['Active this week', v.classes.reduce((n, c) => n + c.active_week, 0)]] as const).map(([t, n]) => <div key={t} className="card kpi"><span className="kpi-label">{t}</span><span className="kpi-value">{n}</span></div>)}</div>
+    <div className="card flex flex-col gap-2"><div className="card-head"><h3 className="h3">CEFR distribution</h3><span className="pill">{v.tested} / {v.students}</span></div>
+      <p className="muted small">Students who have finished the placement test.</p>
+      {['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((x, i) => <div key={x} className="flex items-center gap-2"><b className="small num" style={{ minWidth: 28 }}>{x}</b><div className="grow"><Bar v={v.levels[x] || 0} max={Math.max(1, v.tested)} tone={`var(--l${i + 1})`} h={10} /></div><span className="num small" style={{ minWidth: 28, textAlign: 'right' }}>{v.levels[x] || 0}</span></div>)}</div>
+  </>;
+}
 export function AdminPanels() {
   return <><AdminUsers /><SupportInbox /><PrivacyInbox /><AiLimits /><AuditLog /></>;
 }
