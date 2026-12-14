@@ -486,6 +486,12 @@ Comic novel | Юмористический роман | Әзіл роман
 Detective stories | Детективы | Детектив әңгімелер
 Fairy tales | Сказки | Ертегілер
 Children's story | Детская книга | Балалар кітабы
+Famous stories | Знаменитые истории | Атақты әңгімелер
+Adventure stories | Приключенческие рассказы | Шытырман әңгімелер
+Adventure novel | Приключенческий роман | Шытырман роман
+Ghost story | История о привидении | Елес туралы әңгіме
+Science fiction | Научная фантастика | Ғылыми фантастика
+Detective novel | Детективный роман | Детектив роман
 {} words | Слов: {} | Сөз: {}
 There is no such book in the Library. Choose one below. | Такой книги в библиотеке нет. Выберите из списка ниже. | Кітапханада мұндай кітап жоқ. Төменнен таңдаңыз.
 Library sections | Разделы библиотеки | Кітапхана бөлімдері
@@ -521,7 +527,10 @@ Text size | Размер текста | Мәтін өлшемі
 Smaller text | Меньше текст | Мәтінді кішірейту
 Larger text | Больше текст | Мәтінді үлкейту
 Keys ← → or swipe to turn pages. | Листайте клавишами ← → или свайпом. | Беттерді ← → пернелерімен не сырғытып аударыңыз.
-Original text written for LEVEL UP. Free for learners. Not yet reviewed by an English teacher. | Текст написан для LEVEL UP, бесплатно. Учитель английского его ещё не проверил. | Мәтін LEVEL UP үшін жазылған, тегін. Ағылшын тілі мұғалімі әлі тексермеген.
+Original text written for LEVEL UP with AI help. Free for learners. Not yet reviewed by an English teacher. | Текст написан для LEVEL UP с помощью ИИ, бесплатно. Учитель английского его ещё не проверил. | Мәтін LEVEL UP үшін ЖИ көмегімен жазылған, тегін. Ағылшын тілі мұғалімі әлі тексермеген.
+Short version of “{}” by {} (public domain), written for LEVEL UP with AI help. Not yet reviewed by an English teacher. | Короткая версия «{}» ({}, общественное достояние), написана для LEVEL UP с помощью ИИ. Учитель английского её ещё не проверил. | «{}» шығармасының қысқаша нұсқасы ({}, қоғамдық игілік), LEVEL UP үшін ЖИ көмегімен жазылған. Ағылшын тілі мұғалімі әлі тексермеген.
+Old words: the book uses some words about people that are rude or racist today. They show how people wrote then; do not use them. | Старые слова: в книге есть слова о людях, которые сегодня считаются грубыми или расистскими. Так писали тогда; не используй их. | Ескі сөздер: кітапта адамдар туралы бүгінде дөрекі немесе нәсілшіл саналатын сөздер бар. Ол кезде солай жазған; оларды қолданба.
+Easy classic | Классика на простом английском | Жеңіл ағылшын тіліндегі классика
 This is a paper textbook | Это бумажный учебник | Бұл қағаз оқулық
 Its pages are protected by copyright, so they cannot be shown here. Work in your own or the school library's copy and mark your progress on this page. | Страницы защищены авторским правом, поэтому здесь их нет. Занимайтесь по своей книге или по книге из школьной библиотеки и отмечайте прогресс тут. | Беттері авторлық құқықпен қорғалған, сондықтан мұнда жоқ. Өз кітабыңызбен не мектеп кітапханасындағы кітаппен жұмыс істеп, прогресті осы жерде белгілеңіз.
 Read a free book online | Читать бесплатную книгу онлайн | Тегін кітапты онлайн оқу
@@ -938,4 +947,84 @@ Teacher, Moderator and Admin roles are assigned only in the Clerk dashboard (Use
 ), so nobody can give themselves a role from the browser. | ), поэтому никто не может дать себе роль из браузера. | ), сондықтан ешкім браузерден өзіне рөл бере алмайды.
 Not available yet: the database update (migration 8) is not installed. | Пока недоступно: обновление базы (миграция 8) не установлено. | Әзірге қолжетімсіз: дерекқор жаңартуы (8-миграция) орнатылмаған.
 `;
-export const TEXTS = [COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE].join('\n');
+// ---------- the students' English tutor ----------
+const TUTOR = `
+Before you start | Перед началом | Бастамас бұрын
+Send | Отправить | Жіберу
+Consent, withdrawal and deletion | Согласия, отзыв и удаление | Келісімдер, қайтарып алу және жою
+Consent step (draft, Preview only) | Шаг согласия (черновик, только Preview) | Келісім қадамы (жоба, тек Preview)
+This is how the step could look. Nothing is saved and nothing is legally binding until the owner of the platform and a lawyer approve the text. | Так может выглядеть этот шаг. Ничего не сохраняется и не имеет юридической силы, пока владелец платформы и юрист не утвердят текст. | Бұл қадам осылай көрінуі мүмкін. Платформа иесі мен заңгер мәтінді бекіткенше ештеңе сақталмайды және заңды күші болмайды.
+Who is signing? | Кто подписывает? | Кім қол қояды?
+A parent or another legal representative of a student under 18 | Родитель или другой законный представитель ученика младше 18 лет | 18 жасқа толмаған оқушының ата-анасы немесе басқа заңды өкілі
+A student under 18 | Ученик младше 18 лет | 18 жасқа толмаған оқушы
+An adult, for themself | Взрослый за себя | Ересек адам өзі үшін
+You cannot sign this yourself. Ask a parent: the school gives them a paper form and checks who signs it. | Ты не можешь подписать это сам(а). Попроси родителя: школа даст ему бумажную форму и проверит, кто подписывает. | Мұны өзің қол қойып бере алмайсың. Ата-анаңнан сұра: мектеп оларға қағаз форма береді және кім қол қоятынын тексереді.
+Collecting and processing data | Сбор и обработка данных | Деректерді жинау және өңдеу
+Name, e-mail, class, work, recordings and grades, only for English lessons. | Имя, почта, класс, работы, записи и оценки — только для уроков английского. | Аты, пошта, сынып, жұмыстар, жазбалар мен бағалар — тек ағылшын тілі сабақтары үшін.
+Services that process the data | Сервисы, которые обрабатывают данные | Деректерді өңдейтін сервистер
+Each service is named in the Privacy policy. A new service needs a new consent. | Каждый сервис назван в Политике конфиденциальности. Для нового сервиса нужно новое согласие. | Әр сервис Құпиялық саясатында аталған. Жаңа сервиске жаңа келісім керек.
+Information about transfer abroad | Информация о передаче за границу | Шетелге беру туралы ақпарат
+Some services work outside Kazakhstan. This does not replace storage in Kazakhstan, which the law requires. | Часть сервисов работает вне Казахстана. Это не заменяет хранение в Казахстане, которого требует закон. | Кейбір сервистер Қазақстаннан тыс жұмыс істейді. Бұл заң талап ететін Қазақстанда сақтауды алмастырмайды.
+AI tutor (optional) | ИИ-помощник (по желанию) | ЖИ көмекшісі (қалау бойынша)
+A separate permission. Without it the student uses everything else. | Отдельное разрешение. Без него ученик пользуется всем остальным. | Бөлек рұқсат. Онсыз оқушы қалғанының бәрін пайдаланады.
+No box is ticked in advance. Each part is a separate choice and can be withdrawn later in Help. | Ни одна галочка не стоит заранее. Каждый пункт выбирается отдельно, и его можно отозвать в «Помощи». | Ешбір белгі алдын ала қойылмаған. Әр бөлім жеке таңдалады және оны кейін «Көмек» бөлімінде қайтарып алуға болады.
+Save consent | Сохранить согласие | Келісімді сақтау
+Read the full draft | Прочитать весь черновик | Жобаны толық оқу
+Switched off: the text is not approved yet. | Выключено: текст ещё не утверждён. | Өшірулі: мәтін әлі бекітілмеген.
+English tutor | Помощник по английскому | Ағылшын тілі көмекшісі
+Explains and gives hints · you do the work | Объясняет и подсказывает · работу делаешь ты | Түсіндіреді және кеңес береді · жұмысты өзің орындайсың
+Close the tutor | Закрыть помощника | Көмекшіні жабу
+This is a computer program, not a person and not your teacher. | Это компьютерная программа, а не человек и не твой учитель. | Бұл — компьютерлік бағдарлама, адам да, мұғалімің де емес.
+It can make mistakes. Check important things with your teacher or a dictionary. | Она может ошибаться. Важное проверяй у учителя или в словаре. | Ол қателесуі мүмкін. Маңызды нәрсені мұғалімнен немесе сөздіктен тексер.
+It explains and gives hints. It does not do homework and does not give marks. | Она объясняет и подсказывает. Она не делает домашнюю работу и не ставит оценки. | Ол түсіндіреді және кеңес береді. Үй тапсырмасын орындамайды және баға қоймайды.
+Do not write your name, phone, address, school or other personal details. | Не пиши своё имя, телефон, адрес, школу и другие личные данные. | Атыңды, телефоныңды, мекенжайыңды, мектебіңді және басқа жеке деректерді жазба.
+If the AI model is connected, your question goes to a service outside Kazakhstan. Contacts and your name are removed first. | Если модель ИИ подключена, твой вопрос уходит в сервис за пределами Казахстана. Контакты и твоё имя сначала удаляются. | ЖИ моделі қосылған болса, сұрағың Қазақстаннан тыс сервиске жіберіледі. Алдымен байланыс деректері мен атың өшіріледі.
+LEVEL UP does not save this chat. | LEVEL UP не сохраняет эту переписку. | LEVEL UP бұл сұхбатты сақтамайды.
+I understand | Понятно | Түсіндім
+Homework: | Домашнее задание: | Үй тапсырмасы:
+Leave homework | Выйти из задания | Тапсырмадан шығу
+What do you need help with? | С чем тебе помочь? | Саған не көмек керек?
+My mistake | Моя ошибка | Менің қатем
+Words | Слова | Сөздер
+Ask a question about English | Задай вопрос об английском | Ағылшын тілі туралы сұрақ қой
+Which rule is difficult for you? | Какое правило тебе трудно? | Қай ереже саған қиын?
+Write your sentence and what confuses you | Напиши своё предложение и что непонятно | Сөйлеміңді және не түсініксіз екенін жаз
+Write one to five English words | Напиши от одного до пяти английских слов | Бір-бес ағылшын сөзін жаз
+Write the difficult sentence from your text | Напиши трудное предложение из текста | Мәтіндегі қиын сөйлемді жаз
+Write one paragraph of your own text | Напиши один абзац своего текста | Өз мәтініңнің бір абзацын жаз
+. Answers are in simple English. | . Ответы — на простом английском. | . Жауаптар қарапайым ағылшын тілінде.
+Your question to the tutor | Твой вопрос помощнику | Көмекшіге сұрағың
+The AI model is not connected for students yet. | Модель ИИ для учеников пока не подключена. | ЖИ моделі оқушыларға әзірге қосылмаған.
+The AI model opens after the school records a parent’s permission. | Модель ИИ откроется, когда школа отметит разрешение родителя. | Мектеп ата-ананың рұқсатын белгілегеннен кейін ЖИ моделі ашылады.
+The AI limit for the whole school has been reached. | Лимит ИИ для всей школы исчерпан. | Бүкіл мектепке арналған ЖИ лимиті таусылды.
+You have sent a lot of questions this hour. | За этот час ты отправил(а) много вопросов. | Осы сағатта көп сұрақ жібердің.
+The AI service is busy now. | Сервис ИИ сейчас занят. | ЖИ сервисі қазір бос емес.
+The AI model did not answer this time. | Модель ИИ на этот раз не ответила. | ЖИ моделі бұл жолы жауап бермеді.
+AI answer. It can be wrong: check with your teacher or a dictionary. | Ответ ИИ. Он может быть неверным: проверь у учителя или в словаре. | ЖИ жауабы. Ол қате болуы мүмкін: мұғалімнен немесе сөздіктен тексер.
+Answer from the built-in rules, without AI | Ответ из встроенных правил, без ИИ | Кірістірілген ережелерден алынған жауап, ЖИ-сіз
+Hints only: you have homework that limits AI. | Только подсказки: у тебя есть задание, где ИИ ограничен. | Тек кеңестер: сенде ЖИ шектелген тапсырма бар.
+Your teacher set this homework without AI. Do it yourself; you can ask your teacher for help. | Учитель задал эту работу без ИИ. Сделай её самостоятельно; помощь можно попросить у учителя. | Мұғалім бұл тапсырманы ЖИ-сіз берді. Оны өзің орында; көмекті мұғалімнен сұрауға болады.
+I can explain and give hints, but I do not make whole pages or finished work for students. | Я могу объяснять и подсказывать, но не делаю за учеников целые страницы и готовые работы. | Мен түсіндіріп, кеңес бере аламын, бірақ оқушы үшін тұтас беттерді немесе дайын жұмысты жасамаймын.
+Without the AI model I understand only questions in English, for example: Explain Present Perfect. | Без модели ИИ я понимаю вопросы только на английском, например: Explain Present Perfect. | ЖИ моделінсіз мен тек ағылшынша сұрақтарды түсінемін, мысалы: Explain Present Perfect.
+Report a wrong or strange answer | Сообщить о неверном или странном ответе | Қате немесе оғаш жауап туралы хабарлау
+Sent to the administrator. Thank you. | Отправлено администратору. Спасибо. | Әкімшіге жіберілді. Рахмет.
+The report was not sent. Please tell your teacher. | Сообщение не отправлено. Скажи, пожалуйста, учителю. | Хабарлама жіберілмеді. Мұғаліміңе айт.
+It sounds as if something serious may be happening. I am only a computer program for English, so please talk to a person you trust right now: a parent, a teacher or the school psychologist. In Kazakhstan you can call 111 (help for children and families, free, day and night). If there is danger now, call 112. You are not in trouble for asking for help. | Похоже, происходит что-то серьёзное. Я всего лишь программа для английского, поэтому, пожалуйста, прямо сейчас поговори с человеком, которому доверяешь: с родителем, учителем или школьным психологом. В Казахстане можно позвонить по номеру 111 (помощь детям и семьям, бесплатно, круглосуточно). Если опасность есть прямо сейчас, звони 112. За просьбу о помощи тебя не накажут. | Маңызды бір жағдай болып жатқан сияқты. Мен тек ағылшын тіліне арналған бағдарламамын, сондықтан дәл қазір сенетін адамыңмен сөйлес: ата-анаңмен, мұғаліммен немесе мектеп психологымен. Қазақстанда 111 нөміріне қоңырау шалуға болады (балалар мен отбасыларға көмек, тегін, тәулік бойы). Дәл қазір қауіп болса, 112 нөміріне қоңырау шал. Көмек сұрағаның үшін сені ешкім жазаламайды.
+I cannot help with that here. I can help you with English: grammar, words, reading or your own writing. If something worries you, talk to a parent or a teacher. | С этим я здесь помочь не могу. Могу помочь с английским: грамматика, слова, чтение или твой собственный текст. Если тебя что-то беспокоит, поговори с родителем или учителем. | Бұл жерде мен оған көмектесе алмаймын. Ағылшын тілінен көмектесе аламын: грамматика, сөздер, оқу немесе өз мәтінің. Бірдеңе мазаласа, ата-анаңмен немесе мұғаліммен сөйлес.
+Ask the tutor about this homework | Спросить помощника об этом задании | Осы тапсырма туралы көмекшіден сұрау
+Did you use AI for this work? | Ты использовал(а) ИИ в этой работе? | Бұл жұмыста ЖИ қолдандың ба?
+Which tool? For example: LEVEL UP tutor | Какой инструмент? Например: помощник LEVEL UP | Қай құрал? Мысалы: LEVEL UP көмекшісі
+AI tool you used | Какой ИИ использован | Қолданылған ЖИ құралы
+An honest “yes” does not lower your mark. You do not have to show your chat. | Честное «да» не снижает оценку. Показывать переписку не нужно. | Адал «иә» бағаны төмендетпейді. Сұхбатыңды көрсету міндетті емес.
+Student: AI was used | Ученик: ИИ использован | Оқушы: ЖИ қолданылды
+Student: no AI was used | Ученик: ИИ не использован | Оқушы: ЖИ қолданылмады
+Students may use the AI tutor | Ученики могут пользоваться ИИ-помощником | Оқушылар ЖИ көмекшісін қолдана алады
+Only with a parent’s permission recorded by the school | Только если школа отметила разрешение родителя | Тек мектеп ата-ананың рұқсатын белгілеген жағдайда
+Switch this off only if a lawyer has confirmed that no permission is needed. | Отключай это, только если юрист подтвердил, что разрешение не нужно. | Рұқсат қажет емес екенін заңгер растаған жағдайда ғана өшіріңіз.
+Permission for the AI tutor | Разрешение на ИИ-помощника | ЖИ көмекшісіне рұқсат
+Permission for the AI tutor: {} | Разрешение на ИИ-помощника: {} | ЖИ көмекшісіне рұқсат: {}
+Student AI settings changed | Изменены настройки ИИ для учеников | Оқушыларға арналған ЖИ баптаулары өзгертілді
+Permission for the AI tutor recorded | Отмечено разрешение на ИИ-помощника | ЖИ көмекшісіне рұқсат белгіленді
+Permission for the AI tutor withdrawn | Отозвано разрешение на ИИ-помощника | ЖИ көмекшісіне рұқсат қайтарып алынды
+`;
+export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE].join('\n');

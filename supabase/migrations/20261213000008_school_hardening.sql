@@ -6,6 +6,7 @@
 -- ================================================================ 0. smaller hardening
 -- The browser never reads these two tables (the app ships its own content), but they hold correct answers and
 -- anonymous visitors could read them through the API.
+begin; -- all or nothing
 revoke select on public.lesson_activities, public.question_bank from anon, authenticated;
 
 -- class codes from a cryptographic source instead of random()
@@ -548,3 +549,4 @@ do $$ declare f text; begin
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f); end loop;
 end $$;
+commit;

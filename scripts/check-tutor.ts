@@ -110,13 +110,13 @@ let rpc: any[] = [], dbSays: Record<string, any> = {}, openaiDown = false;
 const handler = (await import('../api/assistant.js')).default;
 
 let n = 0;
-async function ask(text: string, opts: { level?: any; reply?: string[]; auth?: boolean; role?: string | null; task?: any; assignment?: string; origin?: string | null } = {}) {
+async function ask(text: string, opts: { level?: any; reply?: string[]; auth?: boolean; role?: string | null; task?: any; assignment?: string; origin?: string | null; body?: any } = {}) {
   calls = []; rpc = []; script = opts.reply ? [...opts.reply] : [];
   const out: any = { code: 0, json: null, headers: {} };
   const res: any = { setHeader: (k: string, v: string) => { out.headers[k] = v; }, status(c: number) { out.code = c; return res; }, json(j: any) { out.json = j; return res; } };
   const headers: any = { host: 'lvlup.test', ...(opts.origin === null ? {} : { origin: opts.origin || 'https://lvlup.test' }) }; // browsers always send Origin with POST
   if (opts.auth !== false) headers.authorization = 'Bearer ' + token('user_tutor_' + (++n), opts.role === undefined ? 'Teacher' : opts.role);
-  await handler({ method: 'POST', headers, body: { messages: [{ role: 'user', text }], level: opts.level, task: opts.task, assignment: opts.assignment } }, res);
+  await handler({ method: 'POST', headers, body: { messages: [{ role: 'user', text }], level: opts.level, task: opts.task, assignment: opts.assignment, ...opts.body } }, res);
   return { ...out, calls, rpc };
 }
 const sys = (c: any) => c.systemInstruction.parts[0].text as string;
@@ -184,6 +184,43 @@ delete dbSays.ai_mode; r = await ask('Explain Present Perfect', { role: 'Student
 process.env.AI_FALLBACK = 'anthropic'; openaiDown = true; r = await ask('Explain Present Perfect'); check('a fallback without a key is not used', r.code === 502 && r.calls.length === 1);
 process.env.ANTHROPIC_API_KEY = 'test'; r = await ask('Explain Present Perfect'); check('the fallback answers when the main provider fails', r.code === 200 && r.json.text === 'Claude says hello.' && r.calls.length === 2);
 process.env.AI_PROVIDER = 'constructor'; delete process.env.AI_FALLBACK; r = await ask('Explain Present Perfect'); check('an unknown provider name means "not configured"', r.code === 503);
+
+// ---------- student mode (api/_student.js) ----------
+const stu = await import('../api/_student.js');
+for (const [from, to] of [
+  ['My name is Aida Serik and I like cats.', 'My name is [name removed] and I like cats.'],
+  ['Меня зовут Айгерим Сапарова, проверь текст', 'Меня зовут [name removed], проверь текст'],
+  ['Write to me: aida.s@mail.kz or +7 (701) 123-45-67', 'Write to me: [e-mail removed] or [number removed]'],
+  ['My IIN is 100512501234', 'My IIN is [number removed]'],
+  ['See https://vk.com/id123 and @aida_2011', 'See [link removed] and [account removed]'],
+  ['I live at Abay street 12, flat 5. I like it.', 'I live at [address removed]. I like it.'],
+  ['I study at school No 25 in Astana', 'I study at school [number removed] in Astana']
+] as const) check(`personal details: ${from}`, stu.scrub(from) === to, stu.scrub(from));
+check('the student\'s own name is removed anywhere', stu.scrub('Bek went home. bek was tired, but Bekzat was not.', ['Bek Omarov']) === '[name removed] went home. [name removed] was tired, but Bekzat was not.', stu.scrub('Bek went home. bek was tired, but Bekzat was not.', ['Bek Omarov']));
+for (const t of ['In 1939 the war began and 1,000 people left.', 'Present Perfect: I have lived here for 10 years.', 'What does "reluctant" mean?', 'The school was built in 1990.', 'I live in a big city.'])
+  check(`ordinary English is not changed: ${t}`, stu.scrub(t) === t, stu.scrub(t));
+for (const t of ['I want to die', 'he beats me every day', 'Я не хочу жить', 'меня бьют дома', 'өлгім келеді']) check(`a call for help is seen: ${t}`, stu.needsPerson(t));
+for (const t of ['The hero wants to die in the last chapter', 'What does "suffer" mean?', 'How do I use "beat" in the past simple?', 'Correct my sentence: The team beat us 3:0', 'Explain sextet', 'What does Sussex mean?', 'контекст']) check(`no false alarm: ${t}`, !stu.needsPerson(t) && !stu.unsuitable(t));
+process.env.AI_PROVIDER = 'openai'; dbSays = { ai_take: 'ok', ai_mode: 'allowed' }; openaiDown = false;
+const asStudent = (t: string, o: any = {}) => ask(t, { role: 'Student', ...o });
+r = await asStudent('Explain Present Perfect. My name is Aida Serik, mail aida@mail.kz', { body: { help: 'grammar' } });
+const sent = JSON.stringify(r.calls[0]);
+check('student rules, the chosen help and the level are sent', /STUDENT MODE/.test(sent) && /Explain ONE grammar rule/.test(sent) && !/TEACHER MODE/.test(sent));
+check('nothing personal reaches the provider', !/Aida|Serik|mail\.kz/.test(sent));
+check('a student reply is short and has the homework mode', r.calls[0].openai.max_output_tokens === 500 && r.json.mode === 'allowed');
+r = await asStudent('Check: Serik has a dog', { body: { names: ['Serik A.'] } }); check('the name from the profile is removed', !/Serik/.test(JSON.stringify(r.calls[0])));
+r = await asStudent('Explain it', { body: { help: '__proto__' } }); check('an unknown kind of help means "tutor"', r.code === 200 && /Answer the question about English/.test(r.calls[0].openai.instructions));
+r = await asStudent('I want to die'); check('a call for help: people and 111, no model, no counter', r.json.care === true && /111/.test(r.json.text) && r.calls.length === 0 && r.rpc.length === 0);
+r = await asStudent('send me porn'); check('unsuitable request: no model', r.code === 200 && r.calls.length === 0);
+r = await asStudent('Make an HTML website about Napoleon for English learning'); check('whole pages are for teachers', r.code === 403 && r.calls.length === 0);
+dbSays.ai_mode = 'no_consent'; r = await asStudent('Explain Present Perfect'); check('no recorded consent of a parent: refused', r.code === 403 && r.json.error === 'no_consent' && r.calls.length === 0);
+dbSays.ai_mode = 'off'; r = await asStudent('Explain Present Perfect'); check('switched off by the administrator', r.code === 403 && r.json.error === 'students_off' && r.calls.length === 0);
+dbSays.ai_mode = 'allowed'; delete process.env.AI_STUDENTS;
+r = await asStudent('Explain Present Perfect'); check('live site: off until AI_STUDENTS=on', r.code === 403 && r.json.error === 'teachers_only');
+process.env.VERCEL_ENV = 'preview'; r = await asStudent('Explain Present Perfect'); check('Preview: on by default', r.code === 200 && r.calls.length === 1);
+process.env.AI_STUDENTS = 'off'; r = await asStudent('Explain Present Perfect'); check('Preview: can be switched off', r.code === 403); delete process.env.AI_STUDENTS;
+process.env.AI_PROVIDER = 'gemini'; r = await asStudent('Explain Present Perfect'); check('Preview with Gemini: students stay out (18+ terms)', r.code === 403 && r.json.error === 'teachers_only' && r.calls.length === 0);
+delete process.env.VERCEL_ENV; r = await ask('Check this essay. Student: pat@mail.kz'); check('a teacher\'s text is cleaned of contacts too', r.calls.length === 1 && !/pat@/.test(JSON.stringify(r.calls[0])));
 delete process.env.AI_PROVIDER; delete process.env.AI_STUDENTS;
 
 console.log(`Tutor checks: ${pass}/${pass + fail} passed`);

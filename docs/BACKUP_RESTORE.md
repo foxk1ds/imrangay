@@ -19,10 +19,10 @@ Check the project's plan in Supabase → Database → Backups; do not assume tha
 ## Goals for the school to confirm
 Lose at most one day of work; be back within one working day.
 
-## Installing migrations 8–11
-Only after a backup, in order: `…0008`, `answer_keys.sql`, `…0009`, `…0010`, `…0011`. Then `npm run test:db` locally and sign in as a student, a teacher
+## Installing migrations 8–13
+First run `supabase/preflight.sql`: it only reads and shows what is installed. Then, only after a backup, in order: `…0008`, `answer_keys.sql`, `…0009`, `…0010`, `…0011`, `20261214000012_more_books.sql`, `20261214000013_student_ai.sql`. Run the preflight again: every line must say "installed". Then `npm run test:db` locally and sign in as a student, a teacher
 and an administrator. To undo: the files in `supabase/rollback/`, newest first (11 needs none). Rolling back 8 deletes what was
-collected in its new tables (points, help messages, consents), so make a backup first. The site works with and without them.
+collected in its new tables (points, help messages, consents), so make a backup first. Rolling back 13 deletes only the students' statements about AI and the two switches; recorded permissions stay. The site works with and without them.
 
 ## Load
 `npm run test:load -- 100 300 700 1000` runs invented students against a local database, never against Supabase.

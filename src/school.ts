@@ -10,6 +10,7 @@ export interface Submission {
   id: string; assignment_id: string; student_id: string; body: string | null; words: number | null;
   recording_bucket: string | null; recording_path: string | null; duration_seconds: number | null;
   status: 'submitted' | 'graded'; score: number | null; feedback: string | null; graded_at: string | null; submitted_at: string;
+  ai?: { used: boolean | null; tool: string | null }; // the student's statement about AI (migration 13)
 }
 
 const fail = (e: any): never => { throw new Error(friendly(e)); };

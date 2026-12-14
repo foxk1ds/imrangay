@@ -1,6 +1,7 @@
 // LEVEL UP · screens that work with migration 8: Help requests, privacy requests, class analytics, the administrator's
 // lists, the school report and the review of learning materials. Who may see what is decided by the database.
 import React, { useCallback, useEffect, useState } from 'react';
+import { ConsentDraft } from './consentDraft';
 import { useApp, useSessionIfClerk, Page, Section, Btn, Empty, Ic } from './app';
 import { CLOUD_ON, cloudClient, ensureProfile } from './cloud';
 import { syncRole } from './school';
@@ -76,11 +77,12 @@ export function PrivacyPanel() {
   }), a = useAct(l.reload);
   const [kind, setKind] = useState<Privacy['kind']>('access'), [note, setNote] = useState('');
   const docs: [string, string, string][] = [['privacy', 'Privacy policy', '/legal/privacy.html'], ['terms', 'Terms of use', '/legal/terms.html'], ['ai', 'How AI is used', '/legal/ai.html']];
+  const all = [...docs, ['consent', 'Consent, withdrawal and deletion', '/legal/consent.html']];
   const open = (l.v && l.v.req.filter(x => x.status === 'open' || x.status === 'approved')) || [];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2"><b className="small">Documents (drafts, not yet approved by the school or a lawyer)</b>
-        <div className="row flex-wrap">{docs.map(([k, t, u]) => <a key={k} className="btn btn-g" href={u} target="_blank" rel="noopener">{t}{l.v && l.v.read.includes(k) ? ' ✓' : ''}</a>)}</div>
+        <div className="row flex-wrap">{all.map(([k, t, u]) => <a key={k} className="btn btn-g" href={u} target="_blank" rel="noopener">{t}{l.v && l.v.read.includes(k) ? ' ✓' : ''}</a>)}</div>
         {l.v && docs.some(([k]) => !l.v!.read.includes(k)) && <div className="row flex-wrap"><Btn disabled={a.busy} onClick={() => a.run(async () => { for (const [k] of docs) await act(l.sb, 'record_reading', { p_doc: k, p_version: DOCS_VERSION }); }, 'Saved: you have read these versions.')}>I have read them</Btn><span className="muted tiny">This is not a parent’s consent. The school collects that on paper.</span></div>}
       </div>
       {l.v && me.role === 'Student' && <label className="row small" style={{ alignItems: 'flex-start' }}><input type="checkbox" checked={l.v.hide} disabled={a.busy} onChange={e => { const on = e.target.checked; a.run(async () => { const r = await l.sb.from('profiles').update({ hide_on_board: on }).eq('clerk_id', me.clerkId).select('id'); if (r.error || !r.data.length) throw new Error('The setting was not saved. Try again.'); }, on ? 'Classmates no longer see you on the leaderboard.' : 'Classmates see you on the leaderboard again.'); }} /> <span>Hide me from the class leaderboard. Your teacher still sees your results.</span></label>}
@@ -94,6 +96,7 @@ export function PrivacyPanel() {
         {l.v.req.map(x => <div key={x.id} className="row flex-wrap small"><b>{PRIVACY_KIND[x.kind]}</b><span className="muted">{day(x.created_at)} · {STATUS[x.status]}{x.answer ? ` · ${x.answer}` : ''}</span>{(x.status === 'open' || x.status === 'approved') && <Btn className="btn-sm" disabled={a.busy} onClick={() => a.run(() => act(l.sb, 'cancel_privacy', { p_id: x.id }), 'The request was cancelled.')}>Cancel request</Btn>}</div>)}
       </div>}
       {a.note}
+      <ConsentDraft />
       {(l.err || l.v === null) && <Wait l={l} what="Requests about your data" />}
     </div>
   );
@@ -106,13 +109,14 @@ export function ClassAnalytics({ sb, classId }: { sb: any; classId: string }) {
     <p className="muted small">Who is active, what is handed in, and the topics where the class makes most mistakes.</p>{open && <ClassAnalyticsBody key={classId} sb={sb} classId={classId} />}</div>;
 }
 function ClassAnalyticsBody({ sb, classId }: { sb: any; classId: string }) {
-  const l = useLoad<{ r: ClassRow[]; w: Weak[] }>(async c => { const r = await rpc<ClassRow[]>(c, 'class_report', { p_class: classId }), w = await rpc<Weak[]>(c, 'class_weak_topics', { p_class: classId }); return r && w ? { r, w } : null; }, [classId]), a = useAct(l.reload);
+  const l = useLoad<{ r: ClassRow[]; w: Weak[]; ai: Record<string, string> | null }>(async c => { const r = await rpc<ClassRow[]>(c, 'class_report', { p_class: classId }), w = await rpc<Weak[]>(c, 'class_weak_topics', { p_class: classId }), ai = await rpc<{ student_id: string; decision: string }[]>(c, 'class_ai_consents', { p_class: classId }); return r && w ? { r, w, ai: ai && Object.fromEntries(ai.map(x => [x.student_id, x.decision])) } : null; }, [classId]), a = useAct(l.reload);
   if (!l.v) return <Wait l={l} what="Class report" />;
   const quiet = l.v.r.filter(x => !x.last_active || Date.now() - Date.parse(x.last_active) > 7 * 864e5);
   return <>
-    {!l.v.r.length ? <p className="muted">No students have joined yet.</p> : <div className="scroll-x" tabIndex={0} role="region" aria-label="Table"><table className="tbl tbl-stack"><thead><tr><th>Student</th><th>Level</th><th>Tasks this week</th><th>Last active</th><th>Handed in</th><th>Late</th><th>Average</th><th>Parent’s consent form</th></tr></thead><tbody>
+    {!l.v.r.length ? <p className="muted">No students have joined yet.</p> : <div className="scroll-x" tabIndex={0} role="region" aria-label="Table"><table className="tbl tbl-stack"><thead><tr><th>Student</th><th>Level</th><th>Tasks this week</th><th>Last active</th><th>Handed in</th><th>Late</th><th>Average</th><th>Parent’s consent form</th>{l.v.ai && <th>Permission for the AI tutor</th>}</tr></thead><tbody>
       {l.v.r.map(x => <tr key={x.student_id}><td data-label="Student"><b>{x.name}</b></td><td data-label="Level">{x.level || '—'}</td><td data-label="Tasks this week" className="num">{x.tasks_week}</td><td data-label="Last active">{day(x.last_active)}</td><td data-label="Handed in" className="num">{x.handed_in} / {x.homework}</td><td data-label="Late" className="num">{x.late}</td><td data-label="Average" className="num">{x.average ?? '—'}</td>
-        <td data-label="Parent’s consent form"><select className="inp" aria-label={'Parent’s consent form: ' + x.name} value={x.consent || ''} disabled={a.busy} onChange={e => { const v = e.target.value; if (v && window.confirm(v === 'given' ? `Confirm that the school holds a signed paper form for ${x.name}.` : `Record that consent for ${x.name} was withdrawn?`)) a.run(() => act(sb, 'record_parent_consent', { p_student: x.student_id, p_version: DOCS_VERSION, p_decision: v }), 'Saved.'); }}><option value="" disabled>not recorded</option><option value="given">on paper at school</option><option value="withdrawn">withdrawn</option></select></td></tr>)}</tbody></table></div>}
+        <td data-label="Parent’s consent form"><select className="inp" aria-label={'Parent’s consent form: ' + x.name} value={x.consent || ''} disabled={a.busy} onChange={e => { const v = e.target.value; if (v && window.confirm(v === 'given' ? `Confirm that the school holds a signed paper form for ${x.name}.` : `Record that consent for ${x.name} was withdrawn?`)) a.run(() => act(sb, 'record_parent_consent', { p_student: x.student_id, p_version: DOCS_VERSION, p_decision: v }), 'Saved.'); }}><option value="" disabled>not recorded</option><option value="given">on paper at school</option><option value="withdrawn">withdrawn</option></select></td>
+        {l.v!.ai && <td data-label="Permission for the AI tutor"><select className="inp" aria-label={'Permission for the AI tutor: ' + x.name} value={l.v!.ai[x.student_id] || ''} disabled={a.busy} onChange={e => { const v = e.target.value; if (v && window.confirm(v === 'given' ? `Confirm that the school holds a signed paper permission for the AI tutor for ${x.name}.` : `Record that the permission for the AI tutor for ${x.name} was withdrawn?`)) a.run(() => act(sb, 'record_ai_consent', { p_student: x.student_id, p_version: DOCS_VERSION, p_decision: v }), 'Saved.'); }}><option value="" disabled>not recorded</option><option value="given">on paper at school</option><option value="withdrawn">withdrawn</option></select></td>}</tr>)}</tbody></table></div>}
     {a.note}
     {quiet.length > 0 && <p className="small"><b>Not active for a week:</b> {quiet.map(x => x.name).join(', ')}</p>}
     <h3 className="h3">Topics to repeat</h3>
@@ -168,10 +172,14 @@ function AiLimits() {
     {l.v.month_used >= l.v.month_tokens * 0.8 && <div className="hintbox card" role="alert"><Ic n="warn" s={17} /><b className="small">{l.v.month_used >= l.v.month_tokens ? 'The monthly limit is reached: AI is stopped.' : 'More than 80% of the monthly limit is used.'}</b></div>}
     <p className="small">Today: <b className="num">{l.v.today}</b> of {l.v.all_day} requests · This month: <b className="num">{Number(l.v.month_used).toLocaleString('en-GB')}</b> of {Number(l.v.month_tokens).toLocaleString('en-GB')} tokens (upper estimate)</p>
     <label className="row small"><input type="checkbox" checked={f.enabled} onChange={e => setF({ ...f, enabled: e.target.checked })} /> AI assistant is on</label>
+    {f.student_consent !== undefined && <>
+      <label className="row small"><input type="checkbox" checked={!!f.students} onChange={e => setF({ ...f, students: e.target.checked })} /> Students may use the AI tutor</label>
+      <label className="row small"><input type="checkbox" checked={f.student_consent} onChange={e => setF({ ...f, student_consent: e.target.checked })} /> Only with a parent’s permission recorded by the school</label>
+      {!f.student_consent && <p className="small" style={{ color: 'var(--bad)' }}>Switch this off only if a lawyer has confirmed that no permission is needed.</p>}</>}
     <div className="grid gap-3 sm:grid-cols-3">{num('user_day', 'Requests per person per day')}{num('all_day', 'Requests per day for everyone')}{num('month_tokens', 'Tokens per month')}</div>
-    <div className="row"><Btn kind="p" disabled={a.busy} onClick={() => a.run(() => act(l.sb, 'set_ai_limits', { p_enabled: f.enabled, p_user_day: f.user_day, p_all_day: f.all_day, p_month_tokens: f.month_tokens }), 'Limits saved.')}>Save limits</Btn></div>{a.note}</div>}</Section>;
+    <div className="row"><Btn kind="p" disabled={a.busy} onClick={() => a.run(async () => { await act(l.sb, 'set_ai_limits', { p_enabled: f.enabled, p_user_day: f.user_day, p_all_day: f.all_day, p_month_tokens: f.month_tokens }); if (f.student_consent !== undefined) await act(l.sb, 'set_student_ai', { p_students: !!f.students, p_consent: f.student_consent }); }, 'Limits saved.')}>Save limits</Btn></div>{a.note}</div>}</Section>;
 }
-const ACTION: Record<string, string> = { 'role.change': 'Role changed', 'class.create': 'Class created', 'class.delete': 'Class deleted', 'class.archive': 'Class archived', 'class.reopen': 'Class reopened', 'class.join': 'Student joined a class', 'class.leave': 'Student left a class', 'homework.delete': 'Homework deleted', 'grade.change': 'Grade changed', 'support.close': 'Help message answered', 'privacy.ask': 'Data request sent', 'privacy.approved': 'Data request approved', 'privacy.done': 'Data request done', 'privacy.declined': 'Data request declined', 'privacy.erased': 'Account data deleted', 'consent.given': 'Consent form recorded', 'consent.withdrawn': 'Consent withdrawn', 'ai.limits': 'AI limits changed' };
+const ACTION: Record<string, string> = { 'role.change': 'Role changed', 'class.create': 'Class created', 'class.delete': 'Class deleted', 'class.archive': 'Class archived', 'class.reopen': 'Class reopened', 'class.join': 'Student joined a class', 'class.leave': 'Student left a class', 'homework.delete': 'Homework deleted', 'grade.change': 'Grade changed', 'support.close': 'Help message answered', 'privacy.ask': 'Data request sent', 'privacy.approved': 'Data request approved', 'privacy.done': 'Data request done', 'privacy.declined': 'Data request declined', 'privacy.erased': 'Account data deleted', 'consent.given': 'Consent form recorded', 'consent.withdrawn': 'Consent withdrawn', 'ai.limits': 'AI limits changed', 'ai.students': 'Student AI settings changed', 'consent.ai.given': 'Permission for the AI tutor recorded', 'consent.ai.withdrawn': 'Permission for the AI tutor withdrawn' };
 function AuditLog() {
   const l = useLoad<{ a: Audit[]; n: Record<string, string> }>(async sb => { const a = await rows<Audit>(sb, 'audit_log', 'id, at, actor, action, target, detail', 'id', 60); if (!a) return null; const ids = [...new Set(a.map(x => x.actor).filter(Boolean))]; const p = ids.length ? await sb.from('profiles').select('id, display_name').in('id', ids) : { data: [] }; return { a, n: Object.fromEntries(((p.data || []) as any[]).map(x => [x.id, x.display_name])) }; });
   return <Section title="Action history" sub="The last 60 important actions. The history cannot be edited or deleted from the site.">{!l.v ? <Wait l={l} what="Action history" /> : !l.v.a.length ? <p className="muted small">Nothing yet.</p> : <div className="card flush"><div className="scroll-x" style={{ maxHeight: 420, overflowY: 'auto' }} tabIndex={0} role="region" aria-label="Action history"><table className="tbl tbl-stack"><thead><tr><th>Time</th><th>Who</th><th>Action</th><th>Details</th></tr></thead><tbody>
@@ -194,9 +202,9 @@ export function SchoolReport() {
 interface Material { id: string; level: string; kind: string; title: string; hash: string; version: string }
 const MODS = import.meta.glob<{ TOPICS: Topic[] }>('./topics/[abc][12].ts');
 async function materials(): Promise<Material[]> {
-  const { STORIES, STORY_QUIZ } = await import('./stories'), { MOCK_EXAMS } = await import('./mockExams'), out: Material[] = [];
+  const { RETOLD, STORIES, STORY_QUIZ } = await import('./stories'), { MOCK_EXAMS } = await import('./mockExams'), out: Material[] = [];
   for (const m of Object.values(MODS)) for (const t of (await m()).TOPICS) out.push({ id: 'topic:' + t.id, level: t.level, kind: 'Topic', title: t.title, hash: `#learn/topic/${t.level}/${t.id}`, version: fingerprint(t) });
-  for (const s of STORIES) { const r = await fetch(s.file), text = r.ok ? await r.text() : ''; out.push({ id: 'story:' + s.id, level: s.level, kind: 'Story', title: s.title, hash: '#library/read/' + s.id, version: fingerprint([text, STORY_QUIZ[s.id]]) }); }
+  for (const s of [...STORIES, ...RETOLD]) { const r = await fetch(s.file), text = r.ok ? await r.text() : ''; out.push({ id: 'story:' + s.id, level: s.level, kind: 'Story', title: s.title, hash: '#library/read/' + s.id, version: fingerprint([text, STORY_QUIZ[s.id]]) }); }
   for (const e of MOCK_EXAMS) out.push({ id: 'exam:' + e.id, level: e.target[1], kind: 'Mock exam', title: e.title, hash: '#test/mock', version: fingerprint(e) });
   return out.sort((a, b) => a.level.localeCompare(b.level) || a.kind.localeCompare(b.kind));
 }

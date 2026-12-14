@@ -28,7 +28,9 @@ import { STORY_QUIZ } from './stories';
 import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
 import { FinishSignIn, WaitCard, isCallback, providerOf, useProviderSignIn } from './oauth';
 import { AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
-import { AI_POLICY, aiPolicies, setAiPolicy } from './schoolExtra';
+import { AI_POLICY, aiPolicies, setAiPolicy, aiStatements, sayAi } from './schoolExtra';
+import { StudentTutor, AiStatement, openTutor } from './tutor';
+import { ConsentDraft } from './consentDraft';
 import type { AiPolicy } from './schoolExtra';
 import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
@@ -920,8 +922,8 @@ function gradeDoc(s: State, x: Sub) {
 // 03 · AI ASSISTANT (rule-based; replaced by an LLM call in production)
 // Hard limits: never grades Speaking and never gives away task answers
 // ============================================================
-interface AiCtx { item: Item | null; answered: boolean; inTest: boolean }
-interface AiReply { text: string; goto?: { label: string; tab: string }; html?: string }
+export interface AiCtx { item: Item | null; answered: boolean; inTest: boolean }
+export interface AiReply { text: string; goto?: { label: string; tab: string }; html?: string }
 
 const TOPIC_KEYS: [RegExp, string][] = [
   [/present perfect|perfect tense/i, 'perfect'], [/past simple|simple past|past tense/i, 'pastsimple'],
@@ -935,7 +937,7 @@ function ruleText(key?: string) {
   const r = key && RULES[key];
   return r ? `${r.title}. ${r.text} Examples: ${r.ex.join(' · ')}` : '';
 }
-function assistantReply(raw: string, ctx: AiCtx): AiReply {
+export function assistantReply(raw: string, ctx: AiCtx): AiReply {
   const t = raw.toLowerCase().trim();
   if (ctx.inTest) return { text: 'The assistant is switched off during the Mock Test so that the result reflects your real level. I will be back right after the test: we will go through your mistakes and weak spots.' };
   if (/(speaking|speech|pronunciation|oral)/.test(t) && /(grade|score|mark|rate|check|how many|how much)/.test(t))
@@ -1584,7 +1586,7 @@ function Toasts() {
 
 // ---------- AI assistant widget ----------
 // Rules that must never depend on the model: no Speaking grades, no ready answers for an unanswered task.
-function localOnlyReply(raw: string, ctx: AiCtx): AiReply | null {
+export function localOnlyReply(raw: string, ctx: AiCtx): AiReply | null {
   const t = raw.toLowerCase();
   if (ctx.inTest) return assistantReply(raw, ctx);
   if (/(speaking|speech|pronunciation|oral|говорени|произнош)/.test(t) && /(grade|score|mark|rate|оцен|балл)/.test(t)) return assistantReply('grade speaking', ctx);
@@ -6200,6 +6202,7 @@ function AuthFlow() {
           ? <SignUp key={role} routing="hash" oauthFlow="popup" oidcPrompt="select_account" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
           : <SignIn routing="hash" oauthFlow="popup" oidcPrompt="select_account" appearance={HIDE_CLERK_FOOTER} />}
       </div>
+      {mode === 'signup' && <ConsentDraft />}
       <p className="small text-center">{mode === 'signup'
         ? <>Already have an account? <button type="button" className="linkbtn" onClick={() => { setPendingRole(null); setMode('signin'); }}>Sign in</button></>
         : <>New to LEVEL UP? <button type="button" className="linkbtn" onClick={() => setMode('pick')}>Create an account</button></>}</p>
@@ -6348,12 +6351,14 @@ function ClassesLive({ staff }: { staff: boolean }) {
   const [note, setNote] = useState('');
   const [sel, setSel] = useState('');
   const [policies, setPolicies] = useState<Record<string, AiPolicy> | null>(null);
+  const [canSay, setCanSay] = useState(false); // the database can keep the student's statement about AI (migration 13)
   async function load(client?: any) {
     const c = client || sb; if (!c) return;
     const list = await listClasses(c); setClasses(list);
     const t = await listAssignments(c, list.map(x => x.id)); setTasks(t);
     setPolicies(await aiPolicies(c, list.map(x => x.id)).catch(() => null));
-    setSubs(await listSubmissions(c, t.map(x => x.id)));
+    const all = await listSubmissions(c, t.map(x => x.id)), said = await aiStatements(c, t.map(x => x.id)).catch(() => null);
+    setCanSay(!!said); setSubs(said ? all.map(x => ({ ...x, ai: said[x.id] })) : all);
     if (staff && !sel && list.length) setSel(list[0].id);
   }
   useEffect(() => {
@@ -6383,7 +6388,7 @@ function ClassesLive({ staff }: { staff: boolean }) {
       {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
       {staff
         ? <TeacherClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} sel={sel} setSel={setSel} run={run} policies={policies} />
-        : <StudentClasses sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} run={run} policies={policies} />}
+        : <StudentClasses canSay={canSay} sb={sb} pid={pid} classes={classes} tasks={tasks} subs={subs} run={run} policies={policies} />}
     </Page>
   );
 }
@@ -6520,6 +6525,7 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
       {sub.body && <p className="small" style={{ whiteSpace: 'pre-line' }}>{sub.body}</p>}
       {sub.body && <span className="muted tiny">{sub.words ?? wordCount(sub.body)} words</span>}
       {sub.recording_path && <Recording sb={sb} path={sub.recording_path} />}
+      {sub.ai && sub.ai.used !== null && <p className="small muted">{sub.ai.used ? <><b>Student: AI was used</b>{sub.ai.tool && <> · <span translate="no">{sub.ai.tool}</span></>}</> : <b>Student: no AI was used</b>}</p>}
       <div className="row flex-wrap">
         <input className="inp" style={{ maxWidth: 132 }} type="number" min={0} max={100} value={score} onChange={e => setScore(e.target.value)} placeholder="Score /100" aria-label={'Score for ' + who} />
         <input className="inp grow" value={fb} onChange={e => setFb(e.target.value)} placeholder="Feedback for the student" aria-label={'Feedback for ' + who} maxLength={4000} />
@@ -6528,7 +6534,7 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
     </div>
   );
 }
-function StudentClasses({ sb, pid, classes, tasks, subs, run, policies }: { policies: Record<string, AiPolicy> | null;  sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
+function StudentClasses({ sb, pid, classes, tasks, subs, run, policies, canSay }: { canSay: boolean; policies: Record<string, AiPolicy> | null;  sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; run: Run }) {
   const [code, setCode] = useState('');
   const { me } = useApp();
   const asked = !!(me.application && me.application.status === 'pending');
@@ -6552,12 +6558,12 @@ function StudentClasses({ sb, pid, classes, tasks, subs, run, policies }: { poli
         </div>
         <h2 className="h2">Homework {todo.length > 0 && <span className="pill pending">{todo.length} to do</span>}</h2>
         {!tasks.length && <div className="card"><Empty icon="file" title="No homework yet" text="Homework from your teacher appears here." /></div>}
-        {tasks.map(t => <StudentTask key={t.id} sb={sb} pid={pid} task={t} cls={classes.find(c => c.id === t.class_id)} sub={subs.find(x => x.assignment_id === t.id) || null} run={run} ai={policies ? policies[t.id] : undefined} />)}
+        {tasks.map(t => <StudentTask key={t.id} sb={sb} pid={pid} task={t} cls={classes.find(c => c.id === t.class_id)} sub={subs.find(x => x.assignment_id === t.id) || null} run={run} ai={policies ? policies[t.id] : undefined} canSay={canSay} />)}
       </>}
     </>
   );
 }
-function StudentTask({ sb, pid, task, cls, sub, run, ai }: { ai?: AiPolicy;  sb: any; pid: string; task: Assignment; cls?: SchoolClass; sub: Submission | null; run: Run }) {
+function StudentTask({ sb, pid, task, cls, sub, run, ai, canSay }: { canSay: boolean; ai?: AiPolicy;  sb: any; pid: string; task: Assignment; cls?: SchoolClass; sub: Submission | null; run: Run }) {
   const { me } = useApp();
   const [open, setOpen] = useState(false);
   const draftKey = `levelup-hw-${me.id}-${task.id}`;
@@ -6567,6 +6573,11 @@ function StudentTask({ sb, pid, task, cls, sub, run, ai }: { ai?: AiPolicy;  sb:
   const graded = sub && sub.status === 'graded';
   const words = wordCount(text);
   const short = task.kind === 'writing' && !!task.min_words && words < task.min_words;
+  // homework that allows AI: the student says whether it was used before handing in
+  const ask = canSay && !!ai && ai !== 'none';
+  const [used, setUsed] = useState<boolean | null>(sub?.ai?.used ?? null), [tool, setTool] = useState(sub?.ai?.tool || '');
+  const unsaid = ask && (used === null || (used && !tool.trim()));
+  const say = async () => { if (ask) await sayAi(sb, task.id, pid, { used, tool }); };
   return (
     <div className="card flex flex-col gap-2">
       <div className="row flex-wrap justify-between">
@@ -6577,16 +6588,18 @@ function StudentTask({ sb, pid, task, cls, sub, run, ai }: { ai?: AiPolicy;  sb:
       </div>
       {open && <>
         {task.instructions && <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
-        {ai && <p className="small"><span className="pill">{AI_POLICY[ai].label}</span> {AI_POLICY[ai].text}</p>}
+        {ai && <p className="small"><span className="pill">{AI_POLICY[ai].label}</span> {AI_POLICY[ai].text} {!graded && (ai === 'limited' || ai === 'allowed') && <button className="link" onClick={() => openTutor({ id: task.id, title: task.title, policy: ai })}>Ask the tutor about this homework</button>}</p>}
         {graded && <div className="card" style={{ borderColor: 'var(--good)' }}><b>Teacher feedback</b>{sub!.score !== null && <span className="pill graded" style={{ marginLeft: 8 }}>{sub!.score}/100</span>}<p className="small mt-1" style={{ whiteSpace: 'pre-line' }}>{sub!.feedback || 'No comment.'}</p></div>}
         {task.kind === 'writing' ? <>
           <textarea className="inp" rows={8} value={text} disabled={!!graded} onChange={e => setText(e.target.value)} aria-label={'Your answer: ' + task.title} placeholder="Write your answer here" maxLength={12000} />
           <span className="tiny muted num">{words} words{task.min_words ? ` · at least ${task.min_words}` : ''}</span>
-          {!graded && <Btn kind="p" icon="send" disabled={!text.trim()} onClick={() => { if (short && !window.confirm(`Your text has ${words} words; the task asks for at least ${task.min_words}. Hand it in anyway?`)) return; run(async () => { await submitWriting(sb, task.id, pid, text, sub); try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } }, sub ? 'Your new version was handed in.' : 'Handed in. Your teacher will see it.'); }}>{sub ? 'Hand in new version' : 'Hand in'}</Btn>}
+          {ask && !graded && <AiStatement used={used} tool={tool} onUsed={setUsed} onTool={setTool} />}
+          {!graded && <Btn kind="p" icon="send" disabled={!text.trim() || unsaid} onClick={() => { if (short && !window.confirm(`Your text has ${words} words; the task asks for at least ${task.min_words}. Hand it in anyway?`)) return; run(async () => { await submitWriting(sb, task.id, pid, text, sub); await say(); try { localStorage.removeItem(draftKey); } catch (e) { /* ignore */ } }, sub ? 'Your new version was handed in.' : 'Handed in. Your teacher will see it.'); }}>{sub ? 'Hand in new version' : 'Hand in'}</Btn>}
         </> : <>
           {sub && sub.recording_path && <div><span className="muted tiny">Your handed-in recording:</span><Recording sb={sb} path={sub.recording_path} /></div>}
           {!graded && <HomeworkRecorder value={audio} onChange={setAudio} />}
-          {!graded && <Btn kind="p" icon="send" disabled={!audio} onClick={() => audio && run(async () => { await submitSpeaking(sb, task.id, pid, me.clerkId || '', audio.blob, audio.secs, sub); setAudio(null); }, 'Recording handed in. Your teacher can listen to it.')}>{sub ? 'Hand in new recording' : 'Hand in recording'}</Btn>}
+          {ask && !graded && <AiStatement used={used} tool={tool} onUsed={setUsed} onTool={setTool} />}
+          {!graded && <Btn kind="p" icon="send" disabled={!audio || unsaid} onClick={() => audio && run(async () => { await submitSpeaking(sb, task.id, pid, me.clerkId || '', audio.blob, audio.secs, sub); await say(); setAudio(null); }, 'Recording handed in. Your teacher can listen to it.')}>{sub ? 'Hand in new recording' : 'Hand in recording'}</Btn>}
         </>}
       </>}
     </div>
@@ -6717,7 +6730,7 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
           <article className="reader-page card" style={{ fontSize: size + 'px' }} lang="en"
             onTouchStart={e => { touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }}
             onTouchEnd={e => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current.x, dy = e.changedTouches[0].clientY - touch.current.y; touch.current = null; if (String(window.getSelection() || '')) return; if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) goPage(page + (dx < 0 ? 1 : -1)); }}>
-            {shown.map((p, k) => isScrap(p) ? null : <p key={starts[page] + k} className={p.pre ? 'pre' : ''}><Emph t={p.text} /></p>)}
+            {shown.map((p, k) => isScrap(p) ? null : p.head ? <h2 key={starts[page] + k} className="reader-head">{p.text}</h2> : <p key={starts[page] + k} className={p.pre ? 'pre' : ''}><Emph t={p.text} /></p>)}
           </article>
           <div className="reader-nav">
             <Btn onClick={() => goPage(page - 1)} disabled={page === 0} icon="back">Previous</Btn>
@@ -6727,6 +6740,7 @@ function Reader({ b, onBack }: { b: ReaderBook; onBack: () => void }) {
           </div>
           {page === total - 1 && STORY_QUIZ[b.id] && <div className="card flex flex-col gap-4"><h2 className="h2">Did you understand the story?</h2><p className="muted small">Five questions for practice. They do not give points or a grade. You can go back and read again.</p>{STORY_QUIZ[b.id].map((q, i) => <PracticeQ key={q.id} q={prepQ(q)} n={i + 1} />)}</div>}
           {marks.length > 0 && <div className="card flex flex-col gap-2"><b className="small">Bookmarks</b><div className="row">{marks.slice().sort((x, y) => x - y).map(m => <button key={m} className="chip" onClick={() => goPage(pageOf(m))}>Page {pageOf(m) + 1}</button>)}</div></div>}
+          {b.note && <p className="small">{b.note}</p>}
           <p className="muted tiny">{b.license} {b.source && <>Source: <a className="link" href={b.source} target="_blank" rel="noopener noreferrer">Project Gutenberg</a>. </>}Keys ← → or swipe to turn pages.</p>
         </>}
     </div>
@@ -6970,6 +6984,7 @@ function App() {
         <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param && tab !== 'library' ? JSON.stringify(nav.param) : '')}><ErrorScreen inPage>{view}</ErrorScreen></main>
       </div>
       {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
+      {me.role === 'Student' && <StudentTutor />}
       {askTest && me && me.role === 'Student' && (
         <Modal label="Placement test" onClose={() => setAskTest(false)}>
           <div className="modal-head"><h2 className="h2">{me.test && me.test.status === 'running' ? 'Continue your placement test?' : 'Find your level first?'}</h2><button className="icon-b" aria-label="Close" onClick={() => setAskTest(false)}><Ic n="x" /></button></div>

@@ -5,6 +5,9 @@ import { TOPICS as C1 } from '../src/topics/c1';
 import { TOPICS as B2 } from '../src/topics/b2';
 import { MOCK as MC1 } from '../src/levelMocks/c1';
 import { MOCK as MB2 } from '../src/levelMocks/b2';
+import { ALSO_RIGHT } from '../src/topics/alsoRight';
+import { prepTopics, prepMock } from '../src/topics/prepare';
+import { norm } from '../src/assessment';
 import { LESSON_DEFS_2 } from '../src/learnContent2';
 let pass = 0, fail = 0;
 const ok = (c: boolean, m: string) => { if (c) pass++; else { fail++; console.log('  ✗ ' + m); } };
@@ -15,6 +18,17 @@ function find(root: unknown, id: string): any {
   return null;
 }
 const q = (root: unknown, id: string) => { const x = find(root, id); ok(!!x, `item ${id} exists`); return x || {}; };
+
+// 2026-12-14: other correct answers are added by id; every id must exist and every sentence must use exactly its tiles
+{ const all = new Map<string, any>();
+  for (const l of ['a1', 'a2', 'b1', 'b2', 'c1', 'c2']) {
+    for (const t of prepTopics((await import(`../src/topics/${l}.ts`)).TOPICS)) for (const x of [...t.practice, ...t.test.questions]) all.set(x.id, x);
+    for (const p of prepMock((await import(`../src/levelMocks/${l}.ts`)).MOCK).parts) for (const x of p.questions) all.set(x.id, x);
+  }
+  const bag = (x: string) => norm(x).split(' ').sort().join(' ');
+  for (const [id, more] of Object.entries(ALSO_RIGHT)) { const x = all.get(id); ok(!!x, `added answers: question ${id} exists`); if (!x) continue;
+    for (const a of more) { ok(isCorrect(x, a), `${id} accepts "${a}"`); if (x.type === 'order') ok(bag(a) === bag(x.words.join(' ')), `${id} "${a}" uses its tiles`); }
+    ok(!isCorrect(x, 'zzz'), `${id} still refuses a wrong answer`); } }
 
 // every placement item can be scored (items added late in assessment.ts were once missing from the index)
 ok(BANK.every(i => BANK_BY_ID[i.id] === i), `all ${BANK.length} placement items are indexed for scoring`);

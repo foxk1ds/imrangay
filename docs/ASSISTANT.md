@@ -5,13 +5,26 @@ default and the only one tested with a real key. OpenAI and Anthropic are writte
 
 ## Who can use it
 * **Teachers and administrators.** The role comes from the signed session claim `levelup_role`; everyone else gets 403.
-* **Students: off.** They are let in only when `AI_STUDENTS=on` AND every provider in use allows minors (Gemini does not)
-  AND migration 8 is installed AND the homework allows it. Do not switch this on before the school, a lawyer and the
-  provider's contract allow it.
+* **Students: the window "English tutor" (`src/tutor.tsx`).** The school allowed it in December 2026. The model answers a student only when
+  all of this is true; otherwise the same window answers from the built-in rules and says why:
+  1. `AI_STUDENTS=on`, or the setting is empty and the site is a Vercel **Preview**;
+  2. every provider in use accepts people under 18. The Gemini API terms do not, so with Gemini students never reach the model;
+  3. migrations 8 and 13 are installed and the administrator has not switched student AI off;
+  4. the school has recorded a parent's paper permission for the AI tutor (**Classes → Class report**);
+  5. the homework allows it. Before live use a lawyer must confirm the data transfer abroad.
+
+## What the student tutor does and does not do
+It explains grammar, mistakes and words and helps with reading and writing at the student's level. It does not write finished homework,
+give marks or name a CEFR level. It is hidden in placement, topic and mock tests. Before a question leaves the server, e-mail addresses,
+links, phone and ID numbers, addresses and the student's own name are removed; other people's names may remain, so the window asks students not to write them.
+Words about self-harm or violence get a fixed answer with 111 and 112 and are never sent to the model. LEVEL UP does not store the chat;
+only the number of requests is counted. "Report a wrong or strange answer" sends that one answer to the administrator.
 
 ## Rules for homework
 The teacher chooses **No AI**, **Limited AI** (hints only) or **AI allowed**. The database stores it and the server asks the
-database (`ai_mode`), so the browser cannot choose. If the rule cannot be read, a student gets no AI.
+database (`ai_mode`), so the browser cannot choose. If the rule cannot be read, a student gets no AI. A teacher who chooses nothing gets **No AI**.
+While a student has open homework with No AI or Limited AI, the tutor gives hints only, also outside that homework.
+When AI is allowed, the student says at hand-in whether it was used and which tool; the teacher sees this. The chat is not demanded.
 This controls only the LEVEL UP assistant. It cannot detect or stop other AI tools.
 
 ## Limits
@@ -27,7 +40,7 @@ This controls only the LEVEL UP assistant. It cannot detect or stop other AI too
 | `AI_FALLBACK` | optional second provider; used only when its key exists |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | keys; an adult or an organisation must own them |
 | `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | exact model. Gemini default: `gemini-3.5-flash-lite`, a fixed version, not "latest" |
-| `AI_STUDENTS` | leave empty |
+| `AI_STUDENTS` | empty: on in Preview, off on the live site. `on` or `off` decides for both |
 
 If `GEMINI_MODEL` is already set on Vercel, that value wins over the new default: check it.
 

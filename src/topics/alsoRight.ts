@@ -1,0 +1,45 @@
+// More answers that are also correct English (content audit, 2026-12-14). They are added after the question ids are made
+// (A1 ids depend on the authored answer list), so saved results keep their questions. The first authored answer is still
+// the one shown as the model answer. A teacher can add or remove a line here without touching the lessons.
+export const ALSO_RIGHT: Record<string, string[]> = {
+  // typed words
+  'a1-clothes-t-iomde1': ['pullover', 'cardigan', 'scarf', 'hat', 'coat'],
+  'a1-city-t-n84ipc': ['clinic'],
+  'a2-health-t10': ['must', 'need to', 'have to'],
+  'a2-school-p2': ["needn't", "don't need to", "haven't got to"],
+  'a2-sports-t6': ['practise', 'practice'],
+  'b1-travel-t14': ['head', 'start'],
+  'b1-education-p3': ['turn', 'give'],
+  'b1-careers-t6': ['have', 'will have', "'ll have", 'are going to have'],
+  'b1-technology-t12': ['contact'],
+  'b1-relationships-t10': ['said sorry'],
+  'b1-media-p3': ['part'],
+  'b1-environment-t13': ['decrease', 'lessen'],
+  'b1-city-p3': ['packed'],
+  'b1-city-t14': ['go', 'get'],
+  'b1-opinions-t15': ['got'],
+  'b2-ai-t10': ['rules', 'laws', 'regulations', 'controls', 'protections'],
+  'b2-media-p3': ['double-check', 'confirm'],
+  'b2-consumer-p3': ['impulsive', 'unplanned'],
+  'b2-culture-p3': ['present', 'represent', 'are'],
+  'b2-culture-t12': ['charts'],
+  'b2-argument-t6': ['exceed'],
+  'c2-rhetoric-t12': ['triad', 'triplet'],
+  'mock-c1-kwt-4': ["didn't need to bring", 'did not need to bring'],
+  'mock-b2-use3-5': ['put back'],
+  // the same words in another correct order
+  'a1-chores-p-1sg4tcm': ['Usually she makes her bed'],
+  'a2-problems-t13': ["You'll have to buy a new one if you lose your ticket"],
+  'b1-careers-t9': ['Next year what are you going to do'],
+  'b1-health-p4': ['If you had more free time what would you do'],
+  'b1-opinions-p4': ['It is worth it However it is expensive'],
+  'b2-professional-t14': ['At the end she brought the issue up', 'She brought up the issue at the end', 'At the end she brought up the issue'],
+  'b2-science-p4': ['Researchers tracked the ice loss using satellite images'],
+  'b2-science-t14': ['The volunteers behaved naturally not knowing the hypothesis'],
+  'c1-environment-p4': ['The farm would have closed were it not for the subsidy'],
+  'c1-critical-p4': ['We would expect more cases were the theory correct'],
+  'c1-critical-t11': ['I would not be embarrassed now if I had checked the source'],
+  'c1-debate-p4': ['The motion was carried notwithstanding these objections'],
+  'c1-debate-t12': ['The evidence favours a gradual approach on balance'],
+  'c1-argument-p4': ['It will need funding however well designed the plan is']
+};

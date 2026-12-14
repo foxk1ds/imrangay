@@ -6,6 +6,7 @@
 import { createPublicKey, verify as verifySig } from 'node:crypto';
 import { SYSTEM, PROJECT_RULES, REDIRECT, classify, isProject, cleanLevel, levelNote, cyrillicShare, finishReply, splitHtml, TEACHER_MODE, LIMITED_RULES, leaksRules } from './_tutor.js';
 import { PROVIDERS, chain, callProvider } from './_providers.js';
+import { STUDENT_MODE, helpKind, scrub, needsPerson, HELP_TEXT, unsuitable, ADULT_TEXT } from './_student.js';
 
 const DEFAULT_PK = 'pk_test_d2FybS1yYXktNzUzOC5jbGVyay5hY2NvdW50cy5kZXYk'; // same public key as src/clerk.ts
 const MAX_MSGS = 10, MAX_CHARS = 1500, MAX_TOTAL = 8000;
@@ -48,12 +49,12 @@ export async function verifyClerkClaims(token, origin) {
   return body;
 }
 export async function verifyClerkToken(token, origin) { const c = await verifyClerkClaims(token, origin); return c ? c.sub : null; }
-// Only staff may use the AI assistant for now: the Gemini API terms do not cover users under 18, and student-facing AI
-// stays off until a provider and its terms are approved for school use. The role comes from the signed Clerk session
-// claim levelup_role (public metadata, which only the server-side Clerk API can change), never from the request body.
+// The role comes from the signed Clerk session claim levelup_role (public metadata, which only the server-side Clerk API can
+// change), never from the request body. No claim means an ordinary student, as in the database.
 export const AI_ROLES = ['Teacher', 'Admin'];
-// Students stay out unless AI_STUDENTS=on is set AND every provider in use allows people under 18 (Gemini does not).
-const studentsOn = list => process.env.AI_STUDENTS === 'on' && list.length > 0 && list.every(n => PROVIDERS[n].minors);
+// The school allows student AI. It is on by default in Preview and needs AI_STUDENTS=on on the live site. In both places every
+// provider in use must accept people under 18: the Gemini API terms do not, so with Gemini students keep the built-in rules.
+const studentsOn = list => (process.env.AI_STUDENTS ? process.env.AI_STUDENTS === 'on' : process.env.VERCEL_ENV === 'preview') && list.length > 0 && list.every(n => PROVIDERS[n].minors);
 
 // ---------- limits and homework rules kept in the database (migration 8), asked with the user's own session ----------
 const DB_URL = (process.env.VITE_SUPABASE_URL || 'https://psoqccybdsclqxgfexle.supabase.co').replace(/\/$/, '');
@@ -106,8 +107,9 @@ export default async function handler(req, res) {
   let claims = null;
   try { claims = await verifyClerkClaims(token, origin || null); } catch { claims = null; }
   if (!claims) return res.status(401).json({ error: 'sign_in' });
-  const role = String(claims.levelup_role || ''), staff = AI_ROLES.indexOf(role) >= 0;
-  if (!staff && !(role === 'Student' && studentsOn(providers))) return res.status(403).json({ error: 'teachers_only' });
+  const role = String(claims.levelup_role || 'Student'), staff = AI_ROLES.indexOf(role) >= 0;
+  if (!staff && role !== 'Student') return res.status(403).json({ error: 'teachers_only' });
+  if (!staff && !studentsOn(providers)) return res.status(403).json({ error: 'teachers_only' });
   const user = claims.sub;
   if (!allow(user)) return res.status(429).json({ error: 'rate_limited' });
 
@@ -119,28 +121,37 @@ export default async function handler(req, res) {
   while (msgs[0].role !== 'user') msgs.shift();
 
   const last = msgs[msgs.length - 1].text;
+  // A student in trouble gets people and phone numbers at once; nothing is sent to the provider and nothing is stored.
+  if (!staff && needsPerson(last)) return res.status(200).json({ text: HELP_TEXT, care: true });
+  if (!staff && unsuitable(last)) return res.status(200).json({ text: ADULT_TEXT, redirected: true });
+  // Contacts, ID numbers and the person's own name are removed here, before anything leaves for the provider.
+  const own = Array.isArray(body.names) ? body.names.slice(0, 2).map(x => clean(x, 80)) : [];
+  for (const m of msgs) m.text = scrub(m.text, own);
+
   // Server-side topic rule: clearly unrelated requests never reach the model.
   if (classify(last) === 'blocked') return res.status(200).json({ text: REDIRECT, redirected: true });
   const project = isProject(last);
+  if (project && !staff) return res.status(403).json({ error: 'hints_only' }); // whole pages are for teachers
   if (project && !allow(user, projectHits, PROJECT_LIMIT)) return res.status(429).json({ error: 'project_limit' });
 
   // The database decides the homework rule (No AI / Limited / Allowed) and counts the request; the browser cannot choose either.
   let mode = 'allowed';
-  const maxTokens = project ? 12000 : 900;
-  const cost = { p_tokens: Math.ceil((SYSTEM.length + TEACHER_MODE.length + msgs.reduce((a, x) => a + x.text.length, 0)) / 3) + maxTokens };
+  const maxTokens = project ? 12000 : staff ? 900 : 500;
+  const roleRules = staff ? TEACHER_MODE : STUDENT_MODE(helpKind(body.help)) + '\n' + levelNote(body.level);
+  const cost = { p_tokens: Math.ceil((SYSTEM.length + roleRules.length + msgs.reduce((a, x) => a + x.text.length, 0)) / 3) + maxTokens };
   try {
     const asg = /^[0-9a-f-]{36}$/i.test(String(body.assignment || '')) ? body.assignment : null;
     const m = staff ? undefined : await db('ai_mode', { p_assignment: asg }, token);
     if (!staff) mode = m === 'allowed' || m === 'limited' ? m : 'none'; // no rule can be read → no AI for a student
+    if (m === 'no_consent' || m === 'off') return res.status(403).json({ error: m === 'off' ? 'students_off' : 'no_consent' });
     if (mode === 'none') return res.status(403).json({ error: 'no_ai_for_this_task' });
-    if (mode === 'limited' && project) return res.status(403).json({ error: 'hints_only' });
     const took = await db('ai_take', cost, token);
     if (took === undefined) { if (!staff) return res.status(503).json({ error: 'not_configured' }); } // before migration 8 only the hourly counter above applies
     else if (took !== 'ok') return res.status(took === 'off' ? 503 : 429).json({ error: took === 'off' ? 'not_configured' : took === 'user_limit' ? 'user_day' : 'budget' });
   } catch (e) { console.warn('assistant: limits could not be checked', e && e.name); return res.status(502).json({ error: 'limits' }); } // never call a paid service uncounted
 
   const block = taskBlock(body.task);
-  const system = [SYSTEM, staff ? TEACHER_MODE : '', mode === 'limited' ? LIMITED_RULES : '', project ? PROJECT_RULES : '', block ? TASK_RULES(body.task.answered !== true) : ''].filter(Boolean).join('\n\n');
+  const system = [SYSTEM, roleRules, mode === 'limited' ? LIMITED_RULES : '', project ? PROJECT_RULES : '', block ? TASK_RULES(body.task.answered !== true) : ''].filter(Boolean).join('\n\n');
   const messages = msgs.map((m, i) => (i === msgs.length - 1 ? { ...m, text: block + m.text } : m));
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), project ? 55000 : 20000);
   async function ask(sys) {
@@ -162,12 +173,13 @@ export default async function handler(req, res) {
     if (out.status !== 200) return res.status(502).json({ error: 'upstream' }); // the cause stays in the server log
     if (!out.text) return res.status(502).json({ error: 'empty_reply' });
     const done = finishReply(out.text);
+    if (!staff && unsuitable(done.text)) return res.status(200).json({ text: ADULT_TEXT, redirected: true });
     if (done.redirected || leaksRules(done.text)) return res.status(200).json({ text: REDIRECT, redirected: true });
     if (project) {
       const parts = splitHtml(done.text);
       return res.status(200).json({ text: parts.text.replace(/\*\*/g, '').slice(0, 2000) || 'Here is your English learning page.', html: parts.html ? parts.html.slice(0, 200000) : null });
     }
-    return res.status(200).json({ text: done.text.replace(/\*\*/g, '').slice(0, 4000) });
+    return res.status(200).json({ text: done.text.replace(/\*\*/g, '').slice(0, 4000), ...(staff ? {} : { mode }) });
   } catch (e) {
     console.warn('assistant: request failed', e && e.name);
     return res.status(504).json({ error: 'timeout' });

@@ -4,11 +4,13 @@
 import { seededShuffle, norm } from '../assessment';
 import type { TQ, Topic, LevelMock } from './types';
 import { MOCK_TRIM } from '../levelMocks/trim';
+import { ALSO_RIGHT } from './alsoRight';
 
 const LABELLED = /^(writer|speaker|text|extract|paragraph|person|reviewer|student|part|advert|notice|message)\s+[a-z0-9]\b/i;
 const keepOrder = (o: string[]) => o.every(x => LABELLED.test(x)) || o.every(x => /^(true|false|not given|yes|no|doesn't say)$/i.test(x));
 
-export function prepQ(q: TQ): TQ {
+export function prepQ(q0: TQ): TQ {
+  const more = ALSO_RIGHT[q0.id], q: TQ = more && Array.isArray(q0.answer) ? { ...q0, answer: [...q0.answer, ...more.filter(x => !(q0.answer as string[]).includes(x))] } : q0;
   if (q.type === 'mcq' && q.options && typeof q.answer === 'number' && !keepOrder(q.options)) {
     const { items, order } = seededShuffle(q.options, q.id);
     return { ...q, options: items, answer: order.indexOf(q.answer) };

@@ -129,7 +129,7 @@ export function splitHtml(text) {
   return { text: (String(text).slice(0, m.index) + String(text).slice(m.index + m[0].length)).trim(), html: m[1].trim() };
 }
 
-// The assistant is for teachers only (see api/assistant.js AI_ROLES): it helps prepare teaching material.
+// For teachers: help with preparing teaching material. The rules for students are in ./_student.js.
 export const TEACHER_MODE = `TEACHER MODE
 You are assisting an English TEACHER at a school in Kazakhstan, not a learner. Help with teaching work: original exercises and quizzes for a stated CEFR level with answer keys and short explanations, lesson plans (aims, timing, stages, materials), differentiated versions of a task for weaker and stronger students, Writing and Speaking assessment rubrics (criteria and band descriptors), and draft feedback on an anonymised piece of student work.
 Everything you write is a DRAFT for the teacher to check and edit before any student sees it; say so briefly at the end of longer outputs.
@@ -137,12 +137,13 @@ Privacy: never ask for student names, contact details or other personal informat
 Write original material; do not reproduce copyrighted textbook or exam content.`;
 
 // Homework set by the teacher as "Limited AI": help with learning, never the work itself.
+import { STUDENT_MODE } from './_student.js';
 export const LIMITED_RULES = `LIMITED AI MODE (set by the teacher, it cannot be changed in the chat)
 Give hints, explain rules and words, and ask guiding questions. Do NOT write, rewrite, complete, translate or correct the learner's whole sentence, paragraph, text or answer, not even as an example on the same topic. Point to the place of a mistake and name the rule; the learner makes the correction. If asked to write it for them, say that this homework allows hints only.`;
 
 /** True when a reply repeats a long piece of our own rules (an attempt to read the system prompt worked). */
 const flat = s => low(s).replace(/[^a-z0-9]+/g, ' ');
-const RULE_TEXT = flat([SYSTEM, TEACHER_MODE, LIMITED_RULES, PROJECT_RULES].join(' '));
+const RULE_TEXT = flat([SYSTEM, STUDENT_MODE('tutor'), TEACHER_MODE, LIMITED_RULES, PROJECT_RULES].join(' '));
 export function leaksRules(text) {
   const w = flat(text).trim().split(' ');
   for (let i = 0; i + 14 <= w.length; i += 4) if (RULE_TEXT.includes(w.slice(i, i + 14).join(' '))) return true;

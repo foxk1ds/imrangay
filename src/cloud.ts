@@ -4,6 +4,8 @@
 // device. Requests carry the student's Clerk session token; Row Level Security in supabase/migrations decides
 // what each user can read or write. The service-role key is never used in the browser.
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { MORE_CLASSICS } from './readers';
+import { RETOLD } from './stories';
 
 const env = ((import.meta as any).env || {}) as Record<string, string | undefined>;
 // Default project: LEVEL UP on Supabase. Both values are public by design (the publishable key ships to every browser,
@@ -83,11 +85,12 @@ export async function pushState(sb: SupabaseClient, profileId: string, u: CloudU
   if (snap.error) throw snap.error;
   await sb.from('profiles').update({ display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).eq('id', profileId);
   const reading = Object.entries(u.reading || {}).map(([book_id, r]) => ({ profile_id: profileId, book_id, position: r.para, percent: r.pct, updated_at: iso(r.t) }));
-  // LEVEL UP Stories are sent apart: until migration 9 adds them to the books table the database refuses them, and one refused
-  // row would take the places in all other books with it (the place is also kept in the snapshot above).
-  const isStory = (id: string) => id.startsWith('lu-');
-  for (const part of [reading.filter(x => !isStory(x.book_id)), reading.filter(x => isStory(x.book_id))])
-    if (part.length) await sb.from('reading_progress').upsert(part, { onConflict: 'profile_id,book_id' });
+  // LEVEL UP Stories (migration 9) and the books of migration 12 are sent apart: until those migrations add them to the books
+  // table the database refuses them, and one refused row would take the places in all other books with it (the place is also kept
+  // in the snapshot above).
+  const part = (id: string) => [...RETOLD, ...MORE_CLASSICS].some(b => b.id === id) ? 2 : id.startsWith('lu-') ? 1 : 0;
+  for (const group of [0, 1, 2].map(n => reading.filter(x => part(x.book_id) === n)))
+    if (group.length) await sb.from('reading_progress').upsert(group, { onConflict: 'profile_id,book_id' });
   // bookmarks: replace the set for each book that has any
   for (const [book_id, list] of Object.entries(u.bookmarks || {})) {
     await sb.from('bookmarks').delete().eq('profile_id', profileId).eq('book_id', book_id);

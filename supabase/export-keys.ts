@@ -6,13 +6,14 @@ import { ITEMS, LESSONS } from '../src/items';
 import { MOCK_EXAMS, questionsOf } from '../src/mockExams';
 import { AUTHENTIC } from '../src/listening/authentic';
 import { answerKey } from '../src/points';
+import { ALSO_RIGHT } from '../src/topics/alsoRight';
 import type { Topic, LevelMock } from '../src/topics/types';
 
 export interface KeyRow { id: string; kind: string; level: string; topic: string; accepted: string[]; xp: number }
 export async function allKeys(): Promise<KeyRow[]> {
   const rows: KeyRow[] = [], seen = new Set<string>();
   const add = (id: string, kind: string, level: string, topic: string, q: { answer: number | string[]; options?: string[] }, xp: number) => {
-    const accepted = [...new Set((typeof q.answer === 'number' ? [(q.options || [])[q.answer]] : q.answer).map(answerKey))].filter(Boolean);
+    const accepted = [...new Set((typeof q.answer === 'number' ? [(q.options || [])[q.answer]] : [...q.answer, ...(ALSO_RIGHT[id] || [])]).map(answerKey))].filter(Boolean);
     if (!accepted.length) throw new Error('no answer for ' + id);
     if (seen.has(id)) throw new Error('duplicate id ' + id);
     seen.add(id); rows.push({ id, kind, level, topic, accepted, xp });
