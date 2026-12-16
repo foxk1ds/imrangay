@@ -4,7 +4,7 @@ import { createHmac, createSign, generateKeyPairSync } from 'node:crypto';
 import { scrub, needsPerson, unsuitable } from '../api/_student.js';
 import { classify, finishReply, splitHtml } from '../api/_tutor.js';
 let pass = 0, fail = 0; const ok = (n: string, c: unknown, x: unknown = '') => { if (c) pass++; else { fail++; console.log('  ✗', n, JSON.stringify(x).slice(0, 300)); } };
-Object.assign(process.env, { OPENAI_API_KEY: 'test-only', AI_PROVIDER: 'openai', AI_STUDENTS: 'on', CLERK_SECRET_KEY: 'test-only', ASSISTANT_LIMIT_PER_HOUR: '5' });
+Object.assign(process.env, { OPENAI_API_KEY: 'test-only', AI_PROVIDER: 'openai', AI_STUDENTS: 'on', CLERK_SECRET_KEY: 'test-only', ASSISTANT_LIMIT_PER_HOUR: '5', ASSISTANT_LIMIT_PER_MINUTE: '50' }); // the per-minute limit (default 6) is checked in check-tutor.ts; here the hourly one is tested alone
 const ISSUER = 'https://warm-ray-7538.clerk.accounts.dev', SITE = 'https://lvlup.test';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 }), jwk = { ...(publicKey.export({ format: 'jwk' }) as any), kid: 'k', use: 'sig' };
 let paid = 0, keyReads = 0;

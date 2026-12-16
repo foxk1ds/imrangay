@@ -110,12 +110,12 @@ let rpc: any[] = [], dbSays: Record<string, any> = {}, openaiDown = false;
 const handler = (await import('../api/assistant.js')).default;
 
 let n = 0;
-async function ask(text: string, opts: { level?: any; reply?: string[]; auth?: boolean; role?: string | null; task?: any; assignment?: string; origin?: string | null; body?: any } = {}) {
+async function ask(text: string, opts: { user?: string; level?: any; reply?: string[]; auth?: boolean; role?: string | null; task?: any; assignment?: string; origin?: string | null; body?: any } = {}) {
   calls = []; rpc = []; script = opts.reply ? [...opts.reply] : [];
   const out: any = { code: 0, json: null, headers: {} };
   const res: any = { setHeader: (k: string, v: string) => { out.headers[k] = v; }, status(c: number) { out.code = c; return res; }, json(j: any) { out.json = j; return res; } };
   const headers: any = { host: 'lvlup.test', ...(opts.origin === null ? {} : { origin: opts.origin || 'https://lvlup.test' }) }; // browsers always send Origin with POST
-  if (opts.auth !== false) headers.authorization = 'Bearer ' + token('user_tutor_' + (++n), opts.role === undefined ? 'Teacher' : opts.role);
+  if (opts.auth !== false) headers.authorization = 'Bearer ' + token(opts.user || 'user_tutor_' + (++n), opts.role === undefined ? 'Teacher' : opts.role);
   await handler({ method: 'POST', headers, body: { messages: [{ role: 'user', text }], level: opts.level, task: opts.task, assignment: opts.assignment, ...opts.body } }, res);
   return { ...out, calls, rpc };
 }
@@ -170,8 +170,19 @@ r = await ask('Explain Present Perfect', { reply: ['We use the present perfect f
 check('a normal reply is not mistaken for the rules', /^We use the present perfect/.test(r.json.text));
 check('before migration 8 a teacher is still answered', r.code === 200 && r.rpc.some((x: any) => x.fn === 'ai_take'));
 dbSays = { ai_take: 'ok' }; r = await ask('Explain Present Perfect'); check('the request is counted before the model is called', r.code === 200 && r.rpc[0].args.p_tokens > 900);
-for (const [says, code, err] of [['user_limit', 429, 'user_day'], ['day_limit', 429, 'budget'], ['budget', 429, 'budget'], ['off', 503, 'not_configured'], ['down', 502, 'limits']] as const) {
+for (const [says, code, err] of [['user_limit', 429, 'user_day'], ['day_limit', 429, 'budget'], ['budget', 429, 'budget'], ['off', 503, 'paused'], ['down', 502, 'limits']] as const) {
   dbSays = { ai_take: says }; r = await ask('Explain Present Perfect'); check(`limit "${says}" → ${code}, model not called`, r.code === code && r.json.error === err && r.calls.length === 0, JSON.stringify(r.json)); }
+// Anti-automation: the 7th question within one minute from the same person is refused before anything is counted or sent.
+dbSays = { ai_take: 'ok' }; { const codes: number[] = []; let last: any; for (let i = 0; i < 7; i++) { last = await ask('Explain Present Perfect', { user: 'user_burst' }); codes.push(last.code); }
+  check('burst: 6 questions a minute are answered, the 7th gets 429 too_fast', codes.slice(0, 6).every(c => c === 200) && codes[6] === 429 && last.json.error === 'too_fast' && last.calls.length === 0 && last.rpc.length === 0, codes.join(',')); }
+r = await ask('Explain Present Perfect'); check('burst: another person is not affected', r.code === 200);
+// Emergency switch: AI_ENABLED=off stops everything before the provider and the database, for teachers and the status check too.
+process.env.AI_ENABLED = 'off';
+r = await ask('Explain Present Perfect'); check('AI_ENABLED=off: teacher gets 503 paused, nothing called or counted', r.code === 503 && r.json.error === 'paused' && r.calls.length === 0 && r.rpc.length === 0);
+r = await ask('status', { body: { status: true } }); check('AI_ENABLED=off: the status check reports paused', r.code === 503 && r.json.error === 'paused');
+process.env.AI_ENABLED = ' OFF '; r = await ask('Explain Present Perfect'); check('AI_ENABLED is read without case or spaces', r.json.error === 'paused');
+process.env.AI_ENABLED = 'on'; r = await ask('Explain Present Perfect'); check('AI_ENABLED=on: works again at once', r.code === 200);
+delete process.env.AI_ENABLED;
 dbSays = { ai_take: 'ok', ai_mode: 'allowed' };
 process.env.AI_STUDENTS = 'on'; r = await ask('Explain Present Perfect', { role: 'Student' });
 check('students stay out with Gemini even if the switch is on', r.code === 403 && r.calls.length === 0);

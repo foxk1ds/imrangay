@@ -1020,7 +1020,9 @@ Write one paragraph of your own text | Напиши один абзац свое
 Your question to the tutor | Твой вопрос помощнику | Көмекшіге сұрағың
 The AI model is not connected for students yet. | Модель ИИ для учеников пока не подключена. | ЖИ моделі оқушыларға әзірге қосылмаған.
 The AI model opens after the school records a parent’s permission. | Модель ИИ откроется, когда школа отметит разрешение родителя. | Мектеп ата-ананың рұқсатын белгілегеннен кейін ЖИ моделі ашылады.
-The AI limit for the whole school has been reached. | Лимит ИИ для всей школы исчерпан. | Бүкіл мектепке арналған ЖИ лимиті таусылды.
+The AI limit for the whole school has been reached. It starts again tomorrow or next month. | Лимит ИИ для всей школы исчерпан. Он снова откроется завтра или в следующем месяце. | Бүкіл мектепке арналған ЖИ лимиті таусылды. Ол ертең немесе келесі айда қайта ашылады.
+The school has paused the AI tutor for now. | Школа временно приостановила ИИ-репетитора. | Мектеп ЖИ-репетиторды уақытша тоқтатты.
+Please wait a minute before the next question. | Подожди минуту перед следующим вопросом. | Келесі сұрақ алдында бір минут күте тұр.
 You have sent a lot of questions this hour. | За этот час ты отправил(а) много вопросов. | Осы сағатта көп сұрақ жібердің.
 The AI service is busy now. | Сервис ИИ сейчас занят. | ЖИ сервисі қазір бос емес.
 The AI model did not answer this time. | Модель ИИ на этот раз не ответила. | ЖИ моделі бұл жолы жауап бермеді.

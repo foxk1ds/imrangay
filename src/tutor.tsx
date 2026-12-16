@@ -29,7 +29,8 @@ const WHY: Record<string, string> = {
   teachers_only: 'The school has not switched on the AI model for students yet.', students_off: 'The school administrator has turned AI off for students.', not_configured: 'The AI service is not set up on the server yet.',
   limits: 'The AI limits cannot be checked right now.', network: 'There is no connection to LEVEL UP.', sign_in: 'Please sign in again.',
   no_consent: 'The AI model opens after the school records a parent’s permission.', user_day: 'You have reached your limit of AI questions for today. It starts again tomorrow.',
-  budget: 'The AI limit for the whole school has been reached.', rate_limited: 'You have sent a lot of questions this hour.', quota: 'The AI service is busy now.'
+  budget: 'The AI limit for the whole school has been reached. It starts again tomorrow or next month.', rate_limited: 'You have sent a lot of questions this hour.', quota: 'The AI service is busy now.',
+  paused: 'The school has paused the AI tutor for now.', too_fast: 'Please wait a minute before the next question.'
 };
 const FROM: Record<From, string> = { ai: 'AI answer. It can be wrong: check with your teacher or a dictionary.', rules: 'Answer from the built-in rules, without AI', site: '' };
 
@@ -91,7 +92,7 @@ export function StudentTutor() {
     if ('text' in r) return add({ text: r.text, from: r.care ? 'site' : 'ai', note: r.mode === 'limited' ? 'Hints only: you have homework that limits AI.' : undefined });
     if (r.error === 'no_ai_for_this_task') return add({ text: 'Your teacher set this homework without AI. Do it yourself; you can ask your teacher for help.', from: 'site' });
     if (r.error === 'hints_only') return add({ text: 'I can explain and give hints, but I do not make whole pages or finished work for students.', from: 'site' });
-    if (!['quota', 'upstream', 'timeout', 'network', 'empty_reply', 'rate_limited'].includes(r.error)) setAvail(r.error);
+    if (!['quota', 'upstream', 'timeout', 'network', 'empty_reply', 'rate_limited', 'too_fast'].includes(r.error)) setAvail(r.error);
     add({ text: OFF, note: WHY[r.error] || 'The AI service did not answer this time. Please try again in a few minutes.', from: 'site' });
   }
   async function report(i: number) {

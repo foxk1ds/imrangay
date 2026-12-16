@@ -16,6 +16,11 @@ const LIMIT = Number(process.env.ASSISTANT_LIMIT_PER_HOUR || 30);
 // clearly unrelated requests are redirected without calling the model, the model's own off-topic marker becomes the same
 // redirect, and a reply that is not in English is regenerated once.
 const PROJECT_LIMIT = Number(process.env.ASSISTANT_PROJECT_LIMIT_PER_HOUR || 6);
+// Anti-automation: a person types at most a few questions a minute; a script sends many. Per server instance, like LIMIT;
+// the daily, school-wide and monthly limits in the database (migration 8) are the ones that hold across instances.
+const BURST = Number(process.env.ASSISTANT_LIMIT_PER_MINUTE || 6);
+// Emergency switch: AI_ENABLED=off in Vercel stops every AI request at once (no provider call, no database call).
+const paused = () => String(process.env.AI_ENABLED || '').trim().toLowerCase() === 'off';
 
 // ---------- Clerk session check (public JWKS, no secret key) ----------
 const b64url = s => Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
@@ -71,9 +76,9 @@ async function db(fn, args, token) {
 }
 
 // ---------- best-effort per-user rate limit (per server instance) ----------
-const hits = new Map(), projectHits = new Map();
-function allow(id, map = hits, limit = LIMIT) {
-  const now = Date.now(), list = (map.get(id) || []).filter(t => now - t < 3600e3);
+const hits = new Map(), projectHits = new Map(), minuteHits = new Map();
+function allow(id, map = hits, limit = LIMIT, windowMs = 3600e3) {
+  const now = Date.now(), list = (map.get(id) || []).filter(t => now - t < windowMs);
   if (list.length >= limit) { map.set(id, list); return false; }
   list.push(now); map.set(id, list); if (map.size > 5000) map.clear(); return true;
 }
@@ -96,6 +101,7 @@ ${open ? 'The task is NOT answered yet: do not reveal or confirm the correct opt
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'method' }); }
+  if (paused()) return res.status(503).json({ error: 'paused' });
   const providers = chain();
   if (!providers.length) return res.status(503).json({ error: 'not_configured' });
   const origin = req.headers.origin || '';
@@ -123,6 +129,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ready: true });
     } catch { return res.status(502).json({ error: 'limits' }); }
   }
+  if (!allow(user, minuteHits, BURST, 60e3)) return res.status(429).json({ error: 'too_fast' });
   if (!allow(user)) return res.status(429).json({ error: 'rate_limited' });
 
   const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-MAX_MSGS)
@@ -158,7 +165,7 @@ export default async function handler(req, res) {
     if (mode === 'none') return res.status(403).json({ error: 'no_ai_for_this_task' });
     const took = await db('ai_take', cost, token);
     if (took === undefined) { if (!staff) return res.status(503).json({ error: 'not_configured' }); } // before migration 8 only the hourly counter above applies
-    else if (took !== 'ok') return res.status(took === 'off' ? 503 : 429).json({ error: took === 'off' ? 'not_configured' : took === 'user_limit' ? 'user_day' : 'budget' });
+    else if (took !== 'ok') return res.status(took === 'off' ? 503 : 429).json({ error: took === 'off' ? 'paused' : took === 'user_limit' ? 'user_day' : 'budget' });
   } catch (e) { console.warn('assistant: limits could not be checked', e && e.name); return res.status(502).json({ error: 'limits' }); } // never call a paid service uncounted
 
   const block = taskBlock(body.task);
