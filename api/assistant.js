@@ -111,9 +111,20 @@ export default async function handler(req, res) {
   if (!staff && role !== 'Student') return res.status(403).json({ error: 'teachers_only' });
   if (!staff && !studentsOn(providers)) return res.status(403).json({ error: 'teachers_only' });
   const user = claims.sub;
+  const body = (typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body) || {};
+  // Status check when the tutor opens: is the model really available to this person? Nothing goes to the provider and
+  // nothing is counted, so the screen can say honestly that the tutor is unavailable instead of answering with templates.
+  if (body.status === true) {
+    if (staff) return res.status(200).json({ ready: true });
+    try {
+      const m = await db('ai_mode', { p_assignment: null }, token);
+      if (m === undefined) return res.status(503).json({ error: 'not_configured' }); // migration 8 is needed for the limits
+      if (m === 'off' || m === 'no_consent') return res.status(403).json({ error: m === 'off' ? 'students_off' : 'no_consent' });
+      return res.status(200).json({ ready: true });
+    } catch { return res.status(502).json({ error: 'limits' }); }
+  }
   if (!allow(user)) return res.status(429).json({ error: 'rate_limited' });
 
-  const body = (typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body); } catch { return {}; } })() : req.body) || {};
   const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-MAX_MSGS)
     .map(m => ({ role: m && m.role === 'model' ? 'model' : 'user', text: clean(m && m.text, MAX_CHARS).trim() })).filter(m => m.text);
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return res.status(400).json({ error: 'empty' });
@@ -136,7 +147,7 @@ export default async function handler(req, res) {
 
   // The database decides the homework rule (No AI / Limited / Allowed) and counts the request; the browser cannot choose either.
   let mode = 'allowed';
-  const maxTokens = project ? 12000 : staff ? 900 : 500;
+  const maxTokens = project ? 12000 : staff ? 900 : 700; // Russian needs more tokens per word than English
   const roleRules = staff ? TEACHER_MODE : STUDENT_MODE(helpKind(body.help)) + '\n' + levelNote(body.level);
   const cost = { p_tokens: Math.ceil((SYSTEM.length + roleRules.length + msgs.reduce((a, x) => a + x.text.length, 0)) / 3) + maxTokens };
   try {
@@ -165,9 +176,9 @@ export default async function handler(req, res) {
   }
   try {
     let out = await ask(system);
-    // English-only rule: if the reply is mostly Russian/Kazakh, ask once more with a stricter instruction.
-    // The second question is counted too, so the monthly limit stays an upper estimate of the real use.
-    if (out.status === 200 && out.text && cyrillicShare(out.text) > 0.4 && ['ok', undefined].includes(await db('ai_take', cost, token)))
+    // Language rule: a learner who wrote in English gets an English reply. Questions in Russian or Kazakh may be explained in
+    // that language. If an English question got a mostly Cyrillic reply, ask once more; the second question is counted too.
+    if (out.status === 200 && out.text && cyrillicShare(last) < 0.2 && cyrillicShare(out.text) > 0.4 && ['ok', undefined].includes(await db('ai_take', cost, token)))
       out = await ask(system + '\n\nIMPORTANT: Your previous reply was not in English. Write the whole reply in English only.');
     if (out.status === 429) return res.status(429).json({ error: 'quota' });
     if (out.status !== 200) return res.status(502).json({ error: 'upstream' }); // the cause stays in the server log

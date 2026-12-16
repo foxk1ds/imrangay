@@ -1016,7 +1016,7 @@ Write your sentence and what confuses you | Напиши своё предлож
 Write one to five English words | Напиши от одного до пяти английских слов | Бір-бес ағылшын сөзін жаз
 Write the difficult sentence from your text | Напиши трудное предложение из текста | Мәтіндегі қиын сөйлемді жаз
 Write one paragraph of your own text | Напиши один абзац своего текста | Өз мәтініңнің бір абзацын жаз
-. Answers are in simple English. | . Ответы — на простом английском. | . Жауаптар қарапайым ағылшын тілінде.
+. Write in English or Russian. | . Пишите по-английски или по-русски. | . Ағылшынша немесе орысша жазыңыз.
 Your question to the tutor | Твой вопрос помощнику | Көмекшіге сұрағың
 The AI model is not connected for students yet. | Модель ИИ для учеников пока не подключена. | ЖИ моделі оқушыларға әзірге қосылмаған.
 The AI model opens after the school records a parent’s permission. | Модель ИИ откроется, когда школа отметит разрешение родителя. | Мектеп ата-ананың рұқсатын белгілегеннен кейін ЖИ моделі ашылады.
@@ -1050,5 +1050,16 @@ Permission for the AI tutor: {} | Разрешение на ИИ-помощни�
 Student AI settings changed | Изменены настройки ИИ для учеников | Оқушыларға арналған ЖИ баптаулары өзгертілді
 Permission for the AI tutor recorded | Отмечено разрешение на ИИ-помощника | ЖИ көмекшісіне рұқсат белгіленді
 Permission for the AI tutor withdrawn | Отозвано разрешение на ИИ-помощника | ЖИ көмекшісіне рұқсат қайтарып алынды
+The AI tutor is temporarily unavailable. | ИИ-помощник временно недоступен. | ЖИ көмекшісі уақытша қолжетімсіз.
+The school has not switched on the AI model for students yet. | Школа ещё не включила модель ИИ для учеников. | Мектеп оқушыларға арналған ЖИ моделін әлі қоспаған.
+The school administrator has turned AI off for students. | Администратор школы выключил ИИ для учеников. | Мектеп әкімшісі оқушыларға ЖИ-ді өшірді.
+The AI service is not set up on the server yet. | Сервис ИИ ещё не настроен на сервере. | ЖИ қызметі серверде әлі бапталмаған.
+The AI limits cannot be checked right now. | Сейчас не удаётся проверить лимиты ИИ. | Қазір ЖИ шектеулерін тексеру мүмкін емес.
+There is no connection to LEVEL UP. | Нет связи с LEVEL UP. | LEVEL UP-пен байланыс жоқ.
+Please sign in again. | Пожалуйста, войдите снова. | Қайта кіріңіз.
+Please try again later. | Попробуйте позже. | Кейінірек қайталап көріңіз.
+The AI service did not answer this time. Please try again in a few minutes. | Сервис ИИ сейчас не ответил. Попробуйте через несколько минут. | ЖИ қызметі бұл жолы жауап бермеді. Бірнеше минуттан кейін қайталап көріңіз.
+You can still use the lessons, Review and the Library. | Уроки, повторение и библиотека работают как обычно. | Сабақтар, қайталау және кітапхана әдеттегідей жұмыс істейді.
+Study Plan | План занятий | Оқу жоспары
 `;
 export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE].join('\n');

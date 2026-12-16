@@ -5,7 +5,7 @@ import type { ReaderBook } from './readers';
 
 const LICENSE = 'Original text written for LEVEL UP with AI help. Free for learners. Not yet reviewed by an English teacher.';
 const story = (id: string, title: string, level: 'A1' | 'A2', words: number, about: string): ReaderBook => ({
-  id, title, author: 'LEVEL UP Stories', level, category: 'Short story', language: 'English', format: 'text', file: `/books/${id}.txt`, cover: `/covers/${id}.svg`,
+  id, title, author: 'LEVEL UP Stories', level, category: 'Short story', language: 'English', format: 'text', file: `/books/${id}.txt`, cover: `/covers/v2/${id}.svg`,
   words, year: 2026, about, source: '', license: LICENSE });
 export const STORIES: ReaderBook[] = [
   story('lu-new-school', 'The Red Apple', 'A1', 383, 'Dana has her first day at a new school and shares her lunch. Present simple, school words, numbers.'),
@@ -19,7 +19,7 @@ export const STORIES: ReaderBook[] = [
 // Our own short versions in easy English. Only the plots come from the originals (public domain, authors died more than 70 years
 // ago); no modern adaptation was used or copied. The full originals stand in the library at their own levels.
 const retold = (id: string, title: string, by: string, level: 'A1' | 'A2' | 'B1', words: number, year: number, about: string): ReaderBook => ({
-  id, title: title + ' (easy English)', author: `${by}, retold by LEVEL UP`, level, category: 'Easy classic', language: 'English', format: 'text', file: `/books/${id}.txt`, cover: `/covers/${id}.svg`,
+  id, title: title + ' (easy English)', author: `${by}, retold by LEVEL UP`, level, category: 'Easy classic', language: 'English', format: 'text', file: `/books/${id}.txt`, cover: `/covers/v2/${id}.svg`,
   words, year, about, source: '', license: `Short version of “${title}” by ${by} (public domain), written for LEVEL UP with AI help. Not yet reviewed by an English teacher.` });
 export const RETOLD: ReaderBook[] = [
   retold('lu-happy-prince', 'The Happy Prince', 'Oscar Wilde', 'A1', 527, 1888, 'A statue and a small bird help the poor people of a city. A sad and kind story. Present simple.'),

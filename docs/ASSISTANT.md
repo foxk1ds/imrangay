@@ -6,12 +6,22 @@ default and the only one tested with a real key. OpenAI and Anthropic are writte
 ## Who can use it
 * **Teachers and administrators.** The role comes from the signed session claim `levelup_role`; everyone else gets 403.
 * **Students: the window "English tutor" (`src/tutor.tsx`).** The school allowed it in December 2026. The model answers a student only when
-  all of this is true; otherwise the same window answers from the built-in rules and says why:
+  all of this is true; otherwise the window says honestly that the tutor is temporarily unavailable and why (since 2026-12 it no
+  longer answers ordinary questions from templates). Safety answers (111/112, unsuitable topics) still work without the model:
   1. `AI_STUDENTS=on`, or the setting is empty and the site is a Vercel **Preview**;
   2. every provider in use accepts people under 18. The Gemini API terms do not, so with Gemini students never reach the model;
   3. migrations 8 and 13 are installed and the administrator has not switched student AI off;
   4. the school has recorded a parent's paper permission for the AI tutor (**Classes → Class report**);
   5. the homework allows it. Before live use a lawyer must confirm the data transfer abroad.
+
+## Language
+The tutor answers in the language of the question: a question in English gets an English answer (practice); a question in Russian
+or Kazakh gets the explanation in that language, with every example and correction in English. If an English question gets a mostly
+Cyrillic reply, the server asks the model once more (this second request is counted too).
+
+## Status check
+When the window opens, the browser sends `{ "status": true }`. The server checks sign-in, role, `AI_STUDENTS`, the provider and the
+database rule (`ai_mode`) and answers `{ ready: true }` or the reason. Nothing is sent to the AI service and nothing is counted.
 
 ## What the student tutor does and does not do
 It explains grammar, mistakes and words and helps with reading and writing at the student's level. It does not write finished homework,
@@ -31,6 +41,9 @@ This controls only the LEVEL UP assistant. It cannot detect or stop other AI too
 * Per person per hour, in the memory of one server instance: `ASSISTANT_LIMIT_PER_HOUR` (30), `ASSISTANT_PROJECT_LIMIT_PER_HOUR` (6).
 * With migration 8: per person per day, for everyone per day, tokens per month. They are kept in the database, survive a
   restart, and the administrator changes them on the Administration page. If they cannot be checked, the model is not called.
+* Defaults in the database (migration 8): 40 questions per student per day, 800 for the whole school per day, 5 million tokens per
+  month. One student question costs about 2 500–3 500 tokens, so 5 million is only about 1 700 questions a month: for 600–700
+  students raise it (for example 15 per student per day, 4 000 per school per day, 250 million tokens per month ≈ $35–40 with a small model).
 * Not built: e-mail alerts. Set a spending limit and an alert in the provider's own account as well.
 
 ## Settings (server environment only)
@@ -48,6 +61,11 @@ If `GEMINI_MODEL` is already set on Vercel, that value wins over the new default
 Exercise text is sent inside an `<exercise>` block in the user part, never in the rules; it cannot close the block. Replies that
 repeat the hidden rules are replaced. The assistant has no tools and no access to grades, classes or other people's data.
 HTML pages it writes are shown without scripts. `npm run test:tutor` checks this with a fake model; a real model can still be fooled.
+
+## Quality check with the real model
+`scripts/check-tutor-quality.mts` sends 18 school questions (Present Perfect, conditionals, passive, reported speech, articles,
+prepositions, vocabulary, reading, writing; English and Russian) with the same rules as the server and writes the answers to
+`tutor-quality-<date>.md` for a teacher to grade. It needs a key in the shell and costs about $0.01. It is not part of `npm test`.
 
 ## Before changing the provider: evaluation
 1. Use a test key with a small spending limit. No student data.

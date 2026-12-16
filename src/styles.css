@@ -1651,3 +1651,19 @@ button.who-n:hover, button.who-n[aria-current="page"] { background: var(--chrome
 }
 /* a long label ("Deadline passed · …") wraps on a narrow phone instead of widening the page */
 @media (max-width: 480px) { .pill { white-space: normal; max-width: 100%; } }
+
+/* Library covers 2026-12: one editorial system. Online books use the SVG covers in /covers/v2 (scripts/make-covers.mts);
+   textbook study plans draw the same layout in CSS: cream page, a level-coloured band, a serif title and a "Study Plan" mark. */
+.book-cover:not(.book-cover-img) { --bc: #3E5C7E; background: #F5F0E6; color: #1A2240; padding: 0 12px 12px 18px; justify-content: flex-start; gap: 6px; box-shadow: 0 2px 8px rgba(20, 28, 54, .14); }
+.book-cover:not(.book-cover-img)::after { display: none; }
+.book-cover:not(.book-cover-img)::before { background: rgba(0,0,0,.1); }
+.book-cover[data-l='A1'] { --bc: #4F6F5B; } .book-cover[data-l='A2'] { --bc: #2F6B6A; } .book-cover[data-l='B1'] { --bc: #3E5C7E; }
+.book-cover[data-l='B2'] { --bc: #2C3F66; } .book-cover[data-l='C1'] { --bc: #5E3A4C; } .book-cover[data-l='C2'] { --bc: #2E3140; }
+.book-cover-band { display: flex; align-items: center; justify-content: center; height: 38%; margin: 0 -12px 4px -18px; background: var(--bc); position: relative; z-index: 1; }
+.book-cover-mark { border: 1.5px solid rgba(245, 240, 230, .8); color: #F5F0E6; border-radius: 3px; padding: 3px 8px; font-size: .625rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.book-cover:not(.book-cover-img) .book-cover-top { color: var(--bc); font-weight: 700; opacity: 1; }
+.book-cover:not(.book-cover-img) .book-cover-title { font-family: Georgia, 'Times New Roman', 'Noto Serif', serif; color: #1A2240; }
+.book-cover:not(.book-cover-img) .book-cover-foot { margin-top: auto; color: #4A5068; opacity: 1; }
+.book-cover:not(.book-cover-img) .book-cover-lvl { background: var(--bc); color: #fff; }
+.book-cover-img { background: #F5F0E6; }
+.tutor-off { display: flex; gap: 8px; align-items: flex-start; margin: 8px 12px 0; padding: 8px 10px; border-radius: 8px; background: #FBEDE8; color: #6B2E22; }

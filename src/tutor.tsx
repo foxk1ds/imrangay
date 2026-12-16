@@ -1,8 +1,9 @@
 // LEVEL UP · the English tutor for students. The server (api/assistant.js) decides whether a student may use the AI model, which
 // homework rule applies and how many questions are left. When the model is not available the same window answers from the
 // built-in rules and dictionary, and every answer says where it came from. Chats are not saved by LEVEL UP.
+// 2026-12: no template answers in place of the model. When the model is not available the window says so honestly.
 import React, { useEffect, useRef, useState } from 'react';
-import { useApp, useSessionIfClerk, Btn, Ic, TutorButton, assistantReply, localOnlyReply, type AiCtx, type AiReply } from './app';
+import { useApp, useSessionIfClerk, Btn, Ic, TutorButton, localOnlyReply, type AiCtx, type AiReply } from './app';
 import { CLOUD_ON, cloudClient } from './cloud';
 import { CLERK_ON } from './clerk';
 import { act } from './schoolExtra';
@@ -25,12 +26,23 @@ const KINDS: [string, string, string, string[]][] = [
 type From = 'ai' | 'rules' | 'site';
 interface Msg { me?: boolean; text: string; from?: From; note?: string; goto?: AiReply['goto']; sent?: 'ok' | 'no' }
 const WHY: Record<string, string> = {
-  teachers_only: 'The AI model is not connected for students yet.', students_off: 'The AI model is not connected for students yet.', not_configured: 'The AI model is not connected for students yet.',
+  teachers_only: 'The school has not switched on the AI model for students yet.', students_off: 'The school administrator has turned AI off for students.', not_configured: 'The AI service is not set up on the server yet.',
+  limits: 'The AI limits cannot be checked right now.', network: 'There is no connection to LEVEL UP.', sign_in: 'Please sign in again.',
   no_consent: 'The AI model opens after the school records a parent’s permission.', user_day: 'You have reached your limit of AI questions for today. It starts again tomorrow.',
   budget: 'The AI limit for the whole school has been reached.', rate_limited: 'You have sent a lot of questions this hour.', quota: 'The AI service is busy now.'
 };
 const FROM: Record<From, string> = { ai: 'AI answer. It can be wrong: check with your teacher or a dictionary.', rules: 'Answer from the built-in rules, without AI', site: '' };
 
+const OFF = 'The AI tutor is temporarily unavailable.';
+/** Asks the server whether the model is available to this person now. Nothing is sent to the AI service. */
+async function checkServer(): Promise<string> {
+  try {
+    const clerk = (window as any).Clerk, token = clerk && clerk.session ? await clerk.session.getToken() : null; if (!token) return 'sign_in';
+    const r = await fetch('/api/assistant', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ status: true }) });
+    const j = await r.json().catch(() => null);
+    return r.ok && j && j.ready ? 'ok' : (j && j.error) || 'http_' + r.status;
+  } catch (e) { return 'network'; }
+}
 async function askServer(body: object): Promise<{ text: string; care?: boolean; mode?: string } | { error: string }> {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
   try {
@@ -45,10 +57,12 @@ export function StudentTutor() {
   const { ctx, go, me } = useApp() as { ctx: AiCtx; go: (tab: string) => void; me: any }, { session } = useSessionIfClerk();
   const [open, setOpen] = useState(false), [kind, setKind] = useState('tutor'), [task, setTask] = useState<TutorTask | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]), [val, setVal] = useState(''), [busy, setBusy] = useState(false);
+  const [avail, setAvail] = useState(''); // '' checking · 'ok' · the reason it is unavailable
   const key = 'levelup-tutor-ok-v1-' + me.id; // removed at sign-out (device.ts)
   const [ready, setReady] = useState(() => { try { return localStorage.getItem(key) === '1'; } catch (e) { return false; } });
   const start = () => { try { localStorage.setItem(key, '1'); } catch (e) { /* storage blocked: shown again next time */ } setReady(true); };
   const body = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (open && ready) { setAvail(''); checkServer().then(setAvail); } }, [open, ready]); // asked again each time the window opens
   useEffect(() => { if (body.current) body.current.scrollTop = body.current.scrollHeight; }, [msgs, open, busy]);
   useEffect(() => {
     const show = (e: Event) => { setTask((e as CustomEvent<TutorTask>).detail); setKind('tutor'); setMsgs([]); setOpen(true); };
@@ -66,6 +80,9 @@ export function StudentTutor() {
     if (classify(text) === 'blocked') return add({ text: REDIRECT, from: 'site' });
     const own = localOnlyReply(text, ctx); if (own) return add({ ...own, from: 'rules' });
     setBusy(true);
+    // Safety answers above never need the model. For a real question, ask the server again if the model was unavailable:
+    // the school may have switched it on (or recorded a permission) since the window opened.
+    if (avail && avail !== 'ok') { const st = await checkServer(); setAvail(st); if (st !== 'ok') return add({ text: OFF, note: WHY[st] || 'Please try again later.', from: 'site' }); }
     const it = ctx.item, r = await askServer({
       messages: before.filter(m => m.me || m.from === 'ai').slice(-6).map(m => ({ role: m.me ? 'user' : 'model', text: m.text })).concat([{ role: 'user', text }]),
       help: kind, level: me.placed ? me.level : null, names: [me.name], assignment: task ? task.id : undefined,
@@ -74,9 +91,8 @@ export function StudentTutor() {
     if ('text' in r) return add({ text: r.text, from: r.care ? 'site' : 'ai', note: r.mode === 'limited' ? 'Hints only: you have homework that limits AI.' : undefined });
     if (r.error === 'no_ai_for_this_task') return add({ text: 'Your teacher set this homework without AI. Do it yourself; you can ask your teacher for help.', from: 'site' });
     if (r.error === 'hints_only') return add({ text: 'I can explain and give hints, but I do not make whole pages or finished work for students.', from: 'site' });
-    const note = WHY[r.error] || 'The AI model did not answer this time.';
-    if (/[Ѐ-ӿ]/.test(text)) return add({ text: 'Without the AI model I understand only questions in English, for example: Explain Present Perfect.', from: 'site', note });
-    add({ ...assistantReply(text, ctx), from: 'rules', note });
+    if (!['quota', 'upstream', 'timeout', 'network', 'empty_reply', 'rate_limited'].includes(r.error)) setAvail(r.error);
+    add({ text: OFF, note: WHY[r.error] || 'The AI service did not answer this time. Please try again in a few minutes.', from: 'site' });
   }
   async function report(i: number) {
     let sent: Msg['sent'] = 'no';
@@ -100,10 +116,11 @@ export function StudentTutor() {
         </ul><div><Btn kind="p" onClick={start}>I understand</Btn></div></div> : <>
         {task && <div className="tutor-task small"><span className="min-w-0"><b>Homework:</b> <span translate="no">{task.title}</span> <span className="pill">{task.policy === 'limited' ? 'Limited AI' : 'AI allowed'}</span></span><button className="link" onClick={() => { setTask(null); setMsgs([]); }}>Leave homework</button></div>}
         <div className="ai-chips tutor-kinds" role="group" aria-label="What do you need help with?">{KINDS.map(([k, t]) => <button key={k} className={'chip' + (k === kind ? ' on' : '')} aria-pressed={k === kind} onClick={() => setKind(k)}>{t}</button>)}</div>
+        {avail && avail !== 'ok' && <div className="tutor-off small" role="status"><Ic n="warn" s={16} /><span className="flex flex-col"><b>{OFF}</b><span>{WHY[avail] || 'Please try again later.'}</span><span>You can still use the lessons, Review and the Library.</span></span></div>}
         <div className="ai-body" ref={body} aria-live="polite">
-          {!msgs.length && <><p className="muted small">{K[2]}. Answers are in simple English.</p>{K[3].map(q => <button key={q} className="chip tutor-try" lang="en" onClick={() => send(q)}>{q}</button>)}</>}
+          {!msgs.length && <><p className="muted small">{K[2]}. Write in English or Russian.</p>{K[3].map(q => <button key={q} className="chip tutor-try" lang="en" onClick={() => send(q)}>{q}</button>)}</>}
           {msgs.map((m, i) => m.me ? <div key={i} className="ai-m me" translate="no">{m.text}</div> : <div key={i} className="tutor-answer">
-            <div className="ai-m ai" lang={m.from === 'site' ? undefined : 'en'}>{m.text}</div>
+            <div className="ai-m ai" lang={m.from !== 'site' && !/[Ѐ-ӿ]/.test(m.text) ? 'en' : undefined}>{m.text}</div>
             {m.goto && <button className="link small" onClick={() => { go(m.goto!.tab); setOpen(false); }}>{m.goto.label}</button>}
             {m.note && <span className="muted tiny">{m.note}</span>}
             {m.from && FROM[m.from] && <span className="muted tiny">{FROM[m.from]}</span>}

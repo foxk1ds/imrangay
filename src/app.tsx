@@ -6703,6 +6703,7 @@ const BOOK_LEVEL_TITLE: Record<Level, string> = { A1: 'Beginner', A2: 'Elementar
 function BookCover({ b, big = false }: { b: Book; big?: boolean }) {
   return (
     <div className={'book-cover' + (big ? ' big' : '')} data-l={b.level} aria-hidden="true">
+      <span className="book-cover-band"><span className="book-cover-mark">Study Plan</span></span>
       <span className="book-cover-top">{b.kind}</span>
       <b className="book-cover-title">{b.title}</b>
       <span className="book-cover-foot"><span>{b.author ? b.author.split(',')[0] : b.publisher || ''}</span><span className="book-cover-lvl">{b.band}</span></span>
@@ -6809,7 +6810,7 @@ function ReaderCard({ b, onOpen }: { b: ReaderBook; onOpen: () => void }) {
   const r = (me.reading || {})[b.id];
   return (
     <button className="book-card" onClick={onOpen} aria-label={`Read ${b.title}`}>
-      <span className="book-cover book-cover-img" aria-hidden="true"><img src={b.cover} alt="" loading="lazy" /><span className="book-cover-lvl">{b.level}</span>{r && <span className="book-cover-read">{Math.round(r.pct * 100)}%</span>}</span>
+      <span className="book-cover book-cover-img" aria-hidden="true"><img src={b.cover} alt="" loading="lazy" /><span className="book-cover-lvl sr-only">{b.level}</span>{r && <span className="book-cover-read">{Math.round(r.pct * 100)}%</span>}</span>
       <b className="small book-card-title">{b.title}</b>
       <span className="muted tiny">{b.category} · {b.words < 1000 ? `${b.words} words` : `${Math.round(b.words / 1000)}k words`}</span>
       <Bar v={r ? Math.round(r.pct * 100) : 0} max={100} />

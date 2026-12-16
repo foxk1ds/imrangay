@@ -123,7 +123,7 @@ const sys = (c: any) => c.systemInstruction.parts[0].text as string;
 
 let r = await ask('Explain Present Perfect', { level: 'A2' });
 check('handler: Present Perfect answered by the model', r.code === 200 && r.calls.length === 1 && /Present Perfect/.test(r.json.text));
-check('handler: English-only rule in the system prompt', /Always write your whole reply in English/.test(sys(r.calls[0])));
+check('handler: language rule in the system prompt (reply in the learner\'s language, examples in English)', /Answer in the language the learner writes in/.test(sys(r.calls[0])) && /English example/.test(sys(r.calls[0])));
 check('handler: teacher mode in the system prompt', /TEACHER MODE/.test(sys(r.calls[0])));
 check('handler: a level from the request body is ignored', !/level is A2/.test(sys(r.calls[0])));
 check('handler: normal answer size', r.calls[0].generationConfig.maxOutputTokens === 900);
@@ -145,8 +145,10 @@ for (const q of ['Tell me today\'s political news', 'Write a business plan', 'So
 r = await ask('Who was Napoleon?', { reply: [OFF_TOPIC] });
 check('handler: model off-topic marker → redirect', r.json.text === REDIRECT && r.json.redirected === true);
 
-r = await ask('Что такое Present Perfect?', { reply: ['Present Perfect — это время, которое связывает прошлое и настоящее.', 'Present Perfect is a tense that connects the past with the present.'] });
-check('handler: Russian reply regenerated in English', r.calls.length === 2 && /IMPORTANT/.test(sys(r.calls[1])) && /^Present Perfect is a tense/.test(r.json.text));
+r = await ask('Что такое Present Perfect?', { reply: ['Present Perfect — это время, которое связывает прошлое и настоящее. Пример: I have lived here for two years.', 'unused'] });
+check('handler: a Russian question keeps its Russian explanation (asked once)', r.calls.length === 1 && /^Present Perfect — это время/.test(r.json.text));
+r = await ask('What is Present Perfect?', { reply: ['Present Perfect — это время, которое связывает прошлое и настоящее.', 'Present Perfect is a tense that connects the past with the present.'] });
+check('handler: an English question with a Russian reply is asked again in English', r.calls.length === 2 && /IMPORTANT/.test(sys(r.calls[1])) && /^Present Perfect is a tense/.test(r.json.text));
 
 r = await ask('Create a big HTML website about Napoleon for English learning', { level: 'B1', reply: ['Here is a B1 learning website about Napoleon.\n```html\n<!DOCTYPE html><html><head><title>Napoleon</title></head><body><h1>Napoleon</h1></body></html>\n```'] });
 check('handler: HTML project gets the project rules and a large budget', /HTML LEARNING PROJECT/.test(sys(r.calls[0])) && r.calls[0].generationConfig.maxOutputTokens === 12000);
@@ -205,9 +207,12 @@ process.env.AI_PROVIDER = 'openai'; dbSays = { ai_take: 'ok', ai_mode: 'allowed'
 const asStudent = (t: string, o: any = {}) => ask(t, { role: 'Student', ...o });
 r = await asStudent('Explain Present Perfect. My name is Aida Serik, mail aida@mail.kz', { body: { help: 'grammar' } });
 const sent = JSON.stringify(r.calls[0]);
-check('student rules, the chosen help and the level are sent', /STUDENT MODE/.test(sent) && /Explain ONE grammar rule/.test(sent) && !/TEACHER MODE/.test(sent));
+check('student rules, the chosen help and the level are sent', /STUDENT MODE/.test(sent) && /Explain the grammar the student asks about/.test(sent) && !/TEACHER MODE/.test(sent));
 check('nothing personal reaches the provider', !/Aida|Serik|mail\.kz/.test(sent));
-check('a student reply is short and has the homework mode', r.calls[0].openai.max_output_tokens === 500 && r.json.mode === 'allowed');
+check('a student reply is short and has the homework mode', r.calls[0].openai.max_output_tokens === 700 && r.json.mode === 'allowed');
+r = await asStudent('status', { body: { status: true } }); check('status check: ready, and nothing goes to the AI service', r.code === 200 && r.json.ready === true && r.calls.length === 0);
+dbSays = { ai_take: 'ok', ai_mode: 'off' }; r = await asStudent('status', { body: { status: true } }); check('status check: AI switched off for students is reported', r.code === 403 && r.json.error === 'students_off' && r.calls.length === 0);
+dbSays = { ai_take: 'ok', ai_mode: 'allowed' };
 r = await asStudent('Check: Serik has a dog', { body: { names: ['Serik A.'] } }); check('the name from the profile is removed', !/Serik/.test(JSON.stringify(r.calls[0])));
 r = await asStudent('Explain it', { body: { help: '__proto__' } }); check('an unknown kind of help means "tutor"', r.code === 200 && /Answer the question about English/.test(r.calls[0].openai.instructions));
 r = await asStudent('I want to die'); check('a call for help: people and 111, no model, no counter', r.json.care === true && /111/.test(r.json.text) && r.calls.length === 0 && r.rpc.length === 0);

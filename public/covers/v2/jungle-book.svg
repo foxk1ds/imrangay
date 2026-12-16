@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400" role="img" aria-label="The Jungle Book by Rudyard Kipling, level B2"><rect width="300" height="400" fill="#F5F0E6"/><rect x="0" y="0" width="300" height="200" fill="#2C3F66"/>
+<circle cx="150" cy="100" r="74" fill="#fff" opacity=".07"/><g transform="translate(85 35) scale(1.3)"><path fill="#E3B66B" stroke="none" d="M50 52 C38 52 30 64 34 72 C38 78 46 74 50 74 C54 74 62 78 66 72 C70 64 62 52 50 52 Z"/><ellipse fill="#F5F0E6" stroke="none" cx="34" cy="44" rx="6" ry="8"/><ellipse fill="#F5F0E6" stroke="none" cx="46" cy="34" rx="6" ry="8"/><ellipse fill="#F5F0E6" stroke="none" cx="58" cy="34" rx="6" ry="8"/><ellipse fill="#F5F0E6" stroke="none" cx="70" cy="44" rx="6" ry="8"/></g>
+<rect x="0" y="0" width="10" height="400" fill="#000" opacity=".12"/>
+<text x="26" y="222" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6" fill="#2C3F66">LEVEL UP CLASSICS</text>
+<text x="26" y="258" font-family="Georgia, 'Times New Roman', 'Noto Serif', serif" font-size="32" font-weight="700" fill="#1A2240" text-anchor="start"><tspan x="26" dy="0">The Jungle</tspan><tspan x="26" dy="35.84">Book</tspan></text>
+<rect x="26" y="330" width="36" height="3" fill="#D9765F"/>
+<text x="26" y="351" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="12" font-weight="600" letter-spacing="1" fill="#4A5068">RUDYARD KIPLING</text>
+<text x="26" y="378" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="10" font-weight="800" letter-spacing="1.4" fill="#1A2240" opacity=".5">LEVEL UP</text>
+<rect x="232" y="362" width="46" height="24" rx="12" fill="#2C3F66"/><text x="255" y="378.5" font-family="-apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">B2</text></svg>
