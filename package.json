@@ -17,7 +17,7 @@
     "test:db": "node supabase/tests/rls.test.mjs",
     "test:school": "node supabase/tests/school.test.mjs",
     "db:seed": "tsx supabase/export-seed.ts",
-    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:headers && npm run test:export && npm run test:books && npm run test:covers && npm run test:grammar && npm run test:i18n && npm run test:oauth && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school && npm run test:hardening && npm run test:restore && npm run test:attack && npm run test:student-ai && npm run test:preflight && npm run test:quota && npm run test:api-attacks && npm run test:pilot",
+    "test": "npm run test:content && npm run test:british && npm run test:vocab && npm run test:access && npm run test:keys && npm run test:school-client && npm run test:tutor && npm run test:device && npm run test:teachers && npm run test:headers && npm run test:export && npm run test:books && npm run test:covers && npm run test:grammar && npm run test:i18n && npm run test:oauth && npm run test:topics && npm run test:placement && npm run test:db && npm run test:school && npm run test:hardening && npm run test:restore && npm run test:attack && npm run test:student-ai && npm run test:preflight && npm run test:quota && npm run test:api-attacks && npm run test:pilot && npm run test:support && npm run test:results",
     "test:british": "tsx scripts/check-british.ts",
     "test:vocab": "tsx scripts/check-vocab.ts",
     "test:access": "tsx scripts/check-access.ts",
@@ -45,7 +45,9 @@
     "test:secrets": "node scripts/check-secrets.mjs",
     "test:grammar": "tsx scripts/check-grammar.ts",
     "test:covers": "tsx scripts/check-covers.mts",
-    "test:pilot": "tsx supabase/tests/pilot-limits.test.mts"
+    "test:pilot": "tsx supabase/tests/pilot-limits.test.mts",
+    "test:support": "tsx scripts/check-support-notify.ts",
+    "test:results": "tsx supabase/tests/answer-results.test.mts"
   },
   "dependencies": {
     "@clerk/react": "^6.20.0",

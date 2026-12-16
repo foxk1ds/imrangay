@@ -48,15 +48,21 @@ function useAct(reload?: () => void) {
 const STATUS: Record<string, string> = { open: 'waiting', approved: 'approved, in progress', done: 'done', declined: 'closed', closed: 'answered' };
 
 // ---------------------------------------------------------------- Help: a message that really arrives
+/** Tells the school's responsible person by e-mail (api/support-notify.js). Best effort: the request is already saved, and
+ *  without the e-mail settings the server answers 503 and the request simply waits in Administration. */
+function notifySchool(id: unknown, session: { getToken: () => Promise<string | null> } | null | undefined) {
+  if (typeof id !== 'string' || !session) return;
+  session.getToken().then(token => token && fetch('/api/support-notify', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ id }) })).catch(() => { /* the request is saved anyway */ });
+}
 export function SendSupport({ cat, what, onSent }: { cat: string; what: string; onSent: () => void }) {
   const l = useLoad<Support[]>(sb => rows(sb, 'support_requests', 'id, category, message, status, reply, created_at, profile_id', 'created_at', 20)), a = useAct(l.reload);
-  const { me } = useApp(), mine = l.v || [];
+  const { me } = useApp(), mine = l.v || [], { session } = useSessionIfClerk();
   if (l.v === undefined && !l.err) return null;
   if (l.v === null) return null; // before migration 8 the page offers only "Copy report"
   return (
     <div className="flex flex-col gap-2">
       <div className="row flex-wrap"><Btn kind="p" icon="send" disabled={a.busy || what.trim().length < 5 || !!l.err} onClick={async () => {
-        if (await a.run(() => act(l.sb, 'send_support', { p_category: cat, p_message: what.trim(), p_page: location.hash || '#home', p_browser: navigator.userAgent.slice(0, 200) }), 'Sent. The answer will appear on this page.')) onSent();
+        if (await a.run(async () => { const id = await act<string>(l.sb, 'send_support', { p_category: cat, p_message: what.trim(), p_page: location.hash || '#home', p_browser: navigator.userAgent.slice(0, 200) }); notifySchool(id, session); }, 'Sent. The answer will appear on this page.')) onSent();
       }}>{a.busy ? 'Sending…' : 'Send to the administrator'}</Btn></div>
       {a.note}
       {me.role !== 'Admin' && mine.length > 0 && <div className="flex flex-col gap-2"><b className="small">My messages</b>{mine.map(x => (
