@@ -158,7 +158,7 @@ LS('C1', 3, 'Academic vocabulary', 'vocab', [
 
 // ---------- Справочник правил и словарь для ИИ-помощника ----------
 BANK.forEach(b => {
-  if (b.skill === 'listening' || ITEMS[b.id]) return;
+  if (b.skill === 'listening' || ITEMS[b.id] || b.answer === undefined || b.answer === null) return; // no answer in the server-graded build
   const lvl = b.level as Level;
   ITEMS[b.id] = { id: b.id, level: lvl, skill: b.skill as Skill, kind: b.type === 'gap' ? 'fill' : 'mcq', q: b.q, passage: b.passage, options: b.options, answer: b.answer, explain: b.explain, test: true };
 });

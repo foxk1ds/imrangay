@@ -24,6 +24,7 @@ import { WRITING_TASKS as WRITING_TASKS_1, SPEAKING_DEFS as SPEAKING_DEFS_1 } fr
 import { ITEMS, LESSONS, TEST_IDS, RULES, DICT, SPEAKING_PROMPTS } from './items';
 import type { Item, Lesson, Level, Skill } from './items';
 import { noteAnswer, flushAnswers, choiceText } from './points';
+import { SERVER_GRADING, hasKey, serverRight, gradeOnServer } from './grading';
 import { READER_BOOKS } from './readers';
 import { chaptersOf, isScrap, paginate, splitParas, type Para } from './reading';
 import type { ReaderBook } from './readers';
@@ -712,7 +713,7 @@ function reducer(s: State, a: Action): State {
       const t = me.test as TestState;
       if (!t || t.status !== 'running' || t.v !== 2 || t.stage !== 'items') return s;
       const it = BANK_BY_ID[a.qid]; if (!it || t.answers.some((x: PAns) => x.qid === a.qid)) return s;
-      const skipped = !!a.skipped, correct = !skipped && isCorrect(it, a.value);
+      const skipped = !!a.skipped, correct = !skipped && (hasKey(it) ? isCorrect(it, a.value) : a.correct === true);
       let u: User = gainXp({ ...me }, correct && !(me.testHistory || []).length ? 2 : 0);
       if (!skipped && !correct && ITEMS[it.id] && !u.mistakes.some(m => m.id === it.id)) u.mistakes = [...u.mistakes, { id: it.id, box: 0 }];
       if (!skipped) { const [u2] = touchStreak(u); u = u2; }
@@ -2611,12 +2612,24 @@ function PlacementRunner() {
   const [sel, setSel] = useState<number | null>(null);
   const [txt, setTxt] = useState('');
   const started = useRef(Date.now());
-  useEffect(() => { setSel(null); setTxt(''); started.current = Date.now(); }, [qid]);
-  const canSubmit = !!item && (item.type === 'gap' ? txt.trim().length > 0 : sel !== null);
-  function submit() {
+  useEffect(() => { setSel(null); setTxt(''); setCheckErr(''); started.current = Date.now(); }, [qid]);
+  const { session } = useSessionIfClerk();
+  const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState('');
+  const canSubmit = !!item && !checking && (item.type === 'gap' ? txt.trim().length > 0 : sel !== null);
+  async function submit() {
     if (!item || !canSubmit) return;
-    noteAnswer(item.id, choiceText(item, item.type === 'gap' ? txt : sel));
-    d({ type: 'placementAnswer', qid: item.id, value: item.type === 'gap' ? txt : sel, ms: Date.now() - started.current });
+    const value = item.type === 'gap' ? txt : sel, ms = Date.now() - started.current;
+    if (hasKey(item)) {
+      noteAnswer(item.id, choiceText(item, value));
+      d({ type: 'placementAnswer', qid: item.id, value, ms });
+      return;
+    }
+    setChecking(true); setCheckErr('');
+    const ok = await gradeOnServer(async () => (session ? await session.getToken() : null), [{ id: item.id, text: choiceText(item, value) }]);
+    setChecking(false);
+    if (!ok) { setCheckErr('Your answer could not be checked. Check the internet connection and that you are signed in, then press Submit again.'); return; }
+    d({ type: 'placementAnswer', qid: item.id, value, ms, correct: serverRight(item.id) });
   }
   function skipAudio() { if (!item) return; d({ type: 'testNoAudio' }); d({ type: 'placementAnswer', qid: item.id, skipped: true }); }
   useEffect(() => {
@@ -2661,9 +2674,10 @@ function PlacementRunner() {
             </div>
           )}
           <div className="flex gap-2 flex-wrap items-center justify-between">
-            <Btn kind="p" icon="check" onClick={submit} disabled={!canSubmit}>Submit answer</Btn>
-            <span className="muted tiny">Correct answers are shown in Review after the test.</span>
+            <Btn kind="p" icon="check" onClick={submit} disabled={!canSubmit}>{checking ? 'Checking…' : 'Submit answer'}</Btn>
+            <span className="muted tiny">{hasKey(item) ? 'Correct answers are shown in Review after the test.' : 'Your result is shown at the end of the test.'}</span>
           </div>
+          {checkErr && <p className="small" role="alert">{checkErr}</p>}
         </div>
       </div>
       <aside className="card flex flex-col gap-3" aria-label="Test progress">
@@ -2891,6 +2905,11 @@ function MockHeader({ exam, left, extra, onExit }: { exam: MockExam; left: numbe
 }
 function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   const { d } = useApp();
+  const { session } = useSessionIfClerk();
+  const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState('');
+  const key = (q: MQ) => `exam:${exam.id}:${q.id}`;
+  const isRight = (q: MQ, v: number | string | null) => hasKey(q) ? isCorrect(q, v) : serverRight(key(q));
   const qs = questionsOf(exam);
   const [ans, setAns] = useState<Record<string, number | string>>({});
   const [done, setDone] = useState<null | { score: number; seconds: number }>(null);
@@ -2901,13 +2920,21 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   const answered = qs.filter(q => ans[q.id] !== undefined && ans[q.id] !== '').length;
   useNavGuard(!done && answered > 0, 'Leave this practice test? Your answers will not be saved.');
   const num: Record<string, number> = {}; qs.forEach((q, i) => num[q.id] = i + 1);
-  function submit() {
+  async function submit() {
+    if (checking) return;
+    const local = qs.every(hasKey);
+    if (!local) {
+      setChecking(true); setCheckErr('');
+      const ok = await gradeOnServer(async () => (session ? await session.getToken() : null), qs.map(q => ({ id: key(q), text: choiceText(q, ans[q.id] ?? null) })));
+      setChecking(false);
+      if (!ok) { setCheckErr('Your answers could not be checked. Check the internet connection and that you are signed in, then press Submit again. Your answers are still here.'); return; }
+    }
     setNavGuard(null);
-    const score = qs.filter(q => isCorrect(q, ans[q.id] ?? null)).length;
+    const score = qs.filter(q => isRight(q, ans[q.id] ?? null)).length;
     const seconds = Math.round((Date.now() - startedAt.current) / 1000);
     setDone({ score, seconds });
     const est = bandFor(exam, score);
-    qs.forEach(q => noteAnswer(`exam:${exam.id}:${q.id}`, choiceText(q, ans[q.id] ?? null)));
+    if (local) qs.forEach(q => noteAnswer(key(q), choiceText(q, ans[q.id] ?? null)));
     d({ type: 'mockSave', attempt: { examId: exam.id, score, max: qs.length, estimate: est === 'below' ? `below ${exam.target[0]}` : est, seconds, detail: { transcript: Object.keys(scripts).length > 0 } } });
     window.scrollTo({ top: 0 });
   }
@@ -2916,7 +2943,8 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
   return (
     <div className="flex flex-col gap-4 min-w-0">
       <MockHeader exam={exam} left={done ? 0 : left} onExit={() => done ? onExit() : setConfirmExit(true)}
-        extra={!done && <><span className="muted tiny num">{answered} / {qs.length} answered</span><Btn kind="p" className="btn-sm" onClick={submit}>Submit answers</Btn></>} />
+        extra={!done && <><span className="muted tiny num">{answered} / {qs.length} answered</span><Btn kind="p" className="btn-sm" onClick={submit} disabled={checking}>{checking ? 'Checking…' : 'Submit answers'}</Btn></>} />
+      {checkErr && <p className="card small" role="alert">{checkErr}</p>}
       {done && (
         <div className="card flex flex-col gap-2">
           <h2 className="h2">Score: {done.score} / {qs.length}</h2>
@@ -2936,7 +2964,7 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
           {sec.passage && <div className="mock-text" style={{ whiteSpace: 'pre-line' }}>{sec.passage}</div>}
           <div className="flex flex-col gap-3">
             {sec.questions.map(q => {
-              const v = ans[q.id], right = done ? isCorrect(q, v ?? null) : null;
+              const v = ans[q.id], right = done ? isRight(q, v ?? null) : null;
               return (
                 <div key={q.id} className={'mq' + (done ? (right ? ' ok' : ' bad') : '')}>
                   <p className="small"><b className="num">{num[q.id]}.</b> {q.q}</p>
@@ -2947,13 +2975,13 @@ function MockQA({ exam, onExit }: { exam: MockExam; onExit: () => void }) {
                     <div className={'mq-opts' + (q.type === 'heading' ? ' col' : '')} role="radiogroup" aria-label={`Question ${num[q.id]}`}>
                       {(q.options || []).map((_, i) => (
                         <button key={i} role="radio" aria-checked={v === i} disabled={!!done}
-                          className={'opt mq-opt ' + (v === i ? 'sel ' : '') + (done && i === q.answer ? 'right' : done && v === i ? 'wrong' : '')}
+                          className={'opt mq-opt ' + (v === i ? 'sel ' : '') + (done && (hasKey(q) ? i === q.answer : v === i && right) ? 'right' : done && v === i ? 'wrong' : '')}
                           onClick={() => setAns(x => ({ ...x, [q.id]: i }))}>{optLabel(q, i)}</button>
                       ))}
                     </div>
                   )}
                   {done && (
-                    <p className="tiny mq-fb"><b>{right ? 'Correct.' : `Answer: ${typeof q.answer === 'number' ? optLabel(q, q.answer) : q.answer[0]}.`}</b> {q.explain} <span className="muted">· {q.sub}</span></p>
+                    <p className="tiny mq-fb"><b>{right ? 'Correct.' : !hasKey(q) ? 'Not correct.' : `Answer: ${typeof q.answer === 'number' ? optLabel(q, q.answer) : q.answer[0]}.`}</b> {q.explain} <span className="muted">· {q.sub}</span></p>
                   )}
                 </div>
               );
@@ -3543,8 +3571,9 @@ function tqValueText(q: TQ, v: any): string | number | null {
   if (q.type === 'order') return Array.isArray(v) && v.length ? v.map((i: number) => (q.words as string[])[i]).join(' ') : null;
   return v === undefined ? null : v;
 }
-function tqRight(q: TQ, v: any) { return isCorrect(q, tqValueText(q, v)); }
+function tqRight(q: TQ, v: any) { return hasKey(q) ? isCorrect(q, tqValueText(q, v)) : serverRight(q.id); }
 function tqAnswerText(q: TQ) {
+  if (!hasKey(q)) return '';
   if (typeof q.answer === 'number') return (q.options || [])[q.answer];
   return q.answer[0];
 }
@@ -3564,7 +3593,7 @@ function QView({ q, n, value, onChange, reveal }: { q: TQ; n?: number; value: an
         <div className="mq-opts" role="radiogroup" aria-label={`Question ${n || ''}`}>
           {(q.options || []).map((o, i) => (
             <button key={i} role="radio" aria-checked={value === i} disabled={reveal}
-              className={'opt mq-opt ' + (value === i ? 'sel ' : '') + (reveal && i === q.answer ? 'right' : reveal && value === i ? 'wrong' : '')}
+              className={'opt mq-opt ' + (value === i ? 'sel ' : '') + (reveal && (hasKey(q) ? i === q.answer : value === i && right) ? 'right' : reveal && value === i ? 'wrong' : '')}
               onClick={() => onChange(i)}>{q.type === 'error' ? o : `${String.fromCharCode(65 + i)}. ${o}`}</button>
           ))}
         </div>
@@ -3584,7 +3613,7 @@ function QView({ q, n, value, onChange, reveal }: { q: TQ; n?: number; value: an
         </div>
       )}
       {reveal && (
-        <p className="tiny mq-fb"><b>{right ? 'Correct.' : q.type === 'error' ? `The mistake is “${tqAnswerText(q)}”.` : `Answer: ${endDot(tqAnswerText(q))}`}</b> {q.explain} <span className="muted">· {SKILL_NAME[q.skill]}</span></p>
+        <p className="tiny mq-fb"><b>{right ? 'Correct.' : !hasKey(q) ? 'Not correct.' : q.type === 'error' ? `The mistake is “${tqAnswerText(q)}”.` : `Answer: ${endDot(tqAnswerText(q))}`}</b> {q.explain} <span className="muted">· {SKILL_NAME[q.skill]}</span></p>
       )}
     </div>
   );
@@ -3867,6 +3896,9 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
   const rec = useRecorder();
   const { setCtx } = useApp();
   const [noAudio, setNoAudio] = useState(false);
+  const { session } = useSessionIfClerk();
+  const [checking, setChecking] = useState(false);
+  const [checkErr, setCheckErr] = useState('');
   const parts = noAudio ? m.parts.filter(p => p.skill !== 'listening') : m.parts;
   const qs = parts.flatMap(p => p.questions);
   const live = stage === 'auto' || stage === 'writing' || stage === 'speaking';
@@ -3876,7 +3908,15 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
   const answered = qs.filter(q => { const v = ans[q.id]; return v !== undefined && v !== '' && !(Array.isArray(v) && !v.length); }).length;
   const go = (s: typeof stage) => { setStage(s); window.scrollTo({ top: 0 }); };
   function wTask(w: LevelMock['writing'][number]): WritingTask { return { id: w.id, band: [m.level, m.level], title: w.title, prompt: w.prompt, minWords: w.minWords, maxWords: w.maxWords, keywords: w.keywords, genre: w.genre, minutes: w.minutes }; }
-  function finish() {
+  async function finish() {
+    if (checking) return;
+    const local = qs.every(hasKey);
+    if (!local) {
+      setChecking(true); setCheckErr('');
+      const ok = await gradeOnServer(async () => (session ? await session.getToken() : null), qs.map(q => ({ id: q.id, text: choiceText(q, tqValueText(q, ans[q.id])) })));
+      setChecking(false);
+      if (!ok) { setCheckErr('Your answers could not be checked. Check the internet connection and that you are signed in, then press Finish again. Your work is still here.'); return; }
+    }
     const skills: Record<string, [number, number]> = {};
     parts.forEach(p => p.questions.forEach(q => { const b = skills[p.skill] || (skills[p.skill] = [0, 0]); b[1] += q.points || 1; if (tqRight(q, ans[q.id])) b[0] += q.points || 1; }));
     const score = Object.values(skills).reduce((a, b) => a + b[0], 0), max = Object.values(skills).reduce((a, b) => a + b[1], 0);
@@ -3885,7 +3925,7 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
     const writing = m.writing.map(w => ({ title: w.title, words: evals[w.id] ? evals[w.id].words : 0, est: evals[w.id] ? evals[w.id].estimate : null }));
     const at: LevelMockAttempt = { id: '', level: m.level, t: Date.now(), seconds: Math.round((Date.now() - startedAt.current) / 1000), score, max, skills, writing, spoken: new Set(rec.clips.map(c => c.label)).size, verdict };
     setSaved(at); setNavGuard(null);
-    qs.forEach(q => noteAnswer(q.id, choiceText(q, tqValueText(q, ans[q.id]))));
+    if (local) qs.forEach(q => noteAnswer(q.id, choiceText(q, tqValueText(q, ans[q.id]))));
     d({ type: 'levelMockSave', attempt: at });
     go('result');
   }
@@ -3984,7 +4024,8 @@ function LevelMockRun({ m, topics, onExit }: { m: LevelMock; topics: Topic[]; on
         ))}
         <p className="muted tiny">For a real speaking score, send a recording to a teacher in Learn → Speaking.</p>
       </div>
-      <div className="row"><Btn kind="p" onClick={finish}>Finish and see results</Btn></div>
+      <div className="row"><Btn kind="p" onClick={finish} disabled={checking}>{checking ? 'Checking…' : 'Finish and see results'}</Btn></div>
+      {checkErr && <p className="small" role="alert">{checkErr}</p>}
     </div>
   );
   // result
