@@ -1599,7 +1599,7 @@ button.lb-row:hover { background: var(--surface2); }
 @media (max-width: 1023px) { .scroll-anchor { scroll-margin-top: 72px; } }
 
 /* interface language */
-.lang-select { width: auto; min-height: 40px; padding: 6px 28px 6px 10px; font-size: 14px; }
+.lang-select { width: auto; min-height: 44px; padding: 6px 28px 6px 10px; font-size: 14px; }
 .auth-lang { display: flex; justify-content: flex-end; margin-bottom: 12px; }
 @media (max-width: 480px) { .top .lang-select { padding-left: 8px; padding-right: 22px; } }
 

@@ -18,6 +18,7 @@ const fail = (e: any): never => { throw new Error(friendly(e)); };
 export function friendly(e: any): string {
   const m = String((e && (e.message || e.error_description)) || e || '');
   if (/class code not found/i.test(m)) return 'No class with this code. Check the code with your teacher.';
+  if (/too many wrong class codes/i.test(m)) return 'Too many wrong class codes. Please wait an hour or ask your teacher for the code.';
   if (/your own class/i.test(m)) return 'This is your own class.';
   if (/already been graded/i.test(m)) return 'This work has already been graded and cannot be changed.';
   if (/row-level security|permission denied|not allowed|42501/i.test(m)) return 'You do not have permission to do this.';
@@ -51,7 +52,9 @@ export async function setArchived(sb: SupabaseClient, classId: string, archived:
 export async function joinClass(sb: SupabaseClient, code: string): Promise<{ class_id: string; class_name: string }> {
   const c = normCode(code); if (!isCodeShape(c)) throw new Error('A class code has 8 letters and digits, for example K7MP2QXA.');
   const r = await sb.rpc('join_class', { p_code: c }); if (r.error) fail(r.error);
-  const row = Array.isArray(r.data) ? r.data[0] : r.data; return row as { class_id: string; class_name: string };
+  const row = Array.isArray(r.data) ? r.data[0] : r.data;
+  if (!row) throw new Error('No class with this code. Check the code with your teacher.'); // migration 15: a wrong code returns no row
+  return row as { class_id: string; class_name: string };
 }
 export async function leaveClass(sb: SupabaseClient, classId: string, studentId: string) {
   const r = await sb.from('class_members').delete().eq('class_id', classId).eq('student_id', studentId); if (r.error) fail(r.error);

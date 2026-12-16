@@ -75,7 +75,7 @@ ok('student outside the class sees no classes', (await as(S1, `select id from cl
 ok('student cannot add themself to a class directly', !!(await as(S1, `insert into class_members (class_id, student_id) values ($1, $2)`, [class1, pS1])).error);
 
 console.log('\njoining by code');
-ok('wrong code is refused', !!(await as(S1, `select * from public.join_class('ZZZZZZZZ')`)).error);
+ok('wrong code is refused (error before migration 15, no class after it)', (r => !!r.error || r.rows.length === 0)(await as(S1, `select * from public.join_class('ZZZZZZZZ')`)));
 const j = await as(S1, `select * from public.join_class($1)`, [code1.toLowerCase() + ' ']);
 ok('student joins with the code (case and spaces ignored)', !j.error && j.rows[0]?.class_name === '7A English', j.error || '');
 ok('joining twice is harmless', !(await as(S1, `select * from public.join_class($1)`, [code1])).error);
@@ -90,7 +90,7 @@ ok('teacher cannot see a student from another class', (await as(T1, `select * fr
 ok('student sees their teacher\'s name', (await as(S1, `select display_name from profiles where id = $1`, [pT1])).rows.length === 1);
 ok('student cannot see classmates\' profiles', (await as(S1, `select * from profiles where id = $1`, [pS2])).rows.length === 0);
 await su(`update classes set archived = true where id = $1`, [class2]);
-ok('an archived class cannot be joined', !!(await as(S1, `select * from public.join_class($1)`, [code2])).error);
+ok('an archived class cannot be joined', (r => !!r.error || r.rows.length === 0)(await as(S1, `select * from public.join_class($1)`, [code2])));
 await su(`update classes set archived = false where id = $1`, [class2]);
 ok('teacher cannot join their own class as a student', !!(await as(T1, `select * from public.join_class($1)`, [code1])).error);
 

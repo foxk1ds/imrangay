@@ -584,6 +584,8 @@ Your teacher gives you the code. Joining lets the teacher see your homework and 
 Are you a teacher? Creating classes needs teacher access: ask the LEVEL UP administrator to turn it on for your account. | Вы учитель? Чтобы создавать классы, нужен доступ учителя. Попросите администратора LEVEL UP включить его. | Мұғалімсіз бе? Сынып ашу үшін мұғалім рұқсаты керек. LEVEL UP әкімшісінен қосуды сұраңыз.
 You are not in a class yet | Вы пока не в классе | Сіз әлі сыныпта емессіз
 Ask your teacher for the class code. | Попросите у учителя код класса. | Мұғалімнен сынып кодын сұраңыз.
+Too many wrong class codes. Please wait an hour or ask your teacher for the code. | Слишком много неверных кодов класса. Подожди час или попроси код у учителя. | Сынып коды тым көп рет қате терілді. Бір сағат күт немесе кодты мұғаліміңнен сұра.
+No class with this code. Check the code with your teacher. | Класса с таким кодом нет. Проверь код у учителя. | Мұндай кодпен сынып жоқ. Кодты мұғаліміңнен тексер.
 You joined the class. | Вы вступили в класс. | Сіз сыныпқа қосылдыңыз.
 You left the class. | Вы вышли из класса. | Сіз сыныптан шықтыңыз.
 Leave {}? Your teacher will no longer see your new work. | Выйти из {}? Учитель больше не увидит ваши новые работы. | {} сыныбынан шығасыз ба? Мұғалім жаңа жұмыстарыңызды көрмейді.
@@ -814,7 +816,8 @@ Never let the browser save your password on a shared computer. | Не сохра
 Your work is saved in the school database, so you can continue on another computer. | Работы хранятся в базе, поэтому можно продолжить на другом компьютере. | Жұмысыңыз дерекқорда сақталады, басқа компьютерде жалғастыра аласыз.
 For students | Ученикам | Оқушыларға
 For teachers | Учителям | Мұғалімдерге
-Forgot your password or cannot sign in? Ask your teacher. | Забыли пароль или не можете войти? Обратитесь к учителю. | Құпиясөзді ұмыттыңыз ба не кіре алмайсыз ба? Мұғалімге айтыңыз.
+Cannot sign in? Use a one-time code sent to your e-mail, or Google or Apple: you do not need a password. | Не получается войти? Войди по одноразовому коду из почты или через Google или Apple: пароль не нужен. | Кіре алмайсың ба? Поштаға келген бір реттік кодпен немесе Google не Apple арқылы кір: құпиясөз керек емес.
+Lost access to your e-mail? Tell your teacher. The school administrator checks who you are and restores your access. | Потерял(а) доступ к почте? Скажи учителю. Администратор школы проверит, что это ты, и восстановит доступ. | Поштаңа кіре алмайсың ба? Мұғаліміңе айт. Мектеп әкімшісі сенің кім екеніңді тексеріп, кіруді қалпына келтіреді.
 Report a problem | Сообщить о проблеме | Мәселе туралы хабарлау
 What kind of problem? | Что за проблема? | Қандай мәселе?
 Cannot sign in | Не могу войти | Кіре алмаймын

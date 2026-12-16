@@ -1547,7 +1547,8 @@ function Help() {
               <li>Join your class in <b>Classes</b> with the code from your teacher.</li>
               <li>Hand in Writing and Speaking homework there; your teacher's score and comment appear on the same card.</li>
               <li><b>Learn</b> has lessons from A1 to C2; the placement test shows your approximate level.</li>
-              <li>Forgot your password or cannot sign in? Ask your teacher.</li>
+              <li>Cannot sign in? Use a one-time code sent to your e-mail, or Google or Apple: you do not need a password.</li>
+              <li>Lost access to your e-mail? Tell your teacher. The school administrator checks who you are and restores your access.</li>
               <li>Are you a teacher? Ask the LEVEL UP administrator to turn on teacher access for your account; then <b>Classes</b> lets you create a class.</li>
             </>}
           </ul>
