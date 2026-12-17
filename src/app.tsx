@@ -3535,14 +3535,23 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
         <div className="flex flex-col gap-5">
           <p className="muted small">Practise on your own: prepare, speak against the timer, record yourself, check your answer and compare it with a model. A teacher's score is optional.</p>
           <SpeakingPractice />
-          <Section title="Get a teacher's score (optional)" sub="Send one task per level to a teacher from your friends list.">
-            <div className="flex flex-col gap-2">
-              {LEVELS.map(l => isOpen(l)
-                ? <div key={l} className="lesson-row"><LvChip l={l} /><span className="grow min-w-0">{SPEAKING_PROMPTS[l]}</span><span className="muted tiny whitespace-nowrap">{speakStatus(l)}</span></div>
-                : <LockedRow key={l} title={SPEAKING_PROMPTS[l]} level={l} sub={`opens at ${l}`} />)}
+          {SOCIAL_ON ? <>
+            <Section title="Get a teacher's score (optional)" sub="Send one task per level to a teacher from your friends list.">
+              <div className="flex flex-col gap-2">
+                {LEVELS.map(l => isOpen(l)
+                  ? <div key={l} className="lesson-row"><LvChip l={l} /><span className="grow min-w-0">{SPEAKING_PROMPTS[l]}</span><span className="muted tiny whitespace-nowrap">{speakStatus(l)}</span></div>
+                  : <LockedRow key={l} title={SPEAKING_PROMPTS[l]} level={l} sub={`opens at ${l}`} />)}
+              </div>
+            </Section>
+            <StudentSpeaking embedded />
+          </> : (
+            // Friends are turned off, so a student cannot pick a teacher here; a teacher's score comes through Classes.
+            <div className="card flex flex-col gap-2">
+              <h3 className="h3">Get a teacher's score (optional)</h3>
+              <p className="muted small">Your teacher gives Speaking tasks in Classes. Record your answer there and the teacher listens and gives a score.</p>
+              <div><Btn onClick={() => go('classes')}>Open Classes</Btn></div>
             </div>
-          </Section>
-          <StudentSpeaking embedded />
+          )}
         </div>
       )}
 
@@ -6474,16 +6483,32 @@ function CloudSync({ me, d, onChecked }: { me: User; d: (a: Action) => void; onC
     })().catch(e => { console.warn('LEVEL UP cloud sync is unavailable:', e && e.message ? e.message : e); if (live && onChecked) onChecked(me.id); });
     return () => { live = false; };
   }, [me.id, me.clerkId, session && session.id]);
+  // Save 2.5 s after the last change, but at least every 15 s while a student keeps answering (fast test answers kept
+  // resetting the timer), and at once when the tab is hidden or closed, so another device gets the latest progress.
+  const firstWait = useRef(0);
+  const save = useRef<() => void>(() => {});
+  save.current = () => {
+    const l = last.current; if (!l.pid) return;
+    const json = JSON.stringify(l.copy); if (json === pushed.current) return;
+    firstWait.current = 0;
+    (async () => {
+      try { const sb = await cloudClient(l.token); if (!sb) return; await flushAnswers(sb); const t = await pushState(sb, l.pid as string, l.copy); pushed.current = json; localStorage.setItem(l.key, String(t)); }
+      catch (e: any) { console.warn('LEVEL UP cloud save failed, will retry on the next change:', e && e.message ? e.message : e); }
+    })();
+  };
   useEffect(() => {
     if (!pid) return;
-    const copy = cloudCopy(me), json = JSON.stringify(copy);
-    if (json === pushed.current) return;
-    const h = setTimeout(async () => {
-      try { const sb = await cloudClient(token); if (!sb) return; await flushAnswers(sb); const t = await pushState(sb, pid, copy as any); pushed.current = json; localStorage.setItem(key, String(t)); }
-      catch (e: any) { console.warn('LEVEL UP cloud save failed, will retry on the next change:', e && e.message ? e.message : e); }
-    }, 2500);
+    if (JSON.stringify(cloudCopy(me)) === pushed.current) return;
+    if (!firstWait.current) firstWait.current = Date.now();
+    const wait = Math.max(0, Math.min(2500, firstWait.current + 15000 - Date.now()));
+    const h = setTimeout(() => save.current(), wait);
     return () => clearTimeout(h);
   }, [me, pid]);
+  useEffect(() => {
+    const hide = () => { if (document.visibilityState === 'hidden') save.current(); };
+    document.addEventListener('visibilitychange', hide); window.addEventListener('pagehide', hide);
+    return () => { document.removeEventListener('visibilitychange', hide); window.removeEventListener('pagehide', hide); };
+  }, []);
   return null;
 }
 

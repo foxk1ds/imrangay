@@ -23,6 +23,8 @@ export function friendly(e: any): string {
   if (/already been graded/i.test(m)) return 'This work has already been graded and cannot be changed.';
   if (/row-level security|permission denied|not allowed|42501/i.test(m)) return 'You do not have permission to do this.';
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'No connection to the server. Check the internet and try again.';
+  // the server itself is down or paused: its raw answer (often an HTML page) means nothing to a student
+  if (/<[a-z!]|service unavailable|bad gateway|gateway time-?out|upstream|paused|\b50[234]\b/i.test(m) || m.length > 200) return 'The school server is not answering right now. Try again in a few minutes; if it keeps happening, tell your teacher.';
   return m || 'Something went wrong. Please try again.';
 }
 

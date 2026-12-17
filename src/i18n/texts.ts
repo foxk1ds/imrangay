@@ -2,6 +2,8 @@
 // The Kazakh column and the school terms were written without a native reviewer: a teacher of Kazakh must read them
 // before the school uses them (docs/CONTENT_REVIEW.md).
 const COMMON = `
+Open Classes | Открыть классы | Сыныптарды ашу
+Your teacher gives Speaking tasks in Classes. Record your answer there and the teacher listens and gives a score. | Учитель даёт задания на говорение в разделе «Классы». Запишите ответ там, и учитель прослушает его и поставит оценку. | Мұғалім сөйлеу тапсырмаларын «Сыныптар» бөлімінде береді. Жауабыңызды сонда жазып алыңыз, мұғалім тыңдап, баға қояды.
 + Save | + Сохранить | + Сақтау
 ✓ Saved | ✓ Сохранено | ✓ Сақталды
 My words is full ({}). Remove words you already know. | В «Моих словах» нет места ({}). Удалите слова, которые уже знаете. | «Менің сөздерімде» орын жоқ ({}). Білетін сөздеріңізді өшіріңіз.

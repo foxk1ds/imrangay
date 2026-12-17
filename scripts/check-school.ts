@@ -20,6 +20,10 @@ ok(dueState(null, now) === 'none' && dueState('2026-12-08T10:00:00Z', now) === '
 ok(/No class with this code/.test(friendly({ message: 'class code not found' })), 'friendly: wrong code');
 ok(/permission/.test(friendly({ message: 'new row violates row-level security policy' })), 'friendly: RLS refusal');
 ok(/already been graded/.test(friendly({ message: 'this work has already been graded' })), 'friendly: graded');
+ok(/not answering/.test(friendly({ message: '<!DOCTYPE html><html><body>502 Bad Gateway</body></html>' })), 'friendly: server HTML page');
+ok(/not answering/.test(friendly({ message: 'Service Unavailable' })), 'friendly: 503 text');
+ok(/not answering/.test(friendly({ message: 'x'.repeat(300) })), 'friendly: long technical text');
+ok(friendly({ message: 'Class is full' }) === 'Class is full', 'friendly: short readable message kept');
 ok(kzDeadline('2026-12-23T18:59:00+00:00') === 'Wed 23 Dec, 23:59' || kzDeadline('2026-12-23T18:59:00+00:00') === 'Wed, 23 Dec, 23:59', 'deadline is shown in Kazakhstan time: ' + kzDeadline('2026-12-23T18:59:00+00:00'));
 ok(kzInputToIso('2026-12-23T23:59') === '2026-12-23T18:59:00.000Z' && kzInputToIso('') === null, 'deadline typed as Kazakhstan time');
 ok(isoToKzInput('2026-12-23T18:59:00+00:00') === '2026-12-23T23:59' && isoToKzInput(null) === '', 'deadline goes back into the form in Kazakhstan time');
