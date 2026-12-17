@@ -42,6 +42,8 @@ const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
 import { ErrorScreen } from './ErrorScreen';
 import { collectMyData } from './exportData';
+import { addWord, removeWord, reviewWord, dueWords, nextDue, cleanWords, hasWord, MAX_WORDS, GAPS_DAYS } from './srs';
+import type { WordCard } from './srs';
 import { BOOKS, PLAN_MONTHS, PLAN_STAGES, planWeek, targetAt } from './books';
 import type { Book, BookLevel } from './books';
 import type { MockExam, MQ } from './mockExams';
@@ -108,6 +110,7 @@ interface User {
   clerkId?: string;
   writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
   reading?: Record<string, { para: number; pct: number; t: number }>; bookmarks?: Record<string, number[]>;
+  words?: WordCard[]; // "My words": saved vocabulary with spaced repetition (src/srs.ts)
 }
 interface Application { status: 'pending' | 'approved' | 'rejected'; subject: string; years: number; text: string; cert: string; t: number; reviewedBy?: string; reviewedAt?: number; note?: string }
 interface Account { email: string; salt: string; hash: string; fails: number; lockUntil: number }
@@ -560,7 +563,7 @@ function reducer(s: State, a: Action): State {
       for (const [k, v] of Object.entries(me.topics || {})) { const seen = new Set((topics[k] || []).map(x => x.t)); topics[k] = [...(topics[k] || []), ...v.filter(x => !seen.has(x.t))].sort((x, y) => x.t - y.t).slice(-10); }
       const lmSeen = new Set((r.levelMocks || []).map((x: LevelMockAttempt) => x.id));
       const levelMocks = [...(r.levelMocks || []), ...(me.levelMocks || []).filter(x => !lmSeen.has(x.id))].sort((x, y) => x.t - y.t).slice(-30);
-      return ev(setU(s, { ...me, ...r, topics, levelMocks, id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl, purged: false } as User), 'Progress restored from your account', 'good');
+      return ev(setU(s, { ...me, ...r, topics, levelMocks, words: cleanWords(r.words !== undefined ? r.words : me.words), id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl, purged: false } as User), 'Progress restored from your account', 'good');
     }
     case 'clerkLogin': {
       // Clerk has already verified the email (or the Google/Apple account).
@@ -760,6 +763,14 @@ function reducer(s: State, a: Action): State {
       return out;
     }
     case 'task': return completeTask(s, me.id, a.itemId, a.correct, a.mode);
+    case 'wordSave': {
+      const words = cleanWords(me.words);
+      if (hasWord(words, String(a.w || ''))) return s;
+      if (words.length >= MAX_WORDS) return ev(s, `My words is full (${MAX_WORDS}). Remove words you already know.`, 'warn');
+      return setU(s, { ...me, words: addWord(words, a.w, a.m, Date.now(), a.src) }); // the button itself shows "Saved"
+    }
+    case 'wordRemove': return setU(s, { ...me, words: removeWord(cleanWords(me.words), String(a.w || '')) });
+    case 'wordCheck': return setU(s, { ...me, words: reviewWord(cleanWords(me.words), String(a.w || ''), !!a.known, Date.now()) });
     case 'buyFreeze': {
       if (me.xp < 100) return ev(s, 'Not enough XP: a freeze costs 100 XP', 'warn');
       return ev(setU(s, { ...me, xp: me.xp - 100, freezes: me.freezes + 1 }), 'Streak freeze purchased', 'good');
@@ -3783,7 +3794,8 @@ function TopicView({ t, next, onBack, onOpen }: { t: Topic; next: Topic | null; 
       <div className="grid gap-4 lg:grid-cols-2 items-start">
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Vocabulary</h3>
-          <ul className="list small">{t.vocab.map(v => <li key={v.w}><b>{v.w}</b> — <span className="muted">{v.m}</span></li>)}</ul>
+          <ul className="list small">{t.vocab.map(v => <li key={v.w} style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'flex-start' }}><span style={{ flex: 1, minWidth: 0 }}><b>{v.w}</b> — <span className="muted">{v.m}</span></span>{me.role === 'Student' && <SaveWord w={v.w} m={v.m} src={t.id} />}</li>)}</ul>
+          {me.role === 'Student' && <p className="muted tiny">{'Saved words go to My words in Smart review. They come back for a check after 1, 3, 7, 16 and 35 days.'}</p>}
         </div>
         <div className="card flex flex-col gap-2">
           <h3 className="h3">Grammar · {t.grammar.title}</h3>
@@ -4379,6 +4391,65 @@ function Runner({ title, queue: initialQueue, mode, onExit, timer, topic }: { ti
   );
 }
 
+/** "Save word" toggle next to a topic's vocabulary. */
+function SaveWord({ w, m, src }: { w: string; m: string; src: string }) {
+  const { me, d } = useApp();
+  const saved = hasWord(me.words, w);
+  return <Btn type="button" className="btn-sm" style={{ flexShrink: 0 }} aria-pressed={saved} aria-label={(saved ? 'Remove from My words: ' : 'Save to My words: ') + w}
+    onClick={() => d(saved ? { type: 'wordRemove', w } : { type: 'wordSave', w, m, src })}>{saved ? '✓ Saved' : '+ Save'}</Btn>;
+}
+/** "My words": self-check flashcards. The student decides "I knew it" / "Not yet"; nothing here is a score. */
+function MyWords() {
+  const { me, d, go } = useApp();
+  const words = cleanWords(me.words);
+  const [run, setRun] = useState<WordCard[] | null>(null);
+  const [i, setI] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(false);
+  const now = Date.now();
+  const due = dueWords(words, now, words.length);
+  const nx = nextDue(words, now);
+  if (run && i < run.length) {
+    const c = run[i];
+    const answer = (known: boolean) => { d({ type: 'wordCheck', w: c.w, known }); setOpen(false); setI(i + 1); };
+    return (
+      <div className="card flex flex-col gap-3" aria-live="polite">
+        <div className="row" style={{ justifyContent: 'space-between' }}><b>{`My words: ${i + 1} of ${run.length}`}</b><Btn className="btn-sm" kind="ghost" onClick={() => setRun(null)}>Stop</Btn></div>
+        <p className="h2" translate="no" lang="en">{c.w}</p>
+        {open
+          ? <><p className="small" translate="no" lang="en">{c.m || 'No meaning saved.'}</p>
+            <p className="muted tiny">Be honest: this is your own check, not a score.</p>
+            <div className="row flex-wrap"><Btn kind="p" onClick={() => answer(true)}>I knew it</Btn><Btn onClick={() => answer(false)}>Not yet</Btn></div></>
+          : <><p className="muted small">Say the meaning to yourself, or use the word in a sentence. Then check.</p>
+            <div><Btn kind="p" onClick={() => setOpen(true)}>Show the meaning</Btn></div></>}
+      </div>
+    );
+  }
+  if (run) return (
+    <div className="card flex flex-col gap-2" role="status">
+      <b>{`Words checked: ${run.length}`}</b>
+      <p className="muted small">Words you knew come back later; the others come back today.</p>
+      <div><Btn onClick={() => { setRun(null); setI(0); }}>Close</Btn></div>
+    </div>
+  );
+  return (
+    <Section title={`My words (${words.length})`}>
+      {words.length === 0
+        ? <Empty icon="book" title="No saved words yet" text="Open a topic in Learn and press + Save next to new words. They come back here after 1, 3, 7, 16 and 35 days." action={<Btn onClick={() => go('learn')}>Go to topics</Btn>} />
+        : <div className="card flex flex-col gap-2">
+          <p className="small">{due.length ? `Words to check now: ${due.length}` : nx ? `Nothing to check now. Next check: ${new Date(nx).toLocaleDateString('en-GB')}` : 'Nothing to check now.'}</p>
+          <p className="muted tiny">{`Gaps: ${GAPS_DAYS.slice(1).join(', ')} days. "Not yet" brings a word back today.`}</p>
+          <div className="row flex-wrap">
+            <Btn kind="p" disabled={!due.length} onClick={() => { setRun(dueWords(words, Date.now())); setI(0); setOpen(false); }}>{due.length ? `Check words: ${Math.min(due.length, 10)}` : 'Check words'}</Btn>
+            <Btn kind="ghost" aria-expanded={list} onClick={() => setList(!list)}>{list ? 'Hide the list' : 'Show the list'}</Btn>
+          </div>
+          {list && <ul className="list small">{words.map(c => <li key={c.w} className="row" style={{ justifyContent: 'space-between' }}>
+            <span translate="no" lang="en"><b>{c.w}</b> <span className="muted">— {c.m}</span></span>
+            <span className="row"><span className="muted tiny">{`Box ${c.box + 1}`}</span><Btn type="button" className="btn-sm" aria-label={'Remove ' + c.w} onClick={() => d({ type: 'wordRemove', w: c.w })}>Remove</Btn></span></li>)}</ul>}
+        </div>}
+    </Section>
+  );
+}
 function Review() {
   const { me, go } = useApp();
   const [queue, setQueue] = useState<string[] | null>(null);
@@ -4394,6 +4465,7 @@ function Review() {
         </div>
         <Btn kind="p" disabled={!me.mistakes.length} onClick={() => setQueue(me.mistakes.slice(0, 5).map((m: Mistake) => m.id))}>Start the trainer</Btn>
       </div>
+      {me.role === 'Student' && <MyWords />}
       <Section title={`Mistakes (${me.mistakes.length})`}>
         {me.mistakes.length === 0
           ? <Empty icon="check" title="The bank is empty" text="No mistakes yet. New ones appear after tests and lessons and will be waiting here." action={<Btn onClick={() => go('learn')}>Go to lessons</Btn>} />
