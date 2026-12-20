@@ -6,6 +6,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { ClerkProvider } from '@clerk/react';
 import './styles.css';
+import './theme.css';
 import App from './app';
 import { ErrorScreen } from './ErrorScreen';
 import { CLERK_KEY, CLERK_ON, CLERK_APPEARANCE, CLERK_TEXT } from './clerk';
