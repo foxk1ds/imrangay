@@ -65,7 +65,7 @@ const studentsOn = list => (process.env.AI_STUDENTS ? process.env.AI_STUDENTS ==
 const DB_URL = (process.env.VITE_SUPABASE_URL || 'https://psoqccybdsclqxgfexle.supabase.co').replace(/\/$/, '');
 const DB_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_h8A1j4dX2luf3Vq352NxBg_1l6cy8SD'; // public key, same as src/cloud.ts
 /** → the function's answer; undefined when migration 8 is not installed. Throws on any other problem. */
-async function db(fn, args, token) {
+export async function db(fn, args, token) {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
   try {
     const r = await fetch(`${DB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: DB_KEY, authorization: 'Bearer ' + token }, body: JSON.stringify(args), signal: ctl.signal });

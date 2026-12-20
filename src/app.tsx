@@ -37,6 +37,9 @@ import { StudentTutor, AiStatement, openTutor } from './tutor';
 import { ConsentDraft } from './consentDraft';
 import type { AiPolicy } from './schoolExtra';
 import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
+import { addEntry as addSpeakingEntry, type Entry as SpeakingEntry } from './speaking/store';
+// The Speaking studio (four modes, reports, progress) is a separate chunk, loaded only when Learn → Speaking opens.
+const SpeakingHub = React.lazy(() => import('./speaking/SpeakingHub'));
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
 const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
@@ -111,6 +114,7 @@ interface User {
   writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
   reading?: Record<string, { para: number; pct: number; t: number }>; bookmarks?: Record<string, number[]>;
   words?: WordCard[]; // "My words": saved vocabulary with spaced repetition (src/srs.ts)
+  speakingLog?: SpeakingEntry[]; // Speaking studio results (src/speaking/store.ts): scores and short feedback, no audio
 }
 interface Application { status: 'pending' | 'approved' | 'rejected'; subject: string; years: number; text: string; cert: string; t: number; reviewedBy?: string; reviewedAt?: number; note?: string }
 interface Account { email: string; salt: string; hash: string; fails: number; lockUntil: number }
@@ -692,6 +696,16 @@ function reducer(s: State, a: Action): State {
       u = { ...u, tasksAll: u.tasksAll + 1, tasksWeek: u.tasksWeek + 1, activity: { ...u.activity, [day]: (u.activity[day] || 0) + 1 } };
       const out = note ? ev(s, note, 'good') : s;
       return evalBadges(ev(setU(out, u), `${isW ? 'Writing' : 'Speaking practice'} saved · +${gain} XP`, 'good'), me.id);
+    }
+    case 'speakingSaved': {
+      // the result is kept in the profile (and its cloud copy); XP follows the usual Speaking rule: once per task per day
+      const e = a.entry as SpeakingEntry; if (!e || !e.id) return s;
+      const withLog = setU(s, { ...me, speakingLog: addSpeakingEntry(me.speakingLog, e) });
+      return reducer(withLog, { type: 'speakDone', id: `ai-${e.mode}-${e.scenario || e.part || 'free'}` });
+    }
+    case 'speakingDelete': {
+      const log = a.id ? (me.speakingLog || []).filter(x => x.id !== a.id) : [];
+      return ev(setU(s, { ...me, speakingLog: log }), a.id ? 'Speaking result deleted' : 'All Speaking results deleted', 'info');
     }
     case 'bookProgress': {
       const b = BOOKS.find(x => x.id === a.id); if (!b) return s;
@@ -3533,7 +3547,9 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
 
       {skill === 'speaking' && (
         <div className="flex flex-col gap-5">
-          <p className="muted small">Practise on your own: prepare, speak against the timer, record yourself, check your answer and compare it with a model. A teacher's score is optional.</p>
+          <p className="muted small">Talk with a partner, take an IELTS-style test, play real-life situations and work on pronunciation. The studio gives learning estimates; an official score comes only from a teacher.</p>
+          <React.Suspense fallback={<div className="card muted small">Loading the Speaking studio…</div>}><SpeakingHub /></React.Suspense>
+          <h3 className="h3">Classic timed practice</h3>
           <SpeakingPractice />
           {SOCIAL_ON ? <>
             <Section title="Get a teacher's score (optional)" sub="Send one task per level to a teacher from your friends list.">
