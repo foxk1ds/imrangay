@@ -38,8 +38,8 @@ function openWindow(name: string): Window | null {
   try { // our own page inside our own empty window, until the provider's page arrives
     const doc = w.document, css = (el: HTMLElement, s: string) => { el.style.cssText = s; return el; };
     doc.title = 'LEVEL UP'; doc.documentElement.lang = document.documentElement.lang; doc.body.replaceChildren();
-    css(doc.body, 'margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#142340;color:#F5F0E6;font:16px/1.5 Inter,system-ui,sans-serif;text-align:center');
-    const logo = css(doc.createElement('b'), 'font-size:26px;letter-spacing:-.01em'), text = css(doc.createElement('p'), 'margin:0;padding:0 24px;color:#C4CBD9');
+    css(doc.body, 'margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0B4F66;color:#FFFFFF;font:16px/1.5 Inter,system-ui,sans-serif;text-align:center');
+    const logo = css(doc.createElement('b'), 'font-size:26px;letter-spacing:-.01em'), text = css(doc.createElement('p'), 'margin:0;padding:0 24px;color:#C9DFE8');
     logo.textContent = 'LEVEL UP'; text.textContent = tr(`Opening ${name}…`); doc.body.append(logo, text);
     w.focus();
   } catch (e) { /* the window is still usable without our page */ }
