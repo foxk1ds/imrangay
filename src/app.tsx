@@ -2003,6 +2003,19 @@ type SchoolPending = { id: string; student: string; title: string; kind: 'writin
 type SchoolSummary = { work: Homework[]; students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
 // CLERK_ON is fixed when the page loads, so the same hook runs on every render; without Clerk there is no provider to ask.
 export const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
+/** Reads the page again every few seconds and when the tab comes back, so homework set, handed in or graded on another computer
+ *  appears without a reload. Quiet: a failed background read keeps what is on the screen; the next one tries again. */
+function useAutoRefresh(read: () => Promise<unknown>, on: boolean, ms = 8000) {
+  const f = useRef(read); f.current = read;
+  useEffect(() => {
+    if (!on) return;
+    let busy = false;
+    const tick = () => { if (busy || document.visibilityState !== 'visible') return; busy = true; f.current().catch(() => { /* keep the last good data */ }).finally(() => { busy = false; }); };
+    const h = window.setInterval(tick, ms);
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearInterval(h); document.removeEventListener('visibilitychange', tick); };
+  }, [on, ms]);
+}
 /** For a signed-in teacher with the school database connected: the teacher's own (not archived) classes, their students,
  *  homework and handed-in work, read from Supabase under Row Level Security. Nothing is generated or kept in the browser. */
 function useSchoolData(on: boolean): { data: SchoolData | null; err: string; reload: () => Promise<void> } {
@@ -2023,6 +2036,7 @@ function useSchoolData(on: boolean): { data: SchoolData | null; err: string; rel
     if (live.current) { setData({ sb: c, pid, classes, members, tasks, subs }); setErr(''); }
   }, [on, session && session.id, me.clerkId]);
   useEffect(() => { live.current = true; load().catch(e => live.current && setErr(friendly(e))); return () => { live.current = false; }; }, [load]);
+  useAutoRefresh(load, on && !!data);
   return { data, err, reload: async () => { try { await load(); } catch (e) { setErr(friendly(e)); } } };
 }
 function summarise(d: SchoolData): SchoolSummary {
@@ -6577,12 +6591,17 @@ function ClassesLive({ staff }: { staff: boolean }) {
   const [sel, setSel] = useState('');
   const [policies, setPolicies] = useState<Record<string, AiPolicy> | null>(null);
   const [canSay, setCanSay] = useState(false); // the database can keep the student's statement about AI (migration 13)
-  async function load(client?: any) {
+  const turn = useRef(0); // only the newest read may change the page: a slow background read must not bring old data back
+  async function load(client?: any, quiet = false) {
     const c = client || sb; if (!c) return;
-    const list = await listClasses(c); setClasses(list);
-    const t = await listAssignments(c, list.map(x => x.id)); setTasks(t);
-    setPolicies(await aiPolicies(c, list.map(x => x.id)).catch(() => null));
-    const all = await listSubmissions(c, t.map(x => x.id)), said = await aiStatements(c, t.map(x => x.id)).catch(() => null);
+    const n = ++turn.current;
+    const list = await listClasses(c), ids = list.map(x => x.id);
+    const t = await listAssignments(c, ids);
+    // the optional AI columns are not asked for again in the background when the database does not have them
+    const pol = quiet && !policies ? null : await aiPolicies(c, ids).catch(() => null);
+    const all = await listSubmissions(c, t.map(x => x.id)), said = quiet && !canSay ? null : await aiStatements(c, t.map(x => x.id)).catch(() => null);
+    if (n !== turn.current) return;
+    setClasses(list); setTasks(t); setPolicies(pol);
     setCanSay(!!said); setSubs(said ? all.map(x => ({ ...x, ai: said[x.id] })) : all);
     if (staff && !sel && list.length) setSel(list[0].id);
   }
@@ -6601,9 +6620,10 @@ function ClassesLive({ staff }: { staff: boolean }) {
   }, [session && session.id]);
   // one action at a time: a double click must not create two classes or hand the same work in twice
   const working = useRef(false);
+  useAutoRefresh(async () => { if (!working.current) await load(undefined, true); }, !!sb);
   const run = async (f: () => Promise<any>, ok?: string) => {
     if (working.current) return;
-    working.current = true; setErr(''); setNote('');
+    working.current = true; turn.current++; setErr(''); setNote('');
     try { await f(); await load(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); } finally { working.current = false; }
   };
   if (busy) return <Page eyebrow="School" title="Classes"><div className="card muted">Loading your classes…</div></Page>;
