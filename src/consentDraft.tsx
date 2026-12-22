@@ -15,7 +15,7 @@ export function ConsentDraft() {
   const [who, setWho] = useState(''), [on, setOn] = useState<Record<string, boolean>>({});
   if (!isPreview()) return null;
   return <details className="card consent-draft">
-    <summary><b>Consent step (draft, Preview only)</b></summary>
+    <summary><b>Consent step (draft)</b></summary>
     <div className="flex flex-col gap-3">
       <p className="small muted">This is how the step could look. Nothing is saved and nothing is legally binding until the owner of the platform and a lawyer approve the text.</p>
       <fieldset className="ai-said small"><legend>Who is signing?</legend>

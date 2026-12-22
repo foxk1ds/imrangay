@@ -11,7 +11,7 @@ export class ErrorScreen extends React.Component<Props, { error: Error | null }>
     if (!error) return this.props.children;
     const inPage = !!this.props.inPage;
     return (
-      <div role="alert" style={inPage ? undefined : { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#F5F0E6', color: '#14213D' }}>
+      <div role="alert" style={inPage ? undefined : { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20, background: '#F3F8FB', color: '#0C2A38' }}>
         <div className="card flex flex-col gap-3" style={{ maxWidth: 520 }}>
           <h1 className="h2">This page did not open</h1>
           <p className="small">Something went wrong on our side. Work that was already saved is safe. Reload the page; if it happens again, tell your teacher what you were doing.</p>

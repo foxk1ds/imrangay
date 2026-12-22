@@ -21,12 +21,13 @@ export function parse(source: string, lang: 'ru' | 'kk'): Dict {
     const en = norm(p[0]), to = p[lang === 'ru' ? 1 : 2].trim();
     if (en.includes('{}')) patterns.push([new RegExp('^' + en.split('{}').map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$', 's'), to]); else exact.set(en, to);
   }
+  patterns.sort((a, b) => b[0].source.replace(/\(\.\+\?\)/g, '').length - a[0].source.replace(/\(\.\+\?\)/g, '').length); // the most exact pattern wins: "{} of {} missions" before "{} of {}"
   return { exact, patterns };
 }
 export function translate(d: Dict | null, text: string): string | null {
   if (!d) return null; const key = norm(text); if (!key || !/[A-Za-z]{2}/.test(key)) return null;
   let out = d.exact.get(key);
-  if (out === undefined) for (const [re, to] of d.patterns) { const m = re.exec(key); if (m) { let i = 0; out = to.replace(/\{\}/g, () => { const part = m[++i] ?? ''; return d.exact.get(part) || part; }); break; } }
+  if (out === undefined) for (const [re, to] of d.patterns) { const m = re.exec(key); if (m) { let i = 0; out = to.replace(/\{\}/g, () => { const part = m[++i] ?? ''; return d.exact.get(part) || part.split(', ').map(x => d.exact.get(x) || x).join(', '); }); break; } }
   if (out === undefined) return null;
   return (/^\s/.test(text) && !/^[,.:;)]/.test(out) ? ' ' : '') + out + (/\s$/.test(text) ? ' ' : '');
 }

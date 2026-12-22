@@ -34,15 +34,15 @@ export const ERR: Record<string, string> = {
   mic_busy: 'The microphone is used by another app. Close it and try again.',
   no_audio_api: 'This browser cannot record audio. Use a recent Chrome, Edge or Safari.',
   insecure: 'The microphone works only on a secure (https) page.',
-  offline: 'You are offline. Check the internet connection; the built-in partner keeps working without it.',
-  network: 'No connection to LEVEL UP. The built-in partner continues.',
-  timeout: 'The AI did not answer in time. The built-in partner continues.',
-  quota: 'The AI service is busy now. The built-in partner continues.', upstream: 'The AI service had an error. The built-in partner continues.',
+  offline: 'You are offline. Check the internet connection. You can continue by typing.',
+  network: 'No connection to LEVEL UP. The guided partner continues.',
+  timeout: 'The AI did not answer in time. The guided partner continues.',
+  quota: 'The AI service is busy now. The guided partner continues.', upstream: 'The AI service had an error. The guided partner continues.',
   rate_limited: 'You have reached the limit for this hour. Try again later.', too_fast: 'Too many requests in a minute. Please wait a moment.',
   user_day: 'You have reached today\'s AI limit. It starts again tomorrow.', user_limit: 'You have used today\'s pronunciation minutes. They start again tomorrow.',
   day_limit: 'The school\'s pronunciation minutes for today are used up.', budget: 'The school\'s monthly limit for AI is reached.',
   paused: 'The school has paused this AI feature.', not_configured: 'This AI feature is not switched on for LEVEL UP yet.', students_off: 'The school has not switched on AI for students.',
-  no_consent: 'The AI features open after the school records a parent\'s permission.', sign_in: 'Sign in to use the AI features.', no_speech: 'No speech was heard in the recording.',
+  no_consent: 'The AI features open after the school records a parent\'s permission.', sign_in: 'Sign in to use the AI features.', stt_network: 'Speech recognition has no connection now. Type your answers in the box.', no_speech: 'No speech was heard in the recording.',
   consent: 'Please agree to send the recording first.', too_long: 'The recording is too long.', too_short: 'The recording is too short.', limits: 'The limits could not be checked. Try again later.',
   no_server: 'The Speaking server is not available here.',
   voice_key: 'The voice service did not accept the server key. The text is shown on the screen.', voice_play: 'This browser could not play the voice. The text is shown on the screen.',
@@ -121,6 +121,16 @@ export function browserVoice(lang: string): SpeechSynthesisVoice | null {
   const rank = (x: SpeechSynthesisVoice) => (/premium|enhanced|neural|natural|siri/i.test(x.name) ? 4 : /google|microsoft .*online/i.test(x.name) ? 3 : /serena|libby|sonia|ryan|kate|martha|arthur/i.test(x.name) ? 2 : /compact|eloquence|albert|bad news|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph/i.test(x.name) ? -5 : 0);
   return v.sort((a, b) => rank(b) - rank(a))[0] || null;
 }
+/** Only a voice that calls itself natural is switched on without asking; an ordinary computer voice waits for the learner's choice. */
+export const naturalVoice = (lang: string) => { const v = browserVoice(lang); return !!v && /premium|enhanced|neural|natural|siri/i.test(v.name); };
+/** Speaks one line with the browser voice; a new line always replaces the old one, so two lines never sound together. */
+export function sayInBrowser(text: string, lang: string, rate: number): Promise<void> {
+  return new Promise(resolve => {
+    const s = typeof window !== 'undefined' ? window.speechSynthesis : null; if (!s) return resolve();
+    s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = rate; u.voice = browserVoice(lang); u.onend = () => resolve(); u.onerror = () => resolve(); s.speak(u);
+    setTimeout(resolve, 2500 + text.split(/\s+/).length * 600 / rate); // some browsers never fire onend
+  });
+}
 
 // ---------------------------------------------------------------- microphone + VAD (shared by both voice engines)
 export interface Utterance { text: string; pcm: Float32Array; rate: number; ms: number; confidence: number | null; typed?: boolean; at?: number }
@@ -161,13 +171,12 @@ class Mic {
 // ---------------------------------------------------------------- Voice engine 1: free, in the browser
 export interface VoiceEngine { readonly name: string; start(): Promise<void>; say(text: string, rate: number): Promise<void>; interrupt(): void; stop(): Float32Array; rate(): number; speaking(): boolean; recognises: boolean }
 export class BrowserVoice implements VoiceEngine {
-  name = 'Browser voice (free)'; recognises: boolean;
+  name = 'microphone'; recognises: boolean;
   private mic = new Mic(); private vad: Vad; private rec: any = null; private talking = false; private live = false;
   private utt: Float32Array[] = []; private pre: Float32Array[] = []; private finals = ''; private interim = ''; private conf: number[] = []; private startedAt = 0;
   private pendingEnd: ReturnType<typeof setTimeout> | null = null; private frame: Float32Array = new Float32Array(0);
-  constructor(private ev: VoiceEvents, private o: { lang: string; hangMs: number; maxSec: number; speaker?: CloudSpeaker | null }) {
+  constructor(private ev: VoiceEvents, private o: { lang: string; hangMs: number; maxSec: number; speaker?: CloudSpeaker | null; /** the partner's lines are only shown as text */ silent?: () => boolean }) {
     this.vad = new Vad({ frameMs: 20, hangMs: o.hangMs, startMs: 140 });
-    if (o.speaker) this.name = 'Browser listening + studio voice';
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition; this.recognises = !!SR;
   }
   rate() { return this.mic.rate; }
@@ -178,18 +187,22 @@ export class BrowserVoice implements VoiceEngine {
     } catch (e: any) { this.ev.onError(e && e.name === 'NoApi' ? 'no_audio_api' : micError(e)); throw e; }
     this.live = true; this.startRecognition();
   }
+  private lost = 0;
   private startRecognition() {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition; if (!SR) return;
     const r = new SR(); r.lang = this.o.lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
     r.onresult = (e: any) => {
       if (this.talking) return; // the partner's own voice from the loudspeaker must not become the learner's words
-      let inter = '';
+      this.lost = 0; let inter = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const x = e.results[i]; if (x.isFinal) { this.finals += ' ' + x[0].transcript; if (typeof x[0].confidence === 'number' && x[0].confidence > 0) this.conf.push(x[0].confidence); } else inter += x[0].transcript;
       }
       this.interim = inter; this.ev.onInterim((this.finals + ' ' + inter).trim());
     };
-    r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.recognises = false; this.ev.onError('stt_off'); } };
+    r.onerror = (e: any) => {
+      if (e.error === 'network' && ++this.lost >= 3) { this.recognises = false; this.ev.onError('stt_network'); return; } // no endless silent restarts
+      if (e.error === 'language-not-supported') { this.recognises = false; this.ev.onError('stt_off'); return; }
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.recognises = false; this.ev.onError('stt_off'); } };
     r.onend = () => { if (this.live && this.recognises) { try { r.start(); } catch { /* restarts on the next end */ } } };
     try { r.start(); this.rec = r; } catch { this.recognises = false; }
   }
@@ -231,6 +244,7 @@ export class BrowserVoice implements VoiceEngine {
       this.talking = true; this.settle = end;
       sp.play(text, rate).then(r => { if (r !== 'ok' && r !== 'interrupted' && this.ev.onNote) this.ev.onNote(r); end(); });
     });
+    if (this.o.silent && this.o.silent()) { this.ev.onVoiceEnd(); return Promise.resolve(); }
     return new Promise(resolve => {
       const s = window.speechSynthesis; if (!s) { this.ev.onVoiceEnd(); return resolve(); }
       s.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = this.o.lang; u.rate = rate;

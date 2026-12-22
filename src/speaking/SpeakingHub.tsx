@@ -1,4 +1,4 @@
-// LEVEL UP Speaking · the four modes (AI Conversation, IELTS Speaking, Real-Life Situations, Pronunciation & Fluency), the
+// LEVEL UP Speaking · the four modes (Conversation, IELTS Speaking, Real-Life Situations, Pronunciation & Fluency), the
 // feedback report and Speaking Progress. Loaded on demand from Learn → Speaking. Every result says which engine produced it.
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useApp, Btn, Ic } from '../app';
@@ -7,9 +7,10 @@ import { CLERK_ON } from '../clerk';
 import { CATEGORIES, CEFR, CEFR_STYLE, DRILLS, IELTS_CRITERIA, SCENARIOS, TEST_PHRASE, type Cefr, type Drill, type Scenario } from './data';
 import { buildReport, mergePron, type PronResult, type Report, type Turn } from './analysis';
 import { audioStats, concat, encodeWav, resample, type AudioStats } from './audio';
+import { currentLang } from '../i18n';
 import { conversationPartner, ieltsExaminer, situationPartner, type PartnerStep } from './partner';
 import { initial, LABEL, step, type Phase } from './turns';
-import { assessAudio, availability, browserVoice, BrowserVoice, CloudSpeaker, OFFLINE, RealtimeVoice, serverFeedback, serverTurn, why, type Availability, type Utterance, type VoiceEngine } from './engines';
+import { assessAudio, availability, browserVoice, BrowserVoice, naturalVoice, sayInBrowser, CloudSpeaker, OFFLINE, RealtimeVoice, serverFeedback, serverTurn, why, type Availability, type Utterance, type VoiceEngine } from './engines';
 import { addEntry, deleteCloud, saveCloud, stats, toEntry, type Entry } from './store';
 import './speaking.css';
 
@@ -29,6 +30,18 @@ function speakLine(t: string, lang: string, rate = 0.85) {
   if (voiceOn) { speaker.play(t, rate).then(r => { if (r !== 'ok' && r !== 'interrupted') window.alert(why(r)); }); return; }
   try { const s = window.speechSynthesis; s.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.voice = browserVoice(lang); u.rate = rate; s.speak(u); } catch { /* no voice */ }
 }
+/** The partner's voice while the studio voice is not connected: off (text only) or the browser's voice, always named on the screen. */
+const VOICE_KEY = 'levelup-speaking-browser-voice';
+function useBrowserVoice(lang: string): [boolean, (on: boolean) => void] {
+  const saved = () => { try { return localStorage.getItem(VOICE_KEY); } catch { return null; } };
+  const [on, setOn] = useState(() => (saved() ? saved() === '1' : naturalVoice(lang)));
+  useEffect(() => { // Chrome loads its list of voices a moment later
+    const s = window.speechSynthesis; if (!s || !s.addEventListener) return;
+    const f = () => { if (!saved()) setOn(naturalVoice(lang)); }; s.addEventListener('voiceschanged', f); return () => s.removeEventListener('voiceschanged', f);
+  }, [lang]);
+  return [on, v => { try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* storage blocked */ } if (!v) window.speechSynthesis?.cancel(); setOn(v); }];
+}
+const quiet = () => { speaker.stop(); try { window.speechSynthesis.cancel(); } catch { /* no voice */ } };
 function useCloud() {
   const { me } = useApp();
   return async () => {
@@ -38,6 +51,10 @@ function useCloud() {
   };
 }
 
+/** A note made of several short facts: each fact is its own piece of text, so the Russian and Kazakh interface can translate it. */
+function Note({ text }: { text: string }) {
+  return <>{text.split(/(; |\. |\.$| · )/).map((x, i) => (i % 2 ? x : <span key={i}>{x}</span>))}</>;
+}
 // ---------------------------------------------------------------- the hub
 export default function SpeakingHub() {
   const { me } = useApp();
@@ -49,14 +66,13 @@ export default function SpeakingHub() {
   const [level, setLevel] = useState<Cefr>(levelOf(me));
   useEffect(() => { let live = true; availability().then(a => { voiceOn = a.voice === 'elevenlabs'; if (live) { setAvail(a); setChecked(true); } }); return () => { live = false; }; }, []);
   useEffect(() => () => { if (report && report.audioUrl) URL.revokeObjectURL(report.audioUrl); }, [report]);
-  useEffect(() => () => speaker.stop(), [view, report]); // leaving a page silences the voice at once
-  useEffect(() => () => speaker.stop(), []);
+  useEffect(() => quiet, [view, report]); // leaving a page silences the voice at once
   const savePrefs = (p: Prefs) => { setPrefs(p); try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* storage blocked: asked again next time */ } };
   const home = () => { setReport(null); setView('home'); };
   if (report) return <ReportView r={report.r} audioUrl={report.audioUrl} onAgain={() => { const a = report.again; if (report.audioUrl) URL.revokeObjectURL(report.audioUrl); setReport(null); a(); }} onHome={home} onDeleteAudio={() => { if (report.audioUrl) URL.revokeObjectURL(report.audioUrl); setReport({ ...report, audioUrl: null }); }} />;
   const needsSetup = view !== 'home' && view !== 'progress' && !prefs;
   const done = (r: Report, audioUrl: string | null, again: () => void) => setReport({ r, audioUrl, again });
-  const common = { level, avail, prefs: prefs as Prefs, onDone: done, onExit: home };
+  const common = { level, avail, prefs: prefs as Prefs, onDone: done, onExit: home, onSetup: () => { try { localStorage.removeItem(PREFS_KEY); } catch { /* ignore */ } setPrefs(null); } };
   return (
     <div className="sp flex flex-col gap-4 min-w-0">
       {view === 'home' ? <>
@@ -71,10 +87,10 @@ export default function SpeakingHub() {
         <EngineStrip avail={avail} checked={checked} prefs={prefs} />
         <div className="sp-modes">
           {([
-            ['conversation', 'AI Conversation', 'A natural voice conversation that adapts to you. Talk, interrupt, keep going.', 'mic'],
+            ['conversation', 'Conversation', 'A guided talk on a topic at your level. The partner asks questions and reacts to your answers.', 'mic'],
             ['ielts', 'IELTS Speaking', 'Parts 1, 2 and 3 with a cue card and timers, and an unofficial band estimate.', 'test'],
             ['situation', 'Real-Life Situations', 'Spin the wheel: airport, doctor, job interview… Play a role and complete missions.', 'spark'],
-            ['pronunciation', 'Pronunciation & Fluency', 'Read or speak freely; the analysis uses your recording, not only the words.', 'book']
+            ['pronunciation', 'Pronunciation & Fluency', 'Read aloud or speak freely. The report shows your pace, pauses and melody.', 'book']
           ] as [Mode, string, string, string][]).map(([id, t, d, ic]) => (
             <button key={id} className="card sp-mode" onClick={() => setView(id)}>
               <span className="sp-mode-ic"><Ic n={ic} s={20} /></span>
@@ -85,7 +101,7 @@ export default function SpeakingHub() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Btn icon="chart" onClick={() => setView('progress')}>Speaking progress</Btn>
-          {prefs && <Btn kind="ghost" className="btn-sm" onClick={() => { try { localStorage.removeItem(PREFS_KEY); } catch { /* ignore */ } setPrefs(null); }}>Change privacy choices</Btn>}
+          {prefs && <Btn kind="ghost" className="btn-sm" onClick={() => { try { localStorage.removeItem(PREFS_KEY); } catch { /* ignore */ } setPrefs(null); }}>Microphone and privacy</Btn>}
         </div>
       </> : view === 'progress' ? <Progress onBack={home} />
         : needsSetup ? <Setup avail={avail} onDone={p => savePrefs(p)} onBack={home} />
@@ -100,17 +116,14 @@ export default function SpeakingHub() {
 function EngineStrip({ avail, checked, prefs }: { avail: Availability & { error?: string }; checked: boolean; prefs: Prefs | null }) {
   const sr = typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
   const items: [string, string, boolean][] = [
-    ['Voice', avail.voice === 'elevenlabs' ? `ElevenLabs voice: ${avail.voiceName || 'studio voice'} (the same in every mode)${sr ? ' · browser speech recognition' : ''}` : avail.realtime === 'openai' ? 'OpenAI Realtime (premium) or browser voice' : sr ? 'Browser speech recognition and voice (free)' : 'This browser has no speech recognition: you can type your answers', sr || avail.realtime === 'openai'],
-    ['Partner', avail.dialogue ? 'AI model (short replies)' : 'Built-in partner (rules, not AI)', avail.dialogue],
-    ['Pronunciation', avail.pronunciation === 'azure' ? 'Azure pronunciation assessment from your audio' : 'Only timing from your audio: sounds need the pronunciation service (off)', avail.pronunciation === 'azure'],
-    ['Language', avail.dialogue ? 'Rule checker + AI feedback at the end' : 'Rule checker and word-level profile (no AI)', true]
+    ['Your answers', sr ? (prefs && prefs.typeOnly ? 'You type. You can turn on the microphone.' : 'Microphone or typing') : 'This browser cannot turn speech into text: type your answers', sr],
+    ['Partner', avail.dialogue ? 'AI partner' : 'Guided partner with prepared questions (not AI)', true],
+    ['Partner’s voice', avail.voice === 'elevenlabs' ? `${avail.voiceName || 'Studio voice'}, the same in every mode` : 'The studio voice is not connected yet: you read the partner’s lines', avail.voice === 'elevenlabs'],
+    ['Feedback', avail.dialogue ? 'Automatic check and AI feedback at the end' : 'Automatic check of common mistakes (not AI)', true]
   ];
   return (
-    <div className="sp-engines" aria-label="Which engines are working now">
+    <div className="sp-engines" aria-label="What is working now">
       {items.map(([k, v, okay]) => <div key={k} className="sp-engine"><span className={'sp-dot ' + (okay ? 'on' : 'off')} aria-hidden="true" /><b className="tiny">{k}</b><span className="tiny muted">{checked ? v : 'checking…'}</span></div>)}
-      {checked && avail.reason && <p className="tiny muted sp-engine-note">AI features: {why(avail.reason)}</p>}
-      {checked && avail.error && avail.error !== 'sign_in' && <p className="tiny muted sp-engine-note">The Speaking server did not answer ({why(avail.error)}). Everything free still works.</p>}
-      {prefs && prefs.typeOnly && <p className="tiny muted sp-engine-note">Typing mode: nothing is sent to a speech service.</p>}
     </div>
   );
 }
@@ -118,25 +131,24 @@ function EngineStrip({ avail, checked, prefs }: { avail: Availability & { error?
 // ---------------------------------------------------------------- consent and privacy (once per device; can be changed)
 function Setup({ avail, onDone, onBack }: { avail: Availability; onDone: (p: Prefs) => void; onBack: () => void }) {
   const sr = !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
-  const [stt, setStt] = useState(false), [pron, setPron] = useState(false), [keep, setKeep] = useState(false), [accent, setAccent] = useState<'en-GB' | 'en-US'>('en-GB');
+  const [pron, setPron] = useState(false), [keep, setKeep] = useState(false), [accent, setAccent] = useState<'en-GB' | 'en-US'>('en-GB');
   const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
   return (
     <div className="card flex flex-col gap-3 sp-setup">
-      <div className="flex items-center gap-2"><Btn icon="back" className="btn-sm" onClick={onBack}>Back</Btn><b>Before you start</b></div>
-      <p className="small">Speaking uses your microphone. Please read and choose. You can change this later.</p>
-      <label className="check small"><input type="checkbox" checked={stt} onChange={e => setStt(e.target.checked)} disabled={!sr} />
-        <span><b>Turn my speech into text with the browser.</b> {sr ? `${safari ? 'Safari sends the audio to Apple' : 'Chrome and Edge send the audio to Google or Microsoft'} to recognise the words. LEVEL UP does not receive or keep this audio.` : 'This browser cannot do it: you will type your answers.'}</span></label>
+      <div className="flex items-center gap-2"><Btn icon="back" className="btn-sm" onClick={onBack}>Back</Btn><b>How do you want to answer?</b></div>
+      <p className="small">{sr ? 'With the microphone, your words appear on the screen as you speak. The browser will ask for permission when you press Start speaking. You can also type at any moment.' : 'This browser cannot turn speech into text, so you type your answers. To speak, open LEVEL UP in Chrome, Edge or Safari.'}</p>
+      {sr && <p className="small sp-privacy"><b>Privacy:</b> {safari ? 'To recognise the words, Safari sends the sound to Apple.' : 'To recognise the words, Chrome and Edge send the sound to Google or Microsoft.'} LEVEL UP does not receive or keep it.</p>}
       {avail.pronunciation === 'azure' && <label className="check small"><input type="checkbox" checked={pron} onChange={e => setPron(e.target.checked)} />
         <span><b>Send my recordings for pronunciation assessment.</b> Short pieces (up to 30 seconds) go through the LEVEL UP server to Microsoft Azure AI Speech, which scores sounds and words. LEVEL UP does not store the audio.</span></label>}
-      <label className="check small"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} />
-        <span><b>Keep my recording in this tab so I can listen to it in the report.</b> It is deleted when you press Delete, leave the report or close the tab. It is never uploaded.</span></label>
-      <div className="small"><b>Pronunciation model</b> (a learning reference, not a goal to sound native):
-        <div className="row mt-1">{(['en-GB', 'en-US'] as const).map(a => <button key={a} className={'chip' + (accent === a ? ' on' : '')} onClick={() => setAccent(a)}>{a === 'en-GB' ? 'British (en-GB)' : 'American (en-US)'}</button>)}</div>
-        <p className="tiny muted mt-1">Your accent is welcome. The score is led by how easy you are to understand. Intonation is scored by the service only with American English.</p></div>
-      <p className="tiny muted">Do not say your full name, address, school or phone number in a recording. Under-18s: these choices need your parent's agreement where the school requires it.</p>
+      {sr && <label className="check small"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} />
+        <span><b>Let me listen to my recording in the report.</b> It stays in this tab only and is deleted when you leave the report.</span></label>}
+      <div className="small"><b>English accent</b>
+        <div className="row mt-1">{(['en-GB', 'en-US'] as const).map(a => <button key={a} type="button" className={'chip' + (accent === a ? ' on' : '')} aria-pressed={accent === a} onClick={() => setAccent(a)}>{a === 'en-GB' ? 'British' : 'American'}</button>)}</div>
+        <p className="tiny muted mt-1">It helps to recognise your words. Your own accent is welcome.</p></div>
+      <p className="tiny muted">Do not say your full name, address, school or phone number. If you are under 18, use the microphone only if your parents and school agree.</p>
       <div className="flex gap-2 flex-wrap">
-        <Btn kind="p" onClick={() => onDone({ stt: stt && sr, pron, keep, accent, typeOnly: !(stt && sr) })}>Continue</Btn>
-        <Btn onClick={() => onDone({ stt: false, pron: false, keep: false, accent, typeOnly: true })}>Type only (no speech service)</Btn>
+        {sr && <Btn kind="p" icon="mic" onClick={() => onDone({ stt: true, pron, keep, accent, typeOnly: false })}>Use the microphone</Btn>}
+        <Btn kind={sr ? undefined : 'p'} onClick={() => onDone({ stt: false, pron: false, keep: false, accent, typeOnly: true })}>Type my answers</Btn>
       </div>
     </div>
   );
@@ -145,7 +157,7 @@ function Setup({ avail, onDone, onBack }: { avail: Availability; onDone: (p: Pre
 // ---------------------------------------------------------------- the voice session (shared by Conversation, Situations, IELTS)
 interface Brain { label: string; ai: boolean; open(): Promise<PartnerStep>; next(turns: Turn[]): Promise<PartnerStep>; note?: string }
 interface SessionProps { level: Cefr; avail: Availability; prefs: Prefs; title: string; mode: Mode; brain: () => Brain; context: object; extra?: { scenario?: Scenario; part?: string };
-  onDone: (r: Report, audioUrl: string | null, again: () => void) => void; onExit: () => void; header?: React.ReactNode; monologue?: boolean; premium?: boolean }
+  onDone: (r: Report, audioUrl: string | null, again: () => void) => void; onExit: () => void; onSetup: () => void; header?: React.ReactNode; monologue?: boolean; premium?: boolean }
 
 function Session(p: SessionProps) {
   const { me, d } = useApp(); const cloud = useCloud();
@@ -156,6 +168,8 @@ function Session(p: SessionProps) {
   const eng = useRef<VoiceEngine | null>(null), brain = useRef<Brain | null>(null), turnsRef = useRef<Turn[]>([]), utts = useRef<Utterance[]>([]);
   const pronJobs = useRef<Promise<PronResult[]>[]>([]), pronErr = useRef(''), startedAt = useRef(0), busy = useRef(false), again = useRef(false), heardOnly = useRef<Utterance[]>([]), ended = useRef(false), monoRef = useRef(false);
   const style = CEFR_STYLE[p.level];
+  const [typing, setTyping] = useState(p.prefs.typeOnly), typingRef = useRef(p.prefs.typeOnly), [asking, setAsking] = useState(false);
+  const [bv, setBv] = useBrowserVoice(p.prefs.accent), bvRef = useRef(bv); bvRef.current = bv;
   const add = (t: Turn) => { turnsRef.current = [...turnsRef.current, t]; setTurns(turnsRef.current); };
 
   async function partnerSays(s: PartnerStep) {
@@ -164,7 +178,7 @@ function Session(p: SessionProps) {
     send({ type: 'reply' });
     if (eng.current && !(eng.current instanceof RealtimeVoice)) await eng.current.say(s.text, style.rate);
     else if (!eng.current && voiceOn && !ended.current) { const r = await speaker.play(s.text, style.rate); if (r !== 'ok' && r !== 'interrupted') setNote(why(r)); send({ type: 'voiceEnd' }); }
-    else if (!eng.current) send({ type: 'voiceEnd' });
+    else if (!eng.current) { if (bvRef.current && !ended.current) await sayInBrowser(s.text, p.prefs.accent, style.rate); send({ type: 'voiceEnd' }); }
     if (s.done) finish();
   }
   async function onAnswer(u: Utterance) {
@@ -172,7 +186,7 @@ function Session(p: SessionProps) {
     u.at = u.at || Date.now(); const text = u.text.trim();
     if (!text && !u.typed) { // no words came back from the speech service: keep the AUDIO for timing and pronunciation, but add nothing to the dialogue
       if (u.pcm.length) heardOnly.current.push(u);
-      setNote(p.prefs.typeOnly ? '' : 'I heard you, but no words were recognised. Try again a little louder, or type your answer.'); send({ type: 'turnEnd' }); send({ type: 'reply' }); send({ type: 'voiceEnd' }); return; }
+      setNote(typingRef.current ? '' : 'I heard you, but no words were recognised. Try again a little louder, or type your answer.'); send({ type: 'turnEnd' }); send({ type: 'reply' }); send({ type: 'voiceEnd' }); return; }
     utts.current.push(u); add({ who: 'me', text: text || '(no words recognised)', t: Date.now(), ms: u.ms, typed: u.typed, confidence: u.confidence });
     setInterim(''); send({ type: 'turnEnd' });
     // Pronunciation runs beside the dialogue: the partner answers at once, the assessment arrives later.
@@ -184,7 +198,8 @@ function Session(p: SessionProps) {
     busy.current = true;
     try { do { again.current = false; const s = await brain.current.next(turnsRef.current); if (ended.current) return; await partnerSays(s); } while (again.current && !ended.current); } finally { busy.current = false; }
   }
-  async function begin() {
+  async function begin(byTyping = p.prefs.typeOnly) {
+    typingRef.current = byTyping; setTyping(byTyping);
     if (voiceOn) speaker.unlock(); // inside the click: lets Safari play the partner's lines later
     setErr(''); setNote(''); ended.current = false; turnsRef.current = []; setTurns([]); utts.current = []; heardOnly.current = []; again.current = false; pronJobs.current = []; pronErr.current = '';
     brain.current = p.brain(); startedAt.current = Date.now(); setLeft(p.avail.maxSessionSec);
@@ -192,16 +207,18 @@ function Session(p: SessionProps) {
       onSpeechStart: () => send({ type: 'speechStart' }), onUtterance: (u: Utterance) => { onAnswer(u); }, onInterim: setInterim,
       onLevel: (x: number) => setLevelDb(x), onVoiceEnd: () => send({ type: 'voiceEnd' }),
       onNote: (code: string) => setNote(why(code)),
-      onError: (code: string) => { if (code === 'stt_off') setNote('Speech recognition is blocked in this browser: type your answers in the box.'); else { setErr(why(code)); send({ type: 'fail', why: code }); } },
+      onError: (code: string) => { if (code === 'stt_off') setNote('Speech recognition is blocked in this browser: type your answers in the box.'); else if (code === 'stt_network') setNote(why(code)); else { setErr(why(code)); send({ type: 'fail', why: code }); } },
       onPartnerText: (t: string) => { if (t) { add({ who: 'ai', text: t, t: Date.now() }); send({ type: 'reply' }); } }
     };
-    if (!p.prefs.typeOnly) {
+    if (!byTyping) {
+      setAsking(true); // the browser shows its own question about the microphone now
       const premium = p.premium && p.avail.realtime === 'openai';
       const e: VoiceEngine = premium ? new RealtimeVoice(events, { level: p.level, mode: p.mode, context: p.context, maxSec: p.avail.maxSessionSec })
-        : new BrowserVoice(events, { lang: p.prefs.accent, hangMs: p.monologue ? 4000 : style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null });
-      try { await e.start(); eng.current = e; } catch { eng.current = null; if (premium) { setNote('The premium voice could not start, so the browser voice is used.'); } else return; }
+        : new BrowserVoice(events, { lang: p.prefs.accent, hangMs: p.monologue ? 4000 : style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, silent: () => !bvRef.current });
+      try { await e.start(); eng.current = e; } catch { eng.current = null; if (premium) { setNote('The premium voice could not start, so the browser voice is used.'); } else { setAsking(false); return; } }
+      setAsking(false);
       if (premium && !eng.current) {
-        const b = new BrowserVoice(events, { lang: p.prefs.accent, hangMs: style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null });
+        const b = new BrowserVoice(events, { lang: p.prefs.accent, hangMs: style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, silent: () => !bvRef.current });
         try { await b.start(); eng.current = b; } catch { return; }
       }
       if (eng.current instanceof RealtimeVoice) { send({ type: 'start' }); return; }
@@ -212,7 +229,7 @@ function Session(p: SessionProps) {
   useEffect(() => { if (m.phase === 'ready' || m.phase === 'completed' || m.phase === 'error' || m.phase === 'processing') return; const h = setInterval(() => setLeft(x => { if (x <= 1) { finish(); return 0; } return x - 1; }), 1000); return () => clearInterval(h); }, [m.phase === 'ready' || m.phase === 'completed' || m.phase === 'error' || m.phase === 'processing']);
   useEffect(() => { if (prep <= 0) return; const h = setTimeout(() => { setPrep(x => x - 1); if (prep === 1) { monoRef.current = true; setNote('Speak now. Press "Finished" when you are done.'); } }, 1000); return () => clearTimeout(h); }, [prep]);
   useEffect(() => { if (!monoRef.current || prep > 0 || mono <= 0) return; const h = setTimeout(() => { setMono(x => x - 1); if (mono === 1) endMonologue(); }, 1000); return () => clearTimeout(h); }, [mono, prep]);
-  useEffect(() => () => { ended.current = true; if (eng.current) eng.current.stop(); speaker.stop(); }, []);
+  useEffect(() => () => { ended.current = true; if (eng.current) eng.current.stop(); quiet(); }, []);
   async function endMonologue() {
     monoRef.current = false; setCard(null); setMono(0); setNote('');
     await new Promise(r => setTimeout(r, 900)); // the last words reach the transcript
@@ -220,7 +237,7 @@ function Session(p: SessionProps) {
   }
   async function finish() {
     if (ended.current) return; ended.current = true; send({ type: 'stop' });
-    const e = eng.current; eng.current = null; if (e) e.stop(); speaker.stop();
+    const e = eng.current; eng.current = null; if (e) e.stop(); quiet();
     const all = [...utts.current, ...heardOnly.current].filter(u => !u.typed && u.pcm.length).sort((a, b) => (a.at || 0) - (b.at || 0));
     const rate = all[0] ? all[0].rate : 48000, hang = Math.floor(rate * (p.monologue ? 0.5 : Math.min(1, style.wait / 1000)));
     const speech = concat(all.map(u => u.pcm.subarray(0, Math.max(0, u.pcm.length - hang)))); // the silence that ended each turn is turn-taking, not a pause
@@ -243,7 +260,7 @@ function Session(p: SessionProps) {
   }
   function sendTyped() {
     const t = typed.trim().slice(0, 600); if (!t || m.phase === 'ready' || ended.current) return; setTyped('');
-    if (eng.current) eng.current.interrupt(); else speaker.stop();
+    if (eng.current) eng.current.interrupt(); else quiet();
     send({ type: 'speechStart' }); onAnswer({ text: t, pcm: new Float32Array(0), rate: 16000, ms: 0, confidence: null, typed: true });
   }
   const phase: Phase = m.phase, live = phase !== 'ready' && phase !== 'completed' && phase !== 'error';
@@ -259,44 +276,50 @@ function Session(p: SessionProps) {
       {p.header}
       <div className="sp-status" role="status" aria-live="polite">
         <span className={'sp-state sp-' + phase}><span className="sp-pulse" aria-hidden="true" />{LABEL[phase]}</span>
-        {live && !p.prefs.typeOnly && <span className="sp-meter" aria-hidden="true"><i style={{ transform: `scaleX(${meter})` }} /></span>}
-        <span className="tiny muted">{brain.current ? brain.current.label : (p.avail.dialogue ? 'AI partner' : 'Built-in partner (not AI)')}{eng.current ? ` · ${eng.current.name}` : p.prefs.typeOnly ? ' · typing' : ''}{voiceOn ? ` · voice: ${p.avail.voiceName || 'ElevenLabs'}` : ''}</span>
+        {live && !typing && <span className="sp-meter" aria-hidden="true"><i style={{ transform: `scaleX(${meter})` }} /></span>}
+        <span className="tiny muted">{brain.current ? brain.current.label : p.avail.dialogue ? 'AI partner' : GUIDED}</span>
+        {phase !== 'ready' && <span className="tiny muted">{typing ? 'You are typing' : 'Microphone is on'}</span>}
+        {voiceOn ? <span className="tiny muted">Voice: <span translate="no">{p.avail.voiceName || 'ElevenLabs'}</span></span>
+          : <button type="button" className={'chip' + (bv ? ' on' : '')} aria-pressed={bv} title="The studio voice is not connected yet. This is the ordinary voice of your browser and it can sound robotic." onClick={() => setBv(!bv)}>{bv ? 'Browser voice: on' : 'Browser voice: off'}</button>}
       </div>
-      {err && <div className="sp-alert" role="alert"><b>Problem:</b> {err} <Btn className="btn-sm" onClick={() => { send({ type: 'reset' }); setErr(''); }}>Try again</Btn></div>}
+      {err && <div className="sp-alert" role="alert"><b>Problem:</b> <span>{err}</span></div>}
+      {asking && <p className="small sp-note" role="status"><b>Your browser is asking to use the microphone.</b> Press Allow, and the conversation will start.</p>}
       {note && <p className="small sp-note">{note}</p>}
       {card && (
         <div className="sp-cue">
           <div className="kicker">Part 2 · cue card</div>
           <b>{card.topic}</b>
           <ul className="theory-ex">{card.points.map(x => <li key={x}>{x}</li>)}</ul>
-          {prep > 0 ? <p className="small"><b>Preparation: {fmt(prep)}</b> — make notes if you like. <Btn className="btn-sm" onClick={() => setPrep(1)}>Start speaking now</Btn></p>
-            : <p className="small"><b>Speaking: {fmt(mono)}</b> <Btn kind="p" className="btn-sm" onClick={endMonologue}>Finished</Btn></p>}
+          {prep > 0 ? <p className="small"><b>{`Preparation: ${fmt(prep)}`}</b> <span>Make notes if you like.</span> <Btn className="btn-sm" onClick={() => setPrep(1)}>Start speaking now</Btn></p>
+            : <p className="small"><b>{`Speaking: ${fmt(mono)}`}</b> <Btn kind="p" className="btn-sm" onClick={endMonologue}>Finished</Btn></p>}
         </div>
       )}
       <div className="sp-transcript" aria-label="Transcript">
-        {!turns.length && phase === 'ready' && <p className="muted small">Press Start speaking. The partner begins; then just talk. {p.prefs.typeOnly ? 'Type your answers below.' : 'You can interrupt at any time. Headphones help.'}</p>}
-        {turns.map((t, i) => <div key={i} className={'sp-line ' + t.who}><span className="tiny muted">{t.who === 'ai' ? 'Partner' : t.typed ? 'You (typed)' : 'You'}</span><p>{t.text}</p></div>)}
-        {interim && phase === 'listening' && <div className="sp-line me interim"><span className="tiny muted">You…</span><p>{interim}</p></div>}
+        {!turns.length && phase === 'ready' && <p className="muted small">{typing ? 'Press Start. The partner asks the first question, and you type your answers.' : 'Press Start speaking and allow the microphone. The partner asks the first question; then just talk.'}</p>}
+        {turns.map((t, i) => <div key={i} className={'sp-line ' + t.who}><span className="tiny muted">{t.who === 'ai' ? 'Partner' : t.typed ? 'You (typed)' : 'You'}</span><p lang="en">{t.text}</p></div>)}
+        {interim && phase === 'listening' && <div className="sp-line me interim"><span className="tiny muted">You…</span><p lang="en">{interim}</p></div>}
       </div>
       <div className="flex gap-2 flex-wrap items-center">
-        {phase === 'ready' && <Btn kind="p" className="btn-lg" icon="mic" onClick={begin}>Start speaking</Btn>}
-        {phase === 'error' && <Btn kind="p" icon="mic" onClick={() => { send({ type: 'reset' }); begin(); }}>Start again</Btn>}
-        {live && phase === 'speaking' && (eng.current || voiceOn) && <Btn onClick={() => { if (eng.current) eng.current.interrupt(); else speaker.stop(); send({ type: 'voiceEnd' }); }}>Skip the partner's line</Btn>}
+        {phase === 'ready' && <Btn kind="p" className="btn-lg" icon={typing ? 'play' : 'mic'} disabled={asking} onClick={() => begin()}>{typing ? 'Start' : 'Start speaking'}</Btn>}
+        {phase === 'ready' && typing && <Btn icon="mic" onClick={p.onSetup}>Use the microphone</Btn>}
+        {phase === 'error' && <><Btn kind="p" icon="mic" onClick={() => { send({ type: 'reset' }); begin(false); }}>Try the microphone again</Btn><Btn onClick={() => { send({ type: 'reset' }); begin(true); }}>Continue by typing</Btn></>}
+        {live && phase === 'speaking' && (voiceOn || bv) && <Btn onClick={() => { if (eng.current) eng.current.interrupt(); else quiet(); send({ type: 'voiceEnd' }); }}>Skip the partner's line</Btn>}
         {live && <Btn kind="d" onClick={finish}>Stop and get results</Btn>}
         {phase === 'processing' && <span className="small muted">Analysing your answers…</span>}
       </div>
       {live && <form className="sp-type" onSubmit={e => { e.preventDefault(); sendTyped(); }}>
         <label className="sr-only" htmlFor="sp-typed">Type your answer</label>
-        <input id="sp-typed" value={typed} onChange={e => setTyped(e.target.value)} placeholder={p.prefs.typeOnly ? 'Type your answer…' : 'Or type your answer…'} maxLength={600} autoComplete="off" />
+        <input id="sp-typed" value={typed} onChange={e => setTyped(e.target.value)} placeholder={typing ? 'Type your answer…' : 'Or type your answer…'} maxLength={600} autoComplete="off" />
         <Btn type="submit" className="btn-sm" disabled={!typed.trim()}>Send</Btn>
       </form>}
     </div>
   );
 }
 
+const GUIDED = 'Guided partner (not AI)';
 /** The AI model when the server has it, otherwise (or after an error) the built-in partner. */
 function makeBrain(avail: Availability, mode: Mode, level: Cefr, context: object, local: { open(): PartnerStep; next(t: Turn[]): PartnerStep }, names: string[]): Brain {
-  if (!avail.dialogue) return { label: 'Built-in partner (rules, not AI)', ai: false, open: async () => local.open(), next: async t => local.next(t) };
+  if (!avail.dialogue) return { label: GUIDED, ai: false, open: async () => local.open(), next: async t => local.next(t) };
   const b: Brain = { label: 'AI partner', ai: true,
     open: async () => { const r = await serverTurn({ mode, level, context, turns: [], names }); if (r.error) return fallback(r.error, () => local.open()); return { text: r.text }; },
     next: async t => {
@@ -305,23 +328,23 @@ function makeBrain(avail: Availability, mode: Mode, level: Cefr, context: object
       if (r.error) return fallback(r.error, () => local.next(t));
       return { text: r.text, done: !!r.done || t.filter(x => x.who === 'me').length >= avail.maxTurns };
     } };
-  function fallback(code: string, f: () => PartnerStep) { b.ai = false; b.label = 'Built-in partner (AI unavailable)'; b.note = `The AI partner stopped (${why(code)}); the built-in partner continued.`; b.open = async () => local.open(); b.next = async t => local.next(t); return f(); }
+  function fallback(code: string, f: () => PartnerStep) { b.ai = false; b.label = GUIDED; b.note = `The AI partner stopped (${why(code)}); the guided partner continued.`; b.open = async () => local.open(); b.next = async t => local.next(t); return f(); }
   return b;
 }
 
-// ---------------------------------------------------------------- mode 1: AI Conversation
-function Conversation(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void }) {
+// ---------------------------------------------------------------- mode 1: Conversation
+function Conversation(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void; onSetup: () => void }) {
   const { me } = useApp(); const [k, setK] = useState(0);
   const partner = useMemo(() => conversationPartner(p.level, Date.now() + k), [k, p.level]);
   const ctx = { topic: partner.topic };
-  return <Session key={k} {...p} mode="conversation" title={`AI Conversation · ${partner.topic}`} context={ctx} premium
+  return <Session key={k} {...p} mode="conversation" title={`Conversation · ${partner.topic}`} context={ctx} premium
     brain={() => makeBrain(p.avail, 'conversation', p.level, ctx, partner, [me.name])}
     onDone={(r, u) => p.onDone(r, u, () => setK(k + 1))}
-    header={<p className="muted small">Topic: <b>{partner.topic}</b>. The partner speaks {p.level.startsWith('A') ? 'slowly and simply' : p.level.startsWith('B') ? 'naturally' : 'like a fluent speaker'}; mistakes are explained in the report, not during the talk.</p>} />;
+    header={<p className="muted small">Topic: <b>{partner.topic}</b>. {p.level.startsWith('A') ? 'The partner uses simple words.' : p.level.startsWith('B') ? 'The partner uses everyday English.' : 'The partner uses advanced English.'} <span>Mistakes are explained in the report, not during the talk.</span></p>} />;
 }
 
 // ---------------------------------------------------------------- mode 2: IELTS Speaking
-function Ielts(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void }) {
+function Ielts(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void; onSetup: () => void }) {
   const { me } = useApp(); const [part, setPart] = useState<0 | 1 | 2 | 3 | null>(null), [k, setK] = useState(0);
   if (part === null) return (
     <div className="card flex flex-col gap-3">
@@ -331,19 +354,19 @@ function Ielts(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: Sess
         {([[0, 'Full test', 'Parts 1, 2 and 3, about 12–14 minutes'], [1, 'Part 1 · Interview', 'Questions about you and everyday topics'], [2, 'Part 2 · Long turn', 'Cue card, 1 minute to prepare, up to 2 minutes to talk'], [3, 'Part 3 · Discussion', 'Abstract questions, reasons and comparisons']] as [0 | 1 | 2 | 3, string, string][]).map(([n, t, d]) => (
           <button key={n} className="card sp-mode" onClick={() => setPart(n)}><b className="h3">{t}</b><span className="muted small">{d}</span></button>))}
       </div>
-      <div className="sp-crit">{IELTS_CRITERIA.map(c => <div key={c.key} className="small"><b>{c.name}</b><span className="muted tiny"> — {c.what}</span></div>)}</div>
+      <div className="sp-crit">{IELTS_CRITERIA.map(c => <div key={c.key} className="small"><b>{c.name}</b><span className="muted tiny"> {`— ${c.what}`}</span></div>)}</div>
     </div>
   );
   const only = part === 0 ? undefined : part;
   const ctx = { part: only ? `Part ${only}` : 'Part 1' };
   return <Session key={k} {...p} mode="ielts" title={`IELTS Speaking · ${only ? `Part ${only}` : 'full test'}`} context={ctx} monologue={part === 2} extra={{ part: only ? `Part ${only}` : 'Full' }}
-    brain={() => { const ex = ieltsExaminer(p.level, Date.now() + k, only); return { label: 'Examiner (LEVEL UP question bank)', ai: p.avail.dialogue, open: async () => ex.open(), next: async t => ex.next(t) }; }}
+    brain={() => { const ex = ieltsExaminer(p.level, Date.now() + k, only); return { label: 'Examiner (prepared questions, not AI)', ai: p.avail.dialogue, open: async () => ex.open(), next: async t => ex.next(t) }; }}
     onDone={(r, u) => p.onDone(r, u, () => setK(k + 1))} onExit={() => setPart(null)}
     header={<p className="muted small">The examiner asks one question at a time. In Part 2 the long turn continues until the timer ends or you press Finished.</p>} />;
 }
 
 // ---------------------------------------------------------------- mode 3: Real-Life Situations with a wheel
-function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void }) {
+function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void; onSetup: () => void }) {
   const { me } = useApp();
   const [cat, setCat] = useState('All'), [diff, setDiff] = useState('Any'), [sc, setSc] = useState<Scenario | null>(null), [go, setGo] = useState(false), [spin, setSpin] = useState(0), [turning, setTurning] = useState(false), [k, setK] = useState(0);
   const pool = SCENARIOS.filter(s => (cat === 'All' || s.category === cat) && (diff === 'Any' || s.difficulty === diff));
@@ -367,9 +390,9 @@ function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone:
     <div className="card flex flex-col gap-3">
       <div className="flex items-center gap-2"><Btn icon="back" className="btn-sm" onClick={p.onExit}>Back</Btn><b>Real-Life Situations</b></div>
       <div className="flex gap-3 flex-wrap items-end">
-        <label className="small">Category <select value={cat} onChange={e => setCat(e.target.value)}><option>All</option>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></label>
-        <label className="small">Difficulty <select value={diff} onChange={e => setDiff(e.target.value)}>{['Any', 'Easy', 'Medium', 'Hard'].map(c => <option key={c}>{c}</option>)}</select></label>
-        <span className="tiny muted">{pool.length} of {SCENARIOS.length} situations</span>
+        <label className="small">Category <select value={cat} onChange={e => setCat(e.target.value)}><option value="All">All</option>{CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+        <label className="small">Difficulty <select value={diff} onChange={e => setDiff(e.target.value)}>{['Any', 'Easy', 'Medium', 'Hard'].map(c => <option key={c} value={c}>{c}</option>)}</select></label>
+        <span className="tiny muted">{`Situations: ${pool.length} of ${SCENARIOS.length}`}</span>
       </div>
       <div className="sp-wheel-wrap">
         <div className="sp-pointer" aria-hidden="true" />
@@ -379,7 +402,7 @@ function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone:
             const inPool = pool.includes(s);
             return <g key={s.id}>
               <path d={`M0 0 L${100 * Math.cos(a0)} ${100 * Math.sin(a0)} A100 100 0 0 1 ${100 * Math.cos(a1)} ${100 * Math.sin(a1)} Z`} className={'sp-slice' + (i % 2 ? ' alt' : '') + (inPool ? '' : ' out')} />
-              <text transform={`rotate(${mid}) translate(58 0)`} className={'sp-slice-t' + (inPool ? '' : ' out')} textAnchor="middle" dominantBaseline="middle">{s.title.length > 14 ? s.title.slice(0, 13) + '…' : s.title}</text>
+              <text transform={`rotate(${mid}) translate(95 0)`} className={'sp-slice-t' + (inPool ? '' : ' out')} textAnchor="end" dominantBaseline="middle">{s.title}</text>
             </g>;
           })}
           <circle r="16" className="sp-hub" />
@@ -390,7 +413,7 @@ function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone:
       {sc && !turning && (
         <div className="flex flex-col gap-2" aria-live="polite">
           <MissionCard sc={sc} full />
-          {CEFR.indexOf(p.level) < CEFR.indexOf(sc.min) && <p className="tiny muted">This situation is written for {sc.min} and above; the partner will keep the language simple for {p.level}.</p>}
+          {CEFR.indexOf(p.level) < CEFR.indexOf(sc.min) && <p className="tiny muted">{`This situation is written for ${sc.min} and above; the partner will keep the language simple for ${p.level}.`}</p>}
           <div><Btn kind="p" icon="mic" onClick={() => setGo(true)}>Play this situation</Btn></div>
         </div>
       )}
@@ -400,17 +423,17 @@ function Situations(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone:
 function MissionCard({ sc, full }: { sc: Scenario; full?: boolean }) {
   return (
     <div className="sp-mission">
-      <div className="flex items-center gap-2 flex-wrap"><b>{sc.title}</b><span className="pill">{sc.category}</span><span className="pill">{sc.difficulty}</span><span className="tiny muted">from {sc.min}</span></div>
+      <div className="flex items-center gap-2 flex-wrap"><b>{sc.title}</b><span className="pill">{sc.category}</span><span className="pill">{sc.difficulty}</span><span className="tiny muted">{`from ${sc.min}`}</span></div>
       {full && <p className="small">{sc.description}</p>}
-      <p className="small"><b>You:</b> {sc.studentRole} · <b>AI:</b> {sc.aiRole} · <b>Goal:</b> {sc.goal}</p>
+      <p className="small"><b>You:</b> {sc.studentRole} · <b>Partner:</b> {sc.aiRole} · <b>Goal:</b> {sc.goal}</p>
       <ol className="small sp-missions">{sc.missions.map(m => <li key={m.id}>{m.text}</li>)}</ol>
-      {full && <p className="tiny muted">Scoring: each mission counts when you say it in your own words; the report also scores fluency, grammar, vocabulary and, with the service, pronunciation.</p>}
+      {full && <p className="tiny muted">Scoring: each mission counts when you say it in your own words; the report also shows fluency, grammar and vocabulary.</p>}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- mode 4: Pronunciation & Fluency
-function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void }) {
+function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; onDone: SessionProps['onDone']; onExit: () => void; onSetup: () => void }) {
   const { me, d } = useApp(); const cloud = useCloud();
   const [drill, setDrill] = useState<Drill | 'free' | 'test' | null>(null), [rec, setRec] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [secs, setSecs] = useState(0);
   const eng = useRef<BrowserVoice | null>(null), utts = useRef<Utterance[]>([]), t0 = useRef(0);
@@ -447,7 +470,7 @@ function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; 
   if (!drill) return (
     <div className="card flex flex-col gap-3">
       <div className="flex items-center gap-2"><Btn icon="back" className="btn-sm" onClick={p.onExit}>Back</Btn><b>Pronunciation &amp; Fluency</b></div>
-      <p className="small">{p.avail.pronunciation === 'azure' && p.prefs.pron ? 'Your recording is assessed by the pronunciation service: sounds, words, fluency' + (p.prefs.accent === 'en-US' ? ' and intonation.' : '. (Intonation needs the American model.)') : 'The pronunciation service is off, so the report shows only what can be measured from the audio itself: pace, pauses and pitch movement. Sounds are not scored, and the text is never used as proof.'}</p>
+      <p className="small">{p.avail.pronunciation === 'azure' && p.prefs.pron ? 'Your recording is assessed by the pronunciation service: sounds, words, fluency' + (p.prefs.accent === 'en-US' ? ' and intonation.' : '. (Intonation needs the American model.)') : 'The report shows what can be measured from your recording: pace, pauses and melody. Single sounds are not scored yet.'}</p>
       <div className="sp-parts">
         <button className="card sp-mode" onClick={() => setDrill('free')}><b className="h3">Free speech, 30 seconds</b><span className="muted small">Talk about your day. Fluency and intelligibility.</span></button>
         <button className="card sp-mode" onClick={() => setDrill('test')}><b className="h3">Test phrase</b><span className="muted small">“{TEST_PHRASE}”</span></button>
@@ -460,7 +483,7 @@ function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; 
     <div className="card flex flex-col gap-3 sp-session">
       <div className="flex items-center gap-2"><Btn icon="back" className="btn-sm" onClick={() => { if (eng.current) eng.current.stop(); eng.current = null; setRec(false); setDrill(null); }}>Back</Btn><b>{dr ? dr.sound : drill === 'free' ? 'Free speech' : 'Test phrase'}</b></div>
       {dr && <p className="small">{dr.tip}</p>}
-      {text ? <blockquote className="passage sp-read">{text} <Btn className="btn-sm" icon="play" onClick={() => listen(text)}>Listen to the model</Btn></blockquote> : <p className="small">Speak for up to 30 seconds: what did you do yesterday, and what are you planning for the weekend?</p>}
+      {text ? <blockquote className="sp-read"><span lang="en">{text}</span> <Btn className="btn-sm" icon="play" onClick={() => listen(text)}>{voiceOn ? 'Listen to the model' : 'Listen (browser voice)'}</Btn></blockquote> : <p className="small">Speak for up to 30 seconds: what did you do yesterday, and what are you planning for the weekend?</p>}
       {dr && dr.pairs && <div className="row">{dr.pairs.map(([a, b]) => <button key={a} className="chip" onClick={() => listen(`${a}. ${b}.`)}>{a} / {b}</button>)}<span className="tiny muted">Tap to hear a minimal pair.</span></div>}
       {err && <div className="sp-alert" role="alert">{err}</div>}
       <div className="sp-status" role="status" aria-live="polite"><span className={'sp-state sp-' + (busy ? 'processing' : rec ? 'listening' : 'ready')}><span className="sp-pulse" aria-hidden="true" />{busy ? 'Processing' : rec ? `Recording · ${fmt(secs)} / 0:30` : 'Ready'}</span></div>
@@ -468,14 +491,14 @@ function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; 
         {!rec && !busy && <Btn kind="p" icon="mic" className="btn-lg" onClick={start} disabled={p.prefs.typeOnly}>Record</Btn>}
         {rec && <Btn kind="p" onClick={stop}>Stop and analyse</Btn>}
       </div>
-      {p.prefs.typeOnly && <p className="tiny muted">You chose typing only. Pronunciation needs a recording: use "Change privacy choices" on the Speaking page.</p>}
+      {p.prefs.typeOnly && <div className="flex gap-2 items-center flex-wrap"><p className="small">You chose typing. This exercise needs the microphone.</p><Btn icon="mic" onClick={p.onSetup}>Use the microphone</Btn></div>}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- the report
 const SCORE_NAMES: Record<keyof Report['scores'], string> = { pronunciation: 'Pronunciation', fluency: 'Fluency', grammar: 'Grammar', vocabulary: 'Vocabulary', coherence: 'Coherence', task: 'Task completion' };
-const SOURCE: Record<string, string> = { service: 'from your audio (service)', audio: 'from your audio', words: 'from your words', ai: 'AI estimate', none: 'not measured' };
+const SOURCE: Record<string, string> = { service: 'from your audio', audio: 'from your audio', words: 'from your words', ai: 'AI estimate', none: 'not measured' };
 function ReportView({ r, audioUrl, onAgain, onHome, onDeleteAudio }: { r: Report; audioUrl: string | null; onAgain: () => void; onHome: () => void; onDeleteAudio: () => void }) {
   const say = (t: string) => speakLine(t, 'en-GB');
   return (
@@ -483,36 +506,36 @@ function ReportView({ r, audioUrl, onAgain, onHome, onDeleteAudio }: { r: Report
       <div className="card sp-summary">
         <div className="min-w-0"><div className="kicker">Session report · {r.title}</div>
           <h2 className="h1">{r.overall === null ? 'Results' : `${r.overall} / 100`}</h2>
-          <p className="small">Estimated CEFR level: <b>{r.cefr.level}</b> <span className="muted">({r.cefr.confidence} confidence: {r.cefr.why.join('; ')})</span></p>
-          <p className="tiny muted">{fmt(r.seconds)} of practice. Scores are learning estimates, not an exam grade.</p></div>
+          <p className="small">Estimated CEFR level: <b>{r.cefr.level}</b> <span className="muted">(<span>{`${r.cefr.confidence} confidence`}</span>: <Note text={r.cefr.why.join('; ')} />)</span></p>
+          <p className="tiny muted"><span>{`Practice time: ${fmt(r.seconds)}.`}</span> Scores are learning estimates, not an exam grade.</p></div>
         <div className="flex gap-2 flex-wrap"><Btn kind="p" icon="play" onClick={onAgain}>Practice again</Btn><Btn onClick={onHome}>Speaking home</Btn></div>
       </div>
       <div className="sp-scores">
         {(Object.keys(SCORE_NAMES) as (keyof Report['scores'])[]).map(k => { const s = r.scores[k]; return (
           <div key={k} className="card sp-score"><div className="flex justify-between gap-2"><b className="small">{SCORE_NAMES[k]}</b><b className="num">{s.value === null ? '—' : s.value}</b></div>
             <div className="sp-bar" aria-hidden="true"><i style={{ width: `${s.value || 0}%` }} /></div>
-            <span className="tiny muted">{SOURCE[s.source]}. {s.note}</span></div>); })}
+            <span className="tiny muted">{SOURCE[s.source]}. <Note text={s.note} /></span></div>); })}
       </div>
       {r.ielts && (
         <div className="card flex flex-col gap-2">
-          <h3 className="h3">IELTS-style bands (unofficial) · overall {r.ielts.overall ?? '—'}</h3>
+          <h3 className="h3">{`IELTS-style bands (unofficial) · overall ${r.ielts.overall ?? '—'}`}</h3>
           <table className="sp-table"><thead><tr><th>Criterion</th><th>Band</th><th>Why</th></tr></thead><tbody>
-            {r.ielts.bands.map(b => { const c = IELTS_CRITERIA.find(x => x.key === b.key)!; return <tr key={b.key}><td>{c.name}</td><td className="num"><b>{b.band ?? '—'}</b></td><td className="small">{b.why}{b.examples.length ? <><br /><span className="muted">Examples: {b.examples.map(e => `“${e}”`).join(' · ')}</span></> : null}</td></tr>; })}
+            {r.ielts.bands.map(b => { const c = IELTS_CRITERIA.find(x => x.key === b.key)!; return <tr key={b.key}><td>{c.name}</td><td className="num"><b>{b.band ?? '—'}</b></td><td className="small"><Note text={b.why} />{b.examples.length ? <><br /><span className="muted"><span>Examples:</span> {b.examples.map(e => `“${e}”`).join(' · ')}</span></> : null}</td></tr>; })}
           </tbody></table>
           <p className="tiny muted">{r.ielts.note}</p>
         </div>
       )}
-      {r.missions && <div className="card"><h3 className="h3">Missions</h3><ul className="sp-checks">{r.missions.map(m => <li key={m.id} className={m.done ? 'ok' : ''}><Ic n={m.done ? 'check' : 'clock'} s={14} /> {m.text}{m.done ? '' : ' — not yet'}</li>)}</ul></div>}
+      {r.missions && <div className="card"><h3 className="h3">Missions</h3><ul className="sp-checks">{r.missions.map(m => <li key={m.id} className={m.done ? 'ok' : ''}><Ic n={m.done ? 'check' : 'clock'} s={14} /> {m.text}{m.done ? '' : <span> — not yet</span>}</li>)}</ul></div>}
       <div className="sp-cols">
         <Block title="What you did well" items={r.didWell} />
-        <div className="card"><h3 className="h3">Mistakes to improve</h3>{r.mistakes.length ? <ul className="sp-list">{r.mistakes.map((m, i) => <li key={i}><span className="sp-said">“{m.said}”</span>{m.better && <> → <b>“{m.better}”</b></>}<br /><span className="tiny muted">{m.why}</span></li>)}</ul> : <p className="small muted">No mistakes were found by the checker. It knows common patterns only; a teacher can find more.</p>}</div>
-        <div className="card"><h3 className="h3">Pronunciation practice</h3>{r.practice.length ? <ul className="sp-list">{r.practice.map(x => <li key={x.word}><b>{x.word}</b> <span className="tiny muted">— {x.issue}</span><br /><span className="small">{x.tip}</span><br /><Btn className="btn-sm" icon="play" onClick={() => say(x.example)}>Listen: {x.example}</Btn></li>)}</ul>
-          : <p className="small muted">{r.scores.pronunciation.source === 'none' ? 'Sounds were not measured (the pronunciation service is off). Common sounds for Russian and Kazakh speakers to check: /θ/ and /ð/, /w/ and /v/, /ɪ/ and /iː/ — practise them in Pronunciation & Fluency.' : 'No word fell below the practice threshold. Well done!'}</p>}</div>
+        <div className="card"><h3 className="h3">Mistakes to improve</h3>{r.mistakes.length ? <ul className="sp-list">{r.mistakes.map((m, i) => <li key={i}><span className="sp-said">“{m.said}”</span>{m.better && <> → <b>“{m.better}”</b></>}<br /><span className="tiny muted">{m.why}</span></li>)}</ul> : <p className="small muted">No common mistakes were found. The check is automatic; a teacher can find more.</p>}</div>
+        <div className="card"><h3 className="h3">Pronunciation practice</h3>{r.practice.length ? <ul className="sp-list">{r.practice.map(x => <li key={x.word}><b>{x.word}</b> <span className="tiny muted">— {x.issue}</span><br /><span className="small">{x.tip}</span><br /><Btn className="btn-sm" icon="play" onClick={() => say(x.example)}>{`Listen: ${x.example}`}</Btn></li>)}</ul>
+          : <p className="small muted">{r.scores.pronunciation.source === 'none' ? 'Sounds are not scored yet. Common sounds for Russian and Kazakh speakers to check: /θ/ and /ð/, /w/ and /v/, /ɪ/ and /iː/ — practise them in Pronunciation & Fluency.' : 'No word fell below the practice threshold. Well done!'}</p>}</div>
         <div className="card"><h3 className="h3">Better way to say it</h3>{r.betterWays.length ? <ul className="sp-list">{r.betterWays.map((b, i) => <li key={i}><span className="sp-said">“{b.said}”</span> → <b>“{b.better}”</b></li>)}</ul> : <p className="small muted">Nothing to rephrase this time.</p>}</div>
         <Block title="New vocabulary" items={r.vocabulary} />
         <Block title="Next steps" items={r.next} />
       </div>
-      {r.audio && <div className="card small"><h3 className="h3">From your recording</h3><p>{Math.round(r.audio.speechSeconds)} s of speech · {r.audio.pauses} pauses (≥ 0.25 s), {r.audio.longPauses} longer than 1 s · {r.audio.syllablesPerSec ? `about ${r.audio.syllablesPerSec.toFixed(1)} syllables per second` : 'pace not measured'} · {r.audio.pitchRangeSt !== null ? `pitch range ${r.audio.pitchRangeSt} semitones (${r.audio.pitchRangeSt < 4 ? 'quite flat: try more rise and fall' : 'lively'})` : 'pitch not measured'}{r.audio.quiet ? ' · the recording was very quiet' : ''}</p><p className="tiny muted">These are signal measures (time and melody). They are not used as pronunciation errors.</p></div>}
+      {r.audio && <div className="card small"><h3 className="h3">From your recording</h3><p><Note text={`${Math.round(r.audio.speechSeconds)} s of speech · pauses: ${r.audio.pauses}, longer than 1 s: ${r.audio.longPauses} · ${r.audio.syllablesPerSec ? `about ${r.audio.syllablesPerSec.toFixed(1)} syllables per second` : 'pace not measured'} · ${r.audio.pitchRangeSt !== null ? `pitch range ${r.audio.pitchRangeSt} semitones (${r.audio.pitchRangeSt < 4 ? 'quite flat: try more rise and fall' : 'lively'})` : 'pitch not measured'}${r.audio.quiet ? ' · the recording was very quiet' : ''}`} /></p><p className="tiny muted">These are signal measures (time and melody). They are not used as pronunciation errors.</p></div>}
       {audioUrl && <div className="card flex flex-col gap-2"><h3 className="h3">Your recording</h3><audio controls src={audioUrl} className="w-full" /><div><Btn kind="d" className="btn-sm" onClick={onDeleteAudio}>Delete my recording now</Btn></div><p className="tiny muted">Only in this tab. It is deleted when you leave this report.</p></div>}
       <div className="card"><h3 className="h3">How these results were made</h3><ul className="sp-list tiny">{r.limits.map((l, i) => <li key={i}>{l}</li>)}</ul></div>
     </div>
@@ -522,6 +545,7 @@ function Block({ title, items }: { title: string; items: string[] }) {
   return <div className="card"><h3 className="h3">{title}</h3>{items.length ? <ul className="sp-list">{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="small muted">—</p>}</div>;
 }
 
+const day = (t: number) => new Date(t).toLocaleDateString(({ en: 'en-GB', ru: 'ru-RU', kk: 'kk-KZ' } as const)[currentLang()], { day: 'numeric', month: 'short' });
 // ---------------------------------------------------------------- Speaking Progress
 function Progress({ onBack }: { onBack: () => void }) {
   const { me, d } = useApp(); const cloud = useCloud();
@@ -538,7 +562,7 @@ function Progress({ onBack }: { onBack: () => void }) {
       </div>
       {st.sessions ? <>
         <div className="sp-charts">
-          <Chart title="Pronunciation" pts={st.series.pronunciation} empty="Needs the pronunciation service" />
+          <Chart title="Pronunciation" pts={st.series.pronunciation} empty="Not measured yet" />
           <Chart title="Fluency" pts={st.series.fluency} />
           <Chart title="Grammar" pts={st.series.grammar} />
           <Chart title="Overall" pts={st.series.overall} />
@@ -547,8 +571,8 @@ function Progress({ onBack }: { onBack: () => void }) {
         <div className="card">
           <div className="flex justify-between items-center gap-2 flex-wrap"><h3 className="h3">Latest results</h3><Btn kind="d" className="btn-sm" onClick={() => del(null)}>Delete all</Btn></div>
           <table className="sp-table"><thead><tr><th>Date</th><th>Session</th><th>Level</th><th>Score</th><th>Pron.</th><th>Fluency</th><th>Grammar</th><th /></tr></thead><tbody>
-            {st.last.map(e => <tr key={e.id}><td className="tiny">{new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td><td className="small">{e.title}{e.band !== null ? ` · band ${e.band}` : ''}</td><td>{e.cefr}</td><td className="num">{e.overall ?? '—'}</td><td className="num">{e.s.pronunciation ?? '—'}</td><td className="num">{e.s.fluency ?? '—'}</td><td className="num">{e.s.grammar ?? '—'}</td>
-              <td><button className="btn btn-ghost btn-sm" aria-label={`Delete ${e.title}`} onClick={() => del(e.id)}>Delete</button></td></tr>)}
+            {st.last.map(e => <tr key={e.id}><td className="tiny">{day(e.at)}</td><td className="small">{e.title}{e.band !== null ? ` · band ${e.band}` : ''}</td><td>{e.cefr}</td><td className="num">{e.overall ?? '—'}</td><td className="num">{e.s.pronunciation ?? '—'}</td><td className="num">{e.s.fluency ?? '—'}</td><td className="num">{e.s.grammar ?? '—'}</td>
+              <td><button className="btn btn-ghost btn-sm" aria-label={`Delete the result: ${e.title}`} onClick={() => del(e.id)}>Delete</button></td></tr>)}
           </tbody></table>
         </div>
       </> : <div className="card small muted">No Speaking sessions yet. Finish a session and your results appear here.</div>}
@@ -562,12 +586,12 @@ function Chart({ title, pts, empty }: { title: string; pts: { at: number; v: num
   const [hov, setHov] = useState<number | null>(null);
   return (
     <div className="card sp-chart">
-      <div className="flex justify-between"><b className="small">{title}</b>{n > 0 && <span className="tiny muted num">latest {pts[n - 1].v}</span>}</div>
+      <div className="flex justify-between"><b className="small">{title}</b>{n > 0 && <span className="tiny muted num">{`latest ${pts[n - 1].v}`}</span>}</div>
       {n ? <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${pts.map(p => p.v).join(', ')}`} onMouseLeave={() => setHov(null)}>
         {[0, 50, 100].map(g => <g key={g}><line x1={L} x2={W} y1={y(g)} y2={y(g)} className="sp-grid" /><text x={L - 6} y={y(g)} className="sp-axis" textAnchor="end" dominantBaseline="middle">{g}</text></g>)}
         {n > 1 && <polyline points={pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')} className="sp-line-mark" />}
         {pts.map((p, i) => <g key={i} onMouseEnter={() => setHov(i)} onFocus={() => setHov(i)} tabIndex={0}><circle cx={x(i)} cy={y(p.v)} r={12} fill="transparent" /><circle cx={x(i)} cy={y(p.v)} r={4} className="sp-dot-mark" /></g>)}
-        {hov !== null && <g><line x1={x(hov)} x2={x(hov)} y1={4} y2={H - B} className="sp-cross" /><text x={Math.min(W - 60, Math.max(L + 4, x(hov) - 30))} y={H - 4} className="sp-axis">{pts[hov].v} · {new Date(pts[hov].at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</text></g>}
+        {hov !== null && <g><line x1={x(hov)} x2={x(hov)} y1={4} y2={H - B} className="sp-cross" /><text x={Math.min(W - 60, Math.max(L + 4, x(hov) - 30))} y={H - 4} className="sp-axis">{pts[hov].v} · {day(pts[hov].at)}</text></g>}
       </svg> : <p className="tiny muted">{empty || 'No data yet.'}</p>}
     </div>
   );

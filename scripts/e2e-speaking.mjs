@@ -21,14 +21,14 @@ async function page(o = {}) {
 }
 const status = pg => pg.locator('.sp-state').first().innerText();
 
-// 1, 2, 3, 4, 6, 7, 15, 16, 17 — AI Conversation with the fake microphone
+// 1, 2, 3, 4, 6, 7, 15, 16, 17 — Conversation with the fake microphone
 {
   const { pg, ctx, errors } = await page();
   ok('1. Speaking opens: four modes', (await pg.locator('.sp-mode').count()) === 4);
-  await pg.getByRole('button', { name: /AI Conversation/ }).click();
+  await pg.getByRole('button', { name: /^Conversation/ }).click();
   await pg.getByRole('button', { name: 'Start speaking' }).click();
   await pg.locator('.sp-line.ai').first().waitFor({ timeout: 8000 });
-  ok('2. the microphone is requested and the session starts (partner speaks first)', /Speaking|Listening/.test(await status(pg)), await status(pg));
+  ok('2. the microphone is requested and the session starts (partner speaks first)', /speaking|Listening/.test(await status(pg)), await status(pg));
   // the fake microphone plays speech after 2 s of silence: the VAD must hear it and the status must change to Listening
   let heard = false; for (let i = 0; i < 40 && !heard; i++) { await pg.waitForTimeout(500); heard = /Listening|Thinking/.test(await status(pg)) || (await pg.locator('.sp-note').count()) > 0 || (await pg.locator('.sp-line.me').count()) > 0; }
   ok('3/4. the recording runs and the voice-activity detector hears the speech (status Listening / an utterance)', heard, await status(pg));
@@ -46,7 +46,7 @@ const status = pg => pg.locator('.sp-state').first().innerText();
   ok('6. the dialogue continues: the partner answered every answer', aiLines.length >= 4, aiLines);
   ok('   the partner does not repeat itself', new Set(aiLines).size === aiLines.length, aiLines);
   // barge-in: while the partner speaks, a typed answer (or speech) interrupts it at once
-  const st0 = await status(pg); ok('7. interrupt: "Skip the partner\'s line" / talking over it is possible while it speaks', st0 !== 'Speaking' || (await pg.getByRole('button', { name: "Skip the partner's line" }).count()) === 1, st0);
+  const st0 = await status(pg); ok('7. interrupt: "Skip the partner\'s line" / talking over it is possible while it speaks', st0 !== 'Partner is speaking' || (await pg.getByRole('button', { name: "Skip the partner's line" }).count()) === 1, st0);
   await pg.getByRole('button', { name: 'Stop and get results' }).click();
   await pg.getByText('Session report').waitFor({ timeout: 40000 });
   const rep = await pg.locator('.sp-report').innerText();
@@ -128,16 +128,18 @@ const status = pg => pg.locator('.sp-state').first().innerText();
 {
   const { pg, ctx } = await page({ noMic: true });
   await pg.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); });
-  await pg.getByRole('button', { name: /AI Conversation/ }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click();
+  await pg.getByRole('button', { name: /^Conversation/ }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click();
   await pg.waitForTimeout(800); ok('19a. microphone denied → clear message and the Error state', /permission was denied/i.test(await pg.locator('.sp-session').innerText()) && /Error/.test(await status(pg)), await pg.locator('.sp-session').innerText());
   await pg.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('none'), { name: 'NotFoundError' })); });
-  await pg.getByRole('button', { name: 'Try again' }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click(); await pg.waitForTimeout(800);
+  await pg.getByRole('button', { name: 'Try the microphone again' }).click(); await pg.waitForTimeout(800);
   ok('19b. no microphone → its own message', /No microphone was found/.test(await pg.locator('.sp-session').innerText()));
+  await pg.getByRole('button', { name: 'Continue by typing' }).click(); await pg.locator('.sp-line.ai').first().waitFor({ timeout: 8000 }); await pg.fill('#sp-typed', 'I like music.'); await pg.getByRole('button', { name: 'Send' }).click(); await pg.waitForTimeout(1500);
+  ok('   after a microphone problem the learner continues by typing', (await pg.locator('.sp-line.ai').count()) >= 2);
   await ctx.close();
-  const p2 = await page({ prefs: null }); await p2.pg.getByRole('button', { name: /AI Conversation/ }).click();
-  ok('   first use asks for privacy choices (speech service, pronunciation service, keeping the recording)', /Before you start/.test(await p2.pg.locator('.sp-setup').innerText()));
-  await p2.pg.getByRole('button', { name: 'Type only (no speech service)' }).click(); await p2.ctx.setOffline(true);
-  await p2.pg.getByRole('button', { name: 'Start speaking' }).click(); await p2.pg.locator('.sp-line.ai').first().waitFor();
+  const p2 = await page({ prefs: null }); await p2.pg.getByRole('button', { name: /^Conversation/ }).click();
+  ok('   first use asks how to answer and says where the sound goes', /How do you want to answer[\s\S]*Google/.test(await p2.pg.locator('.sp-setup').innerText()));
+  await p2.pg.getByRole('button', { name: 'Type my answers' }).click(); await p2.ctx.setOffline(true);
+  await p2.pg.locator('.sp-session').getByRole('button', { name: 'Start', exact: true }).click(); await p2.pg.locator('.sp-line.ai').first().waitFor();
   await p2.pg.fill('#sp-typed', 'I get up at seven.'); await p2.pg.getByRole('button', { name: 'Send' }).click(); await p2.pg.waitForTimeout(1500);
   ok('19c. offline + typing only: the built-in partner keeps working', (await p2.pg.locator('.sp-line.ai').count()) >= 2);
   await p2.ctx.close();

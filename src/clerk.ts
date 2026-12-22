@@ -32,7 +32,28 @@ export const CLERK_APPEARANCE = {
 } as const;
 
 // Form headings in LEVEL UP's own words (Clerk otherwise shows the dashboard app name in lower case).
+// The code step and the messages are written here too, so that every one of them has a Russian and a Kazakh translation (src/i18n).
+const CODE = { title: 'Check your email', subtitle: 'We sent you a 6-digit code. It may be in Spam.', resendButton: "Didn't receive a code? Resend" };
 export const CLERK_TEXT = {
-  signIn: { start: { title: 'Sign in to LEVEL UP', subtitle: 'Use Apple, Google, your email or your username' } },
-  signUp: { start: { title: 'Create your LEVEL UP account', subtitle: 'Use Apple, Google or your email' } }
+  formFieldInputPlaceholder__emailAddress: 'Enter your email address',
+  signIn: {
+    start: { title: 'Sign in to LEVEL UP', subtitle: 'Use Apple, Google, your email or your username' },
+    emailCode: CODE,
+    protectCheck: { title: 'A quick security check', subtitle: 'It usually takes a few seconds.' }
+  },
+  signUp: {
+    start: { title: 'Create your LEVEL UP account', subtitle: 'Use Apple, Google or your email' },
+    emailCode: CODE,
+    protectCheck: { title: 'A quick security check', subtitle: 'It usually takes a few seconds.' }
+  },
+  unstable__errors: {
+    form_identifier_exists__email_address: 'This email already has a LEVEL UP account. Press “Sign in” below.',
+    form_identifier_not_found: 'There is no account with this email or username. Press “Create an account” below.',
+    form_code_incorrect: 'The code is not correct. Check it and try again.',
+    too_many_requests: 'Too many attempts from this network. Wait a minute and try again.',
+    signup_rate_limit_exceeded: 'Too many attempts from this network. Wait a minute and try again.',
+    // limits of the sign-in service (its own texts are written for developers)
+    user_quota_exceeded: 'New accounts cannot be created right now: the limit of the sign-in service is reached. Tell your teacher.',
+    dev_daily_email_recipient_limit_exceeded: 'We cannot send more emails today. Use Google or Apple to continue.'
+  }
 };

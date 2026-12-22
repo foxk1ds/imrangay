@@ -36,7 +36,7 @@ const day = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('en-G
 function Wait({ l, what }: { l: Load<any>; what: string }) {
   if (l.err) return <div className="card" role="alert"><b>{what} could not load.</b> <span className="muted">{l.err}</span> <button type="button" className="linkbtn" onClick={l.reload}>Try again</button></div>;
   if (l.v === undefined) return <p className="muted small">Loading…</p>;
-  if (l.v === null) return <div className="card hintbox"><Ic n="info" s={17} /><div className="small">{what}: this part works after the school database is updated (migration 8).</div></div>;
+  if (l.v === null) return <div className="card hintbox"><Ic n="info" s={17} /><div className="small">{`${what}: this part is not switched on yet.`}</div></div>;
   return null;
 }
 /** One action at a time, with a visible result. */

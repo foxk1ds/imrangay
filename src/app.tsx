@@ -34,6 +34,7 @@ import { FinishSignIn, WaitCard, isCallback, providerOf, useProviderSignIn } fro
 import { AdminNumbers, AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
 import { AI_POLICY, aiPolicies, setAiPolicy, aiStatements, sayAi } from './schoolExtra';
 import { StudentTutor, AiStatement, openTutor } from './tutor';
+import { useAiActive } from './aiStatus';
 import { ConsentDraft } from './consentDraft';
 import type { AiPolicy } from './schoolExtra';
 import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
@@ -294,11 +295,11 @@ function checkCode(s: State, email: string, code: string, purpose: 'verify' | 'r
 const pendingApps = (s: State) => Object.values(s.users).filter(u => u.application && u.application.status === 'pending' && u.emailOk);
 
 // ---------- Профили: имя, никнейм, аватарки ----------
-const AVATAR_DEMO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#F07868"/><circle cx="40" cy="32" r="14" fill="#fff"/><path d="M12 80c4-20 20-24 28-24s24 4 28 24z" fill="#fff"/></svg>');
+const AVATAR_DEMO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#0F5D77"/><circle cx="40" cy="32" r="14" fill="#fff"/><path d="M12 80c4-20 20-24 28-24s24 4 28 24z" fill="#fff"/></svg>');
 const PRESET_AV: [string, string, string][] = [
-  ['#14213D', '#F5F0E6', 'book'], ['#24365C', '#F5F0E6', 'star'], ['#F07868', '#14213D', 'bolt'],
-  ['#3A4A72', '#F5F0E6', 'flame'], ['#E3DACA', '#14213D', 'trophy'], ['#4F5D7E', '#F5F0E6', 'mic'],
-  ['#1B2A4B', '#F6A196', 'bot'], ['#F5F0E6', '#14213D', 'snow']
+  ['#0C2A38', '#FFFFFF', 'book'], ['#0B4F66', '#FFFFFF', 'star'], ['#F5B301', '#1F1A05', 'bolt'],
+  ['#0F5D77', '#FFFFFF', 'flame'], ['#D7E6EE', '#0C2A38', 'trophy'], ['#156B87', '#FFFFFF', 'mic'],
+  ['#0C2A38', '#FFC93C', 'bot'], ['#F3F8FB', '#0B4F66', 'snow']
 ];
 const NICK_COOLDOWN = 7 * 86400000;
 const BAD_STEMS = ['хуй', 'хуе', 'пизд', 'еба', 'ебл', 'сука', 'суки', 'бляд', 'говно', 'мразь', 'долбо', 'идиот', 'дебил', 'fuck', 'shit', 'bitch', 'cunt', 'nigg', 'faggot', 'whore', 'rape', 'nazi', 'hitler', 'killer', 'noob'];
@@ -594,7 +595,7 @@ function reducer(s: State, a: Action): State {
       const u = { ...base, ...teach(base), application: request(null) };
       const asked = !!(u.application && u.application.status === 'pending');
       const out = audit({ ...s, users: { ...s.users, [nid]: { ...u, clerkId: cid } }, meId: nid, authMsg: null, onboard: nid }, `New registration: ${name}${asked ? ' (teacher request)' : ''} (${a.provider || 'Clerk'})`);
-      return ev(out, asked ? 'Welcome to LEVEL UP! You have a student account for now. Ask the LEVEL UP administrator to turn on teacher access: see Classes.' : 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
+      return ev(out, asked ? 'Welcome to LEVEL UP! You have a student account for now. Ask the LEVEL UP administrator to turn on teacher access: see Classes.' : serverRole !== 'Student' ? 'Welcome to LEVEL UP! Create your first class in Classes and share its code with your students.' : 'Welcome to LEVEL UP! Start with the placement test to find your level.', 'good');
     }
     case 'setUsername': {
       const x = String(a.username || '').toLowerCase();
@@ -1093,15 +1094,15 @@ export function Ic({ n, s = 18, sw = 1.8, className = '' }: { n: string; s?: num
 function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-      <path d="M3.5 9.5 9.5 3.5h15v15l-6 6v-11l-9.5 9.5-4.5-4.5 9.5-9.5z" fill="#EF786B" />
-      <path d="M12.2 15.8 19.6 8.4" stroke="#FCE3DE" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M3.5 9.5 9.5 3.5h15v15l-6 6v-11l-9.5 9.5-4.5-4.5 9.5-9.5z" fill="#F5B301" />
+      <path d="M12.2 15.8 19.6 8.4" stroke="#1F1A05" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
 function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?: boolean }) {
   const app = useApp();
   const viewer: User | undefined = app && app.me;
-  if (!u) return <span className="ava" style={{ width: size, height: size, background: '#4F5D7E' }} aria-hidden="true" />;
+  if (!u) return <span className="ava" style={{ width: size, height: size, background: '#156B87' }} aria-hidden="true" />;
   const av = u.avatar;
   const sees = !!av && av.kind === 'image' && (av.status === 'ok' || (!!viewer && (viewer.id === u.id || isStaff(viewer))));
   const dot = u.online ? <i className="dot" /> : null;
@@ -1115,7 +1116,7 @@ function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?
   }
   let h = 0; for (const c of u.id + u.name) h = (h * 31 + c.charCodeAt(0)) % 360;
   const ini = dname(u).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-  return <span className="ava" style={{ ...style, background: `hsl(222 ${30 + (h % 12)}% ${24 + (h % 16)}%)`, color: '#F5F0E6', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
+  return <span className="ava" style={{ ...style, background: `hsl(197 ${62 + (h % 16)}% ${20 + (h % 12)}%)`, color: '#FFFFFF', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
 }
 function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
 // a student's level is shown only after a completed assessment (placed); before that there is no level
@@ -1698,7 +1699,7 @@ function HtmlCard({ html }: { html: string }) {
 }
 function Assistant() {
   const { ctx, go, me } = useApp();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), active = useAiActive(me.id);
   const [msgs, setMsgs] = useState<any[]>([{ from: 'ai', text: 'Hi, I am the LEVEL UP teacher assistant. I draft exercises, quizzes, lesson plans, differentiated tasks, rubrics and feedback for you to check before your students see them. Please do not paste student names or personal details. I always answer in English.' }]);
   const [val, setVal] = useState('');
   const [busy, setBusy] = useState(false);
@@ -1725,7 +1726,7 @@ function Assistant() {
     if (!r) { const c = await cloudReply(text, history, ctx, level); why = c ? '' : CLOUD_AI_WHY; r = c || (/[\u0400-\u04FF]/.test(text) ? { text: 'I always answer in English. Translating from Russian or Kazakh needs the smart tutor, which is not available right now (you need to be signed in, or the service is not connected yet). Meanwhile I can explain English grammar and words, for example: "What does cogent mean?"' } : assistantReply(text, ctx)); }
     setMsgs(m => [...m, { from: 'ai', text: r!.text + (why ? '\n\n(The AI did not answer this time, so this reply comes from the built-in dictionary and rules. You can try again later.)' : ''), goto: r!.goto, html: r!.html }]); setBusy(false);
   }
-  if (ctx.inTest) return null; // no study help during placement, topic and mock tests
+  if (ctx.inTest || !active) return null; // no study help during tests; no button while the AI is not activated
   return (
     <>
       <TutorButton open={open} onClick={() => setOpen(o => !o)} label="Study assistant" text="Assistant" />
@@ -2120,7 +2121,7 @@ function SchoolStudentDb() {
       {perClass.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{perClass.map(p => (
         <div key={p.c.id} className="card flex flex-col gap-1">
           <b>{p.c.name}{p.c.level ? ' · ' + p.c.level : ''}</b>
-          <span className="muted small">{p.students} {p.students === 1 ? 'student' : 'students'} · {p.tasks} homework</span>
+          <span className="muted small">{`Students: ${p.students} · homework: ${p.tasks}`}</span>
           <span className="small">Handed in: <b>{p.rate === null ? '—' : p.rate + '%'}</b> · Average score: <b>{p.avg === null ? '—' : p.avg + ' / 100'}</b></span>
         </div>))}</div>}
       <div className="card flex flex-col gap-3">
@@ -4756,12 +4757,12 @@ function ClassLeaders() {
               {rs.map((r, i) => (
                 <div key={i} className={'lb-row' + (r.is_me ? ' me' : '')}>
                   <span className="num">{i < 3 && val(r) > 0 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
-                  <span className="truncate">{r.first_name}{r.is_me ? ' (you)' : ''}</span>
+                  <span className="truncate">{r.first_name}{r.is_me ? <span> (you)</span> : null}</span>
                   <span className="num">{val(r).toLocaleString('en-US')} {unit}</span>
                 </div>
               ))}
             </div>
-            {mine >= 0 && <p className="muted small">You are #{mine + 1} of {rs.length} in {name}{mine > 0 ? ` · ${Math.max(1, val(rs[mine - 1]) - val(rs[mine]) + 1)} ${unit} to move up.` : val(rs[0]) > 0 && rs.length > 1 ? ' · top of the class!' : '.'}</p>}
+            {mine >= 0 && <p className="muted small"><span>{`Your place: ${mine + 1} of ${rs.length}`}</span>{mine > 0 ? <span>{` · To move up: ${Math.max(1, val(rs[mine - 1]) - val(rs[mine]) + 1)} ${unit}`}</span> : val(rs[0]) > 0 && rs.length > 1 ? <span> · top of the class!</span> : null}</p>}
           </div>
         );
       })}
@@ -4878,14 +4879,14 @@ function LocalLeaders() {
           {rest.map((r: any, i: number) => (
             <button key={r.u.id} className={'lb-row' + (r.u.id === me.id ? ' me' : '')} onClick={() => go('profile', { id: r.u.id })}>
               <span className="num">{i + 4}</span>
-              <span className="truncate">{dn(r.u)}{r.u.id === me.id ? ' (you)' : ''}</span>
+              <span className="truncate">{dn(r.u)}{r.u.id === me.id ? <span> (you)</span> : null}</span>
               <span className="num">{r.v.toLocaleString('en-US')} {unit}</span>
             </button>
           ))}
         </div>
       )}
       {me.role === 'Student' && data && myIndex >= 0 && (
-        <p className="muted small">You are #{myIndex + 1} of {rows.length} · {rows[myIndex].v} {unit} {period === 'week' && metric !== 'streak' ? 'this week' : 'all time'}{above ? ` · ${Math.max(0, above.v - rows[myIndex].v)} ${unit} behind #${myIndex}` : ' · you are leading'}</p>
+        <p className="muted small"><span>{`Your place: ${myIndex + 1} of ${rows.length}`}</span>{above ? <span>{` · To move up: ${Math.max(1, above.v - rows[myIndex].v + 1)} ${unit}`}</span> : null}</p>
       )}
       {!busy && data && !rows.length && <Empty icon="trophy" title="Nobody on the board yet" text="Complete a task to appear here." />}
     </div>
@@ -5307,7 +5308,7 @@ function Profile() {
         <Avatar u={u} size={76} ring />
         <div className="grow min-w-0">
           <div className="row"><h2 className="h2">{own ? u.name || dn(u) : dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
-          <div className="row mt-1">{own && u.name && dname(u) !== u.name && <span className="muted tiny" translate="no">@{dname(u)}</span>}<span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· {u.placed ? `joined the ${LEVEL_TITLE[u.level]} cohort` : 'level not assessed yet'}</span>}</div>
+          <div className="row mt-1">{own && u.name && dname(u) !== u.name && <span className="muted tiny" translate="no">@{dname(u)}</span>}<span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· <span>{u.placed ? LEVEL_TITLE[u.level] : 'Level not assessed yet'}</span></span>}</div>
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
         </div>
         {me.role === 'Student' && u.role === 'Teacher' && !own && <Btn kind="p" icon="mic" onClick={() => go('speaking', { teacher: u.id })}>Send Speaking</Btn>}
@@ -6347,13 +6348,23 @@ function setPendingRole(r: 'Student' | 'Teacher' | null) { try { r ? sessionStor
 function pendingRole(): 'Student' | 'Teacher' | null { try { const o = JSON.parse(sessionStorage.getItem(PENDING_ROLE) || 'null'); return o && Date.now() - o.t < 30 * 60e3 && (o.r === 'Teacher' || o.r === 'Student') ? o.r : null; } catch (e) { return null; } }
 const HIDE_CLERK_FOOTER = { elements: { footerAction: { display: 'none' } } } as const;
 const GOOGLE_ONE_TAP = String(((import.meta as any).env || {}).VITE_GOOGLE_ONE_TAP || '') === 'on';
+/** The sign-in service sometimes checks that a person, not a program, is signing up. If that step hangs, the person must not be left waiting. */
+function useSlowCheck(): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    let since = 0;
+    const h = window.setInterval(() => { if (!/protect-check/.test(location.hash)) { since = 0; setSlow(false); return; } if (!since) since = Date.now(); setSlow(Date.now() - since > 15000); }, 1000);
+    return () => window.clearInterval(h);
+  }, []);
+  return slow;
+}
 // oauthFlow="popup" keeps LEVEL UP open behind the provider window; oidcPrompt asks Google to show its account list every
 // time (on a shared school computer the last account must not be used silently).
 function AuthFlow() {
   const [mode, setMode] = useState<'start' | 'pick' | 'signup' | 'signin' | 'finish'>(() => (isCallback(location.hash) ? 'finish' : 'start'));
   const [role, setRole] = useState<'Student' | 'Teacher'>('Student'), [problem, setProblem] = useState('');
   const step = useRef(''); // a step of Clerk's form to open instead of its first one
-  const oauth = useProviderSignIn(mode === 'signup' ? 'signup' : 'signin', role);
+  const oauth = useProviderSignIn(mode === 'signup' ? 'signup' : 'signin', role), slowCheck = useSlowCheck();
   useEffect(() => { // each form starts at its first step; the answer of Google or Apple is read before the address is cleaned
     if (mode !== 'finish' && (location.hash || location.search)) history.replaceState(null, '', location.pathname + (step.current ? '#' + step.current : '')); step.current = '';
   }, [mode, role]);
@@ -6399,6 +6410,7 @@ function AuthFlow() {
           ? <SignUp key={role} routing="hash" oauthFlow="popup" oidcPrompt="select_account" unsafeMetadata={{ role }} appearance={HIDE_CLERK_FOOTER} />
           : <SignIn routing="hash" oauthFlow="popup" oidcPrompt="select_account" appearance={HIDE_CLERK_FOOTER} />}
       </div>
+      {slowCheck && <p className="small auth-problem" role="status">The security check is taking longer than usual. Reload the page, or continue with Google or Apple.</p>}
       {mode === 'signup' && <ConsentDraft />}
       <p className="small text-center">{mode === 'signup'
         ? <>Already have an account? <button type="button" className="linkbtn" onClick={toSignIn}>Sign in</button></>

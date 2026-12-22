@@ -200,6 +200,28 @@ Forgot password? | Забыли пароль? | Құпиясөзді ұмытт�
 Don’t have an account? | Нет аккаунта? | Аккаунтыңыз жоқ па?
 Use another method | Другой способ | Басқа тәсіл
 Check your email | Проверьте почту | Поштаңызды тексеріңіз
+We sent you a 6-digit code. It may be in Spam. | Мы отправили код из 6 цифр. Он может быть в папке «Спам». | 6 цифрдан тұратын код жібердік. Ол «Спам» қалтасында болуы мүмкін.
+Didn't receive a code? Resend | Код не пришёл? Отправить ещё раз | Код келмеді ме? Қайта жіберу
+Didn't receive a code? Resend ({}) | Код не пришёл? Отправить ещё раз ({}) | Код келмеді ме? Қайта жіберу ({})
+Enter verification code | Введите код из письма | Хаттағы кодты енгізіңіз
+Edit email address | Изменить почту | Поштаны өзгерту
+Create your LEVEL UP account | Создайте аккаунт LEVEL UP | LEVEL UP аккаунтын ашыңыз
+Use Apple, Google or your email | Через Apple, Google или почту | Apple, Google немесе пошта арқылы
+Enter your email address | Введите почту | Поштаңызды енгізіңіз
+A quick security check | Быстрая проверка безопасности | Жылдам қауіпсіздік тексеруі
+It usually takes a few seconds. | Обычно это занимает несколько секунд. | Әдетте бірнеше секунд алады.
+The security check is taking longer than usual. Reload the page, or continue with Google or Apple. | Проверка идёт дольше обычного. Обновите страницу или войдите через Google или Apple. | Тексеру әдеттегіден ұзақ жүріп жатыр. Бетті жаңартыңыз немесе Google не Apple арқылы кіріңіз.
+This email already has a LEVEL UP account. Press “Sign in” below. | У этой почты уже есть аккаунт LEVEL UP. Нажмите «Войти» ниже. | Бұл поштада LEVEL UP аккаунты бар. Төмендегі «Кіру» түймесін басыңыз.
+There is no account with this email or username. Press “Create an account” below. | Аккаунта с такой почтой или именем нет. Нажмите «Создать аккаунт» ниже. | Мұндай пошта не атпен аккаунт жоқ. Төмендегі «Аккаунт ашу» түймесін басыңыз.
+The code is not correct. Check it and try again. | Код неверный. Проверьте его и попробуйте ещё раз. | Код қате. Тексеріп, қайта көріңіз.
+Too many attempts from this network. Wait a minute and try again. | Слишком много попыток из этой сети. Подождите минуту и попробуйте снова. | Бұл желіден тым көп әрекет жасалды. Бір минут күтіп, қайта көріңіз.
+New accounts cannot be created right now: the limit of the sign-in service is reached. Tell your teacher. | Сейчас нельзя создать новый аккаунт: достигнут лимит сервиса входа. Сообщите учителю. | Қазір жаңа аккаунт ашу мүмкін емес: кіру қызметінің лимиті толды. Мұғалімге айтыңыз.
+We cannot send more emails today. Use Google or Apple to continue. | Сегодня больше нельзя отправить письма. Войдите через Google или Apple. | Бүгін енді хат жіберу мүмкін емес. Google не Apple арқылы кіріңіз.
+Welcome to LEVEL UP! Start with the placement test to find your level. | Добро пожаловать в LEVEL UP! Начните с теста на уровень. | LEVEL UP-қа қош келдіңіз! Деңгей тестінен бастаңыз.
+Welcome to LEVEL UP! Create your first class in Classes and share its code with your students. | Добро пожаловать в LEVEL UP! Создайте первый класс в разделе «Классы» и передайте код ученикам. | LEVEL UP-қа қош келдіңіз! «Сыныптар» бөлімінде алғашқы сыныпты ашып, кодын оқушыларға беріңіз.
+Welcome to LEVEL UP! You have a student account for now. Ask the LEVEL UP administrator to turn on teacher access: see Classes. | Добро пожаловать в LEVEL UP! Пока у вас аккаунт ученика. Попросите администратора LEVEL UP включить доступ учителя: см. «Классы». | LEVEL UP-қа қош келдіңіз! Әзірге сізде оқушы аккаунты. LEVEL UP әкімшісінен мұғалім рұқсатын қосуды сұраңыз: «Сыныптар» бөлімін қараңыз.
+The AI tutor is not activated yet. | ИИ-репетитор ещё не подключён. | ЖИ-репетитор әлі қосылмаған.
+The school has not activated the AI tutor yet. | Школа ещё не подключила ИИ-репетитора. | Мектеп ЖИ-репетиторды әлі қоспаған.
 Couldn't find your account. | Аккаунт не найден. | Аккаунт табылмады.
 Password is incorrect. Try again, or use another method. | Неверный пароль. Попробуйте ещё раз или выберите другой способ. | Құпиясөз қате. Қайта көріңіз немесе басқа тәсілді таңдаңыз.
 Sign-in is unavailable | Вход недоступен | Кіру мүмкін емес
@@ -1005,14 +1027,14 @@ active | активен | белсенді
 Roles are changed in the Clerk dashboard | Роли меняются в панели Clerk | Рөлдер Clerk панелінде өзгереді
 Teacher, Moderator and Admin roles are assigned only in the Clerk dashboard (Users → user → Metadata → Public: | Роли учителя, модератора и администратора назначают только в панели Clerk (Users → user → Metadata → Public: | Мұғалім, модератор және әкімші рөлдері тек Clerk панелінде беріледі (Users → user → Metadata → Public:
 ), so nobody can give themselves a role from the browser. | ), поэтому никто не может дать себе роль из браузера. | ), сондықтан ешкім браузерден өзіне рөл бере алмайды.
-Not available yet: the database update (migration 8) is not installed. | Пока недоступно: обновление базы (миграция 8) не установлено. | Әзірге қолжетімсіз: дерекқор жаңартуы (8-миграция) орнатылмаған.
+{}: this part is not switched on yet. | {}: этот раздел пока не включён. | {}: бұл бөлім әлі қосылмаған.
 `;
 // ---------- the students' English tutor ----------
 const TUTOR = `
 Before you start | Перед началом | Бастамас бұрын
 Send | Отправить | Жіберу
 Consent, withdrawal and deletion | Согласия, отзыв и удаление | Келісімдер, қайтарып алу және жою
-Consent step (draft, Preview only) | Шаг согласия (черновик, только Preview) | Келісім қадамы (жоба, тек Preview)
+Consent step (draft) | Шаг согласия (черновик) | Келісім қадамы (жоба)
 This is how the step could look. Nothing is saved and nothing is legally binding until the owner of the platform and a lawyer approve the text. | Так может выглядеть этот шаг. Ничего не сохраняется и не имеет юридической силы, пока владелец платформы и юрист не утвердят текст. | Бұл қадам осылай көрінуі мүмкін. Платформа иесі мен заңгер мәтінді бекіткенше ештеңе сақталмайды және заңды күші болмайды.
 Who is signing? | Кто подписывает? | Кім қол қояды?
 A parent or another legal representative of a student under 18 | Родитель или другой законный представитель ученика младше 18 лет | 18 жасқа толмаған оқушының ата-анасы немесе басқа заңды өкілі
@@ -1100,4 +1122,599 @@ The AI service did not answer this time. Please try again in a few minutes. | С
 You can still use the lessons, Review and the Library. | Уроки, повторение и библиотека работают как обычно. | Сабақтар, қайталау және кітапхана әдеттегідей жұмыс істейді.
 Study Plan | План занятий | Оқу жоспары
 `;
-export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE].join('\n');
+// The Speaking studio: buttons, statuses, tasks, errors and the report. What the partner says stays English.
+const SPEAKING = `
+Talk with a partner, take an IELTS-style test, play real-life situations and work on pronunciation. The studio gives learning estimates; an official score comes only from a teacher. | Разговаривайте с партнёром, пройдите тест в формате IELTS, сыграйте жизненную ситуацию и потренируйте произношение. Студия даёт учебную оценку; официальную оценку ставит только учитель. | Серіктеспен сөйлесіңіз, IELTS форматындағы тест тапсырыңыз, өмірлік жағдайларды ойнаңыз және айтылымды жаттықтырыңыз. Студия оқу бағасын береді; ресми бағаны тек мұғалім қояды.
+Loading the Speaking studio… | Загружаем студию говорения… | Айтылым студиясы жүктелуде…
+Classic timed practice | Обычная тренировка с таймером | Таймермен кәдімгі жаттығу
+Speaking studio | Студия говорения | Айтылым студиясы
+Speak, get feedback, improve | Говорите, получайте отзыв, улучшайте речь | Сөйлеңіз, пікір алыңыз, жетіліңіз
+Four ways to practise at your level. Choose a level if you want an easier or harder session. | Четыре способа тренироваться на вашем уровне. Можно выбрать уровень полегче или посложнее. | Деңгейіңізге сай жаттығудың төрт жолы. Жеңілірек не күрделірек деңгейді таңдауға болады.
+Conversation | Разговор | Әңгіме
+A guided talk on a topic at your level. The partner asks questions and reacts to your answers. | Разговор на тему вашего уровня. Партнёр задаёт вопросы и отвечает на ваши слова. | Деңгейіңізге сай тақырыптағы әңгіме. Серіктес сұрақ қойып, жауабыңызға үн қатады.
+IELTS Speaking | Говорение в формате IELTS | IELTS форматындағы айтылым
+Parts 1, 2 and 3 with a cue card and timers, and an unofficial band estimate. | Части 1, 2 и 3 с карточкой и таймером и неофициальная оценка в баллах. | 1, 2 және 3-бөлім: карточка, таймер және бейресми балл.
+Real-Life Situations | Жизненные ситуации | Өмірлік жағдайлар
+Spin the wheel: airport, doctor, job interview… Play a role and complete missions. | Крутите колесо: аэропорт, врач, собеседование… Сыграйте роль и выполните задания. | Дөңгелекті айналдырыңыз: әуежай, дәрігер, жұмысқа сұхбат… Рөлді ойнап, тапсырмаларды орындаңыз.
+Pronunciation & Fluency | Произношение и беглость | Айтылым және еркін сөйлеу
+Read aloud or speak freely. The report shows your pace, pauses and melody. | Читайте вслух или говорите свободно. Отчёт покажет темп, паузы и мелодику речи. | Дауыстап оқыңыз немесе еркін сөйлеңіз. Есеп қарқынды, кідірістерді және сөз әуенін көрсетеді.
+Speaking progress | Прогресс в говорении | Айтылым прогресі
+Microphone and privacy | Микрофон и приватность | Микрофон және құпиялық
+What is working now | Что работает сейчас | Қазір не жұмыс істейді
+Your answers | Ваши ответы | Жауаптарыңыз
+You type. You can turn on the microphone. | Вы печатаете. Можно включить микрофон. | Сіз теріп жазасыз. Микрофонды қосуға болады.
+Microphone or typing | Микрофон или текст | Микрофон немесе мәтін
+This browser cannot turn speech into text: type your answers | Этот браузер не распознаёт речь: печатайте ответы | Бұл браузер сөзді танымайды: жауапты теріп жазыңыз
+Partner | Партнёр | Серіктес
+AI partner | ИИ-партнёр | ЖИ серіктес
+Guided partner with prepared questions (not AI) | Партнёр с готовыми вопросами (не ИИ) | Дайын сұрақтары бар серіктес (ЖИ емес)
+Guided partner (not AI) | Партнёр с готовыми вопросами (не ИИ) | Дайын сұрақтары бар серіктес (ЖИ емес)
+Examiner (prepared questions, not AI) | Экзаменатор (готовые вопросы, не ИИ) | Емтихан алушы (дайын сұрақтар, ЖИ емес)
+Partner’s voice | Голос партнёра | Серіктестің дауысы
+{}, the same in every mode | {}, один во всех режимах | {}, барлық режимде бірдей
+The studio voice is not connected yet: you read the partner’s lines | Студийный голос пока не подключён: реплики партнёра вы читаете | Студия дауысы әлі қосылмаған: серіктестің сөзін оқисыз
+Feedback | Отзыв | Пікір
+Automatic check and AI feedback at the end | Автоматическая проверка и отзыв ИИ в конце | Автоматты тексеру және соңында ЖИ пікірі
+Automatic check of common mistakes (not AI) | Автоматическая проверка частых ошибок (не ИИ) | Жиі кездесетін қателерді автоматты тексеру (ЖИ емес)
+checking… | проверяем… | тексерілуде…
+How do you want to answer? | Как вы хотите отвечать? | Қалай жауап бергіңіз келеді?
+With the microphone, your words appear on the screen as you speak. The browser will ask for permission when you press Start speaking. You can also type at any moment. | С микрофоном ваши слова появляются на экране, пока вы говорите. Браузер спросит разрешение, когда вы нажмёте «Начать говорить». Печатать тоже можно в любой момент. | Микрофонмен сөйлегенде сөздеріңіз экранда шығады. «Сөйлеуді бастау» түймесін басқанда браузер рұқсат сұрайды. Кез келген сәтте теріп жазуға да болады.
+This browser cannot turn speech into text, so you type your answers. To speak, open LEVEL UP in Chrome, Edge or Safari. | Этот браузер не распознаёт речь, поэтому ответы нужно печатать. Чтобы говорить, откройте LEVEL UP в Chrome, Edge или Safari. | Бұл браузер сөзді танымайды, сондықтан жауапты теріп жазасыз. Сөйлеу үшін LEVEL UP-ты Chrome, Edge немесе Safari-де ашыңыз.
+Privacy: | Приватность: | Құпиялық:
+To recognise the words, Safari sends the sound to Apple. | Чтобы распознать слова, Safari отправляет звук в Apple. | Сөздерді тану үшін Safari дыбысты Apple-ға жібереді.
+To recognise the words, Chrome and Edge send the sound to Google or Microsoft. | Чтобы распознать слова, Chrome и Edge отправляют звук в Google или Microsoft. | Сөздерді тану үшін Chrome мен Edge дыбысты Google-ға немесе Microsoft-қа жібереді.
+LEVEL UP does not receive or keep it. | LEVEL UP не получает и не хранит его. | LEVEL UP оны алмайды және сақтамайды.
+Let me listen to my recording in the report. | Дать мне послушать свою запись в отчёте. | Есепте өз жазбамды тыңдауға мүмкіндік беру.
+It stays in this tab only and is deleted when you leave the report. | Запись остаётся только в этой вкладке и удаляется, когда вы закрываете отчёт. | Жазба тек осы қойындыда қалады және есептен шыққанда жойылады.
+English accent | Акцент английского | Ағылшын акценті
+British | Британский | Британдық
+American | Американский | Америкалық
+It helps to recognise your words. Your own accent is welcome. | Это помогает распознать ваши слова. Ваш собственный акцент — это нормально. | Бұл сөздеріңізді тануға көмектеседі. Өз акцентіңізбен сөйлей беріңіз.
+Do not say your full name, address, school or phone number. If you are under 18, use the microphone only if your parents and school agree. | Не называйте полное имя, адрес, школу и номер телефона. Если вам нет 18 лет, пользуйтесь микрофоном только с согласия родителей и школы. | Толық аты-жөніңізді, мекенжайыңызды, мектебіңізді және телефон нөміріңізді айтпаңыз. 18-ге толмасаңыз, микрофонды ата-анаңыз бен мектеп келіссе ғана пайдаланыңыз.
+Use the microphone | Включить микрофон | Микрофонды қосу
+Type my answers | Печатать ответы | Жауапты теріп жазу
+Conversation · {} | Разговор · {} | Әңгіме · {}
+Topic: | Тема: | Тақырып:
+The partner uses simple words. | Партнёр говорит простыми словами. | Серіктес қарапайым сөздермен сөйлейді.
+The partner uses everyday English. | Партнёр говорит на обычном разговорном английском. | Серіктес күнделікті ағылшын тілінде сөйлейді.
+The partner uses advanced English. | Партнёр говорит на продвинутом английском. | Серіктес жоғары деңгейлі ағылшын тілінде сөйлейді.
+Mistakes are explained in the report, not during the talk. | Ошибки объясняются в отчёте, а не во время разговора. | Қателер әңгіме кезінде емес, есепте түсіндіріледі.
+Your day | Ваш день | Сіздің күніңіз
+Family and friends | Семья и друзья | Отбасы мен достар
+Food | Еда | Тамақ
+Learning | Учёба | Оқу
+Travel | Путешествия | Саяхат
+Technology | Технологии | Технология
+Education | Образование | Білім
+Society | Общество | Қоғам
+End | Завершить | Аяқтау
+Time left | Осталось времени | Қалған уақыт
+Ready | Готово к началу | Бастауға дайын
+Listening now | Слушаю вас | Сізді тыңдап тұрмын
+Thinking | Думаю | Ойлануда
+Partner is speaking | Партнёр говорит | Серіктес сөйлеп тұр
+Processing | Обрабатываем | Өңделуде
+Completed | Завершено | Аяқталды
+Error | Ошибка | Қате
+You are typing | Вы печатаете | Сіз теріп жазып отырсыз
+Microphone is on | Микрофон включён | Микрофон қосулы
+Voice: | Голос: | Дауыс:
+Browser voice: on | Голос браузера: включён | Браузер дауысы: қосулы
+Browser voice: off | Голос браузера: выключен | Браузер дауысы: өшірулі
+The studio voice is not connected yet. This is the ordinary voice of your browser and it can sound robotic. | Студийный голос пока не подключён. Это обычный голос браузера, он может звучать как робот. | Студия дауысы әлі қосылмаған. Бұл — браузердің кәдімгі дауысы, ол робот сияқты естілуі мүмкін.
+Problem: | Проблема: | Мәселе:
+Your browser is asking to use the microphone. | Браузер просит доступ к микрофону. | Браузер микрофонға рұқсат сұрап тұр.
+Press Allow, and the conversation will start. | Нажмите «Разрешить», и разговор начнётся. | «Рұқсат беру» түймесін басыңыз, сонда әңгіме басталады.
+Part 2 · cue card | Часть 2 · карточка | 2-бөлім · карточка
+Preparation: {} | Подготовка: {} | Дайындық: {}
+Make notes if you like. | Можно делать заметки. | Белгілеп жазуға болады.
+Speaking: {} | Говорение: {} | Сөйлеу: {}
+Finished | Закончить ответ | Жауапты аяқтау
+Speak now. Press "Finished" when you are done. | Говорите. Когда закончите, нажмите «Закончить ответ». | Сөйлеңіз. Біткен соң «Жауапты аяқтау» түймесін басыңыз.
+Transcript | Текст разговора | Әңгіме мәтіні
+Press Start. The partner asks the first question, and you type your answers. | Нажмите «Начать». Партнёр задаст первый вопрос, а вы напечатаете ответ. | «Бастау» түймесін басыңыз. Серіктес алғашқы сұрақты қояды, ал сіз жауапты теріп жазасыз.
+Press Start speaking and allow the microphone. The partner asks the first question; then just talk. | Нажмите «Начать говорить» и разрешите микрофон. Партнёр задаст первый вопрос, дальше просто говорите. | «Сөйлеуді бастау» түймесін басып, микрофонға рұқсат беріңіз. Серіктес алғашқы сұрақты қояды, әрі қарай жай сөйлей беріңіз.
+You (typed) | Вы (текстом) | Сіз (мәтінмен)
+You | Вы | Сіз
+You… | Вы… | Сіз…
+Start speaking | Начать говорить | Сөйлеуді бастау
+Try the microphone again | Попробовать микрофон ещё раз | Микрофонды қайта қосып көру
+Continue by typing | Продолжить текстом | Мәтінмен жалғастыру
+Skip the partner's line | Пропустить реплику партнёра | Серіктестің сөзін өткізіп жіберу
+Stop and get results | Закончить и увидеть результат | Аяқтап, нәтижені көру
+Analysing your answers… | Анализируем ваши ответы… | Жауаптарыңыз талдануда…
+Type your answer… | Напечатайте ответ… | Жауапты теріңіз…
+Or type your answer… | Или напечатайте ответ… | Немесе жауапты теріңіз…
+Stop this session? Your answers so far will be analysed. | Завершить занятие? Ваши ответы будут проанализированы. | Сабақты аяқтайсыз ба? Осыған дейінгі жауаптарыңыз талданады.
+I heard you, but no words were recognised. Try again a little louder, or type your answer. | Я слышу вас, но слова не распознаны. Повторите чуть громче или напечатайте ответ. | Дауысыңыз естілді, бірақ сөздер танылмады. Сәл қаттырақ қайталаңыз немесе жауапты теріп жазыңыз.
+Speech recognition is blocked in this browser: type your answers in the box. | В этом браузере распознавание речи недоступно: печатайте ответы в поле. | Бұл браузерде сөзді тану қолжетімсіз: жауапты өріске теріп жазыңыз.
+Speech recognition has no connection now. Type your answers in the box. | Нет связи с распознаванием речи. Печатайте ответы в поле. | Сөзді тану қызметімен байланыс жоқ. Жауапты өріске теріп жазыңыз.
+Microphone permission was denied. Allow the microphone for this site in the browser settings (the lock icon next to the address), then try again. | Доступ к микрофону запрещён. Разрешите микрофон для этого сайта в настройках браузера (значок замка рядом с адресом) и попробуйте снова. | Микрофонға рұқсат берілмеді. Браузер баптауларынан (мекенжай жанындағы құлып белгісі) осы сайтқа микрофонды қосып, қайталап көріңіз.
+No microphone was found. Connect a headset or use a device with a microphone. | Микрофон не найден. Подключите гарнитуру или возьмите устройство с микрофоном. | Микрофон табылмады. Гарнитура қосыңыз немесе микрофоны бар құрылғыны алыңыз.
+The microphone is used by another app. Close it and try again. | Микрофон занят другой программой. Закройте её и попробуйте снова. | Микрофонды басқа бағдарлама пайдаланып тұр. Оны жауып, қайталап көріңіз.
+This browser cannot record audio. Use a recent Chrome, Edge or Safari. | Этот браузер не записывает звук. Откройте новую версию Chrome, Edge или Safari. | Бұл браузер дыбыс жаза алмайды. Chrome, Edge немесе Safari-дің жаңа нұсқасын ашыңыз.
+The microphone works only on a secure (https) page. | Микрофон работает только на защищённой странице (https). | Микрофон тек қорғалған (https) бетте жұмыс істейді.
+You are offline. Check the internet connection. You can continue by typing. | Нет интернета. Проверьте соединение. Можно продолжить текстом. | Интернет жоқ. Байланысты тексеріңіз. Мәтінмен жалғастыруға болады.
+No connection to LEVEL UP. The guided partner continues. | Нет связи с LEVEL UP. Продолжает партнёр с готовыми вопросами. | LEVEL UP-пен байланыс жоқ. Дайын сұрақтары бар серіктес жалғастырады.
+The voice service did not accept the server key. The text is shown on the screen. | Голос сейчас недоступен. Текст показан на экране. | Дауыс қазір қолжетімсіз. Мәтін экранда көрсетілген.
+This browser could not play the voice. The text is shown on the screen. | Браузер не смог включить голос. Текст показан на экране. | Браузер дауысты қоса алмады. Мәтін экранда көрсетілген.
+The partner's voice did not load. Read the line on the screen; the session continues. | Голос партнёра не загрузился. Прочитайте реплику на экране; занятие продолжается. | Серіктестің дауысы жүктелмеді. Сөзін экраннан оқыңыз; сабақ жалғасады.
+No speech was heard in the recording. | В записи не слышно речи. | Жазбада сөз естілмейді.
+The recording is too short. | Запись слишком короткая. | Жазба тым қысқа.
+The recording is too long. | Запись слишком длинная. | Жазба тым ұзын.
+This AI feature is not switched on for LEVEL UP yet. | Эта функция ИИ пока не включена. | Бұл ЖИ мүмкіндігі әлі қосылмаған.
+Something went wrong. Please try again. | Что-то пошло не так. Попробуйте ещё раз. | Бірдеңе дұрыс болмады. Қайталап көріңіз.
+Practice in the IELTS format with original LEVEL UP questions. The band is an | Тренировка в формате IELTS с вопросами LEVEL UP. Балл — это | LEVEL UP сұрақтарымен IELTS форматындағы жаттығу. Балл — бұл
+unofficial estimate | неофициальная оценка | бейресми баға
+from your answers, with examples; it is not an IELTS result. | по вашим ответам, с примерами; это не результат IELTS. | жауаптарыңыз бойынша, мысалдарымен; бұл IELTS нәтижесі емес.
+Full test | Полный тест | Толық тест
+Parts 1, 2 and 3, about 12–14 minutes | Части 1, 2 и 3, около 12–14 минут | 1, 2 және 3-бөлім, шамамен 12–14 минут
+Part 1 · Interview | Часть 1 · Интервью | 1-бөлім · Сұхбат
+Questions about you and everyday topics | Вопросы о вас и повседневные темы | Өзіңіз туралы және күнделікті тақырыптағы сұрақтар
+Part 2 · Long turn | Часть 2 · Длинный ответ | 2-бөлім · Ұзақ жауап
+Cue card, 1 minute to prepare, up to 2 minutes to talk | Карточка, 1 минута на подготовку, до 2 минут на ответ | Карточка, дайындыққа 1 минут, жауапқа 2 минутқа дейін
+Part 3 · Discussion | Часть 3 · Обсуждение | 3-бөлім · Талқылау
+Abstract questions, reasons and comparisons | Общие вопросы, причины и сравнения | Жалпы сұрақтар, себептер мен салыстырулар
+Fluency and Coherence | Беглость и связность | Еркіндік және байланыстылық
+Lexical Resource | Словарный запас | Сөздік қор
+Grammatical Range and Accuracy | Разнообразие и точность грамматики | Грамматиканың әртүрлілігі мен дұрыстығы
+— Speaking at length without long pauses, linking ideas logically. | — Говорить развёрнуто, без долгих пауз, логично связывать мысли. | — Ұзақ кідіріссіз кеңінен сөйлеу, ойды қисынды байланыстыру.
+— Range and accuracy of vocabulary, including less common words and collocations. | — Разнообразие и точность слов, включая редкие слова и устойчивые сочетания. | — Сөздердің әртүрлілігі мен дәлдігі, сирек сөздер мен тіркестерді қоса.
+— A mix of simple and complex structures, and how many sentences are error-free. | — Сочетание простых и сложных конструкций и доля предложений без ошибок. | — Қарапайым және күрделі құрылымдар, қатесіз сөйлемдердің үлесі.
+— How easy you are to understand: sounds, word and sentence stress, rhythm and intonation. An accent is fine. | — Насколько легко вас понять: звуки, ударение, ритм и интонация. Акцент — это нормально. | — Сізді түсіну қаншалықты оңай: дыбыстар, екпін, ырғақ және интонация. Акцент болса, ештеңе етпейді.
+IELTS Speaking · full test | Говорение IELTS · полный тест | IELTS айтылым · толық тест
+IELTS Speaking · Part {} | Говорение IELTS · часть {} | IELTS айтылым · {}-бөлім
+The examiner asks one question at a time. In Part 2 the long turn continues until the timer ends or you press Finished. | Экзаменатор задаёт вопросы по одному. В части 2 вы говорите, пока не закончится таймер или пока не нажмёте «Закончить ответ». | Емтихан алушы сұрақтарды бір-бірлеп қояды. 2-бөлімде таймер біткенше немесе «Жауапты аяқтау» түймесін басқанша сөйлейсіз.
+Situation · {} | Ситуация · {} | Жағдай · {}
+Category | Категория | Санат
+Difficulty | Сложность | Қиындығы
+Any | Любая | Кез келген
+Easy | Легко | Жеңіл
+Hard | Сложно | Қиын
+Situations | Ситуаций | Жағдайлар
+Wheel of situations | Колесо ситуаций | Жағдайлар дөңгелегі
+Spinning… | Крутится… | Айналуда…
+Spin | Крутить | Айналдыру
+or choose | или выберите | немесе таңдаңыз
+This situation is written for {} and above; the partner will keep the language simple for {}. | Эта ситуация рассчитана на уровень {} и выше; для уровня {} партнёр будет говорить проще. | Бұл жағдай {} және одан жоғары деңгейге арналған; {} деңгейі үшін серіктес қарапайым сөйлейді.
+Play this situation | Сыграть эту ситуацию | Осы жағдайды ойнау
+from {} | от {} | {} бастап
+You: | Вы: | Сіз:
+Partner: | Партнёр: | Серіктес:
+Goal: | Цель: | Мақсат:
+Scoring: each mission counts when you say it in your own words; the report also shows fluency, grammar and vocabulary. | Оценка: задание засчитывается, когда вы сказали это своими словами; отчёт также покажет беглость, грамматику и лексику. | Бағалау: тапсырма өз сөзіңізбен айтқанда есептеледі; есепте еркін сөйлеу, грамматика және лексика да көрсетіледі.
+The report shows what can be measured from your recording: pace, pauses and melody. Single sounds are not scored yet. | Отчёт показывает то, что можно измерить по записи: темп, паузы и мелодику. Отдельные звуки пока не оцениваются. | Есеп жазбадан өлшеуге болатынын көрсетеді: қарқын, кідірістер және әуен. Жеке дыбыстар әзірге бағаланбайды.
+Free speech, 30 seconds | Свободная речь, 30 секунд | Еркін сөйлеу, 30 секунд
+Talk about your day. Fluency and intelligibility. | Расскажите о своём дне. Беглость и понятность. | Күніңіз туралы айтыңыз. Еркіндік және түсініктілік.
+Test phrase | Тестовая фраза | Сынақ сөйлемі
+Free speech | Свободная речь | Еркін сөйлеу
+Free speech (30 s) | Свободная речь (30 с) | Еркін сөйлеу (30 с)
+Pronunciation test phrase | Тестовая фраза на произношение | Айтылымға арналған сынақ сөйлемі
+Sounds · {} | Звуки · {} | Дыбыстар · {}
+Listen to the model | Послушать образец | Үлгіні тыңдау
+Listen (browser voice) | Послушать (голос браузера) | Тыңдау (браузер дауысы)
+Speak for up to 30 seconds: what did you do yesterday, and what are you planning for the weekend? | Говорите до 30 секунд: что вы делали вчера и что планируете на выходные? | 30 секундқа дейін сөйлеңіз: кеше не істедіңіз және демалыс күндеріне не жоспарлап отырсыз?
+Tap to hear a minimal pair. | Нажмите, чтобы услышать пару похожих слов. | Ұқсас екі сөзді тыңдау үшін басыңыз.
+Recording · {} / 0:30 | Запись · {} / 0:30 | Жазылуда · {} / 0:30
+Stop and analyse | Остановить и проверить | Тоқтатып, талдау
+You chose typing. This exercise needs the microphone. | Вы выбрали ввод текстом. Для этого упражнения нужен микрофон. | Сіз мәтінмен жауап беруді таңдадыңыз. Бұл жаттығуға микрофон керек.
+Pronunciation | Произношение | Айтылым
+Fluency | Беглость | Еркін сөйлеу
+Coherence | Связность | Байланыстылық
+Task completion | Выполнение задания | Тапсырманы орындау
+from your audio | по вашей записи | жазбаңыз бойынша
+from your words | по вашим словам | сөздеріңіз бойынша
+AI estimate | оценка ИИ | ЖИ бағасы
+not measured | не измерялось | өлшенбеді
+Session report · | Отчёт о занятии · | Сабақ есебі ·
+Results | Результаты | Нәтижелер
+Estimated CEFR level: | Примерный уровень CEFR: | Шамамен CEFR деңгейі:
+low confidence | низкая точность оценки | баға дәлдігі төмен
+medium confidence | средняя точность оценки | баға дәлдігі орташа
+high confidence | высокая точность оценки | баға дәлдігі жоғары
+about {} words per answer | около {} слов в ответе | жауапта шамамен {} сөз
+structures: {} | конструкции: {} | құрылымдар: {}
+mostly simple sentences | в основном простые предложения | негізінен қарапайым сөйлемдер
+simple sentences | простые предложения | қарапайым сөйлемдер
+contrast or condition clause | придаточное условия или уступки | шартты не қарсылықты бағыныңқы
+relative clause | определительное придаточное | анықтауыштық бағыныңқы
+conditional | условное предложение | шартты сөйлем
+perfect tense | перфектное время | перфект шағы
+passive | пассивный залог | ырықсыз етіс
+modal verb | модальный глагол | модаль етістік
+advanced structure | сложная конструкция | күрделі құрылым
+{}% of longer sentences without a detected mistake | {}% длинных предложений без найденных ошибок | ұзын сөйлемдердің {}%-ында қате табылмады
+B2+ words: {} | слова уровня B2+: {} | B2+ деңгейіндегі сөздер: {}
+Practice time: {}. | Время практики: {}. | Жаттығу уақыты: {}.
+Scores are learning estimates, not an exam grade. | Баллы — это учебная оценка, а не экзаменационная отметка. | Ұпайлар — оқу бағасы, емтихан бағасы емес.
+Practice again | Ещё раз | Тағы бір рет
+Speaking home | К студии говорения | Айтылым студиясына
+Not measured yet | Пока не измеряется | Әзірге өлшенбейді
+Pronunciation is never judged from the text | Произношение никогда не оценивается по тексту | Айтылым ешқашан мәтін бойынша бағаланбайды
+{} words per minute | {} слов в минуту | минутына {} сөз
+pauses over 1 s: {} (longest {} s) | пауз дольше 1 с: {} (самая длинная {} с) | 1 с-тан ұзақ кідіріс: {} (ең ұзағы {} с)
+no audio timing (typed answers or the recording was too short) | время речи не измерено (ответы текстом или запись слишком короткая) | сөйлеу уақыты өлшенбеді (жауап мәтінмен берілді немесе жазба тым қысқа)
+fillers: {}, repetitions: {}, self-corrections: {} (speech recognition may drop some of them) | слов-заполнителей: {}, повторов: {}, самоисправлений: {} (распознавание может пропустить часть) | бос сөздер: {}, қайталау: {}, өзін түзету: {} (тану кезінде кейбірі түсіп қалуы мүмкін)
+Pauses and repetitions are fluency, not pronunciation | Паузы и повторы — это беглость, а не произношение | Кідіріс пен қайталау — еркін сөйлеуге жатады, айтылымға емес
+mistakes found by the automatic check: {} | ошибок найдено автоматически: {} | автоматты түрде табылған қателер: {}
+Too few words to judge | Слишком мало слов для оценки | Бағалау үшін сөз тым аз
+words: {} | слов: {} | сөздер: {}
+variety: {} | разнообразие: {} | әртүрлілігі: {}
+{}% of level-listed words are B2 or higher | {}% слов из списков уровней — B2 и выше | деңгей тізіміндегі сөздердің {}%-ы B2 және жоғары
+idiomatic: {} | устойчивые выражения: {} | тұрақты тіркестер: {}
+Linking words used: {} | Слова-связки: {} | Байланыстырушы сөздер: {}
+none | нет | жоқ
+{} of {} missions completed | Выполнено заданий: {} из {} | Орындалған тапсырма: {} / {}
+{} answers, about {} words each | Ответов: {}, примерно по {} слов | Жауап саны: {}, әрқайсысында шамамен {} сөз
+No answers | Ответов нет | Жауап жоқ
+IELTS-style bands (unofficial) · overall {} | Баллы в стиле IELTS (неофициально) · общий {} | IELTS үлгісіндегі балдар (бейресми) · жалпы {}
+Criterion | Критерий | Критерий
+Band | Балл | Балл
+Why | Почему | Неліктен
+Overall band not given: at least one criterion could not be measured (usually Pronunciation, which is not switched on yet). | Общий балл не поставлен: хотя бы один критерий не измерен (обычно произношение, оно пока не включено). | Жалпы балл қойылмады: кемінде бір критерий өлшенбеді (әдетте айтылым, ол әлі қосылмаған).
+Unofficial practice estimate in the IELTS format. It is not an IELTS result and is not endorsed by IELTS. | Неофициальная учебная оценка в формате IELTS. Это не результат IELTS и не одобрено IELTS. | IELTS форматындағы бейресми оқу бағасы. Бұл IELTS нәтижесі емес және IELTS мақұлдамаған.
+Missions | Задания | Тапсырмалар
+Examples: | Примеры: | Мысалдар:
+Delete the result: {} | Удалить результат: {} | Нәтижені жою: {}
+Fluency: {} | Беглость: {} | Еркін сөйлеу: {}
+Overall: {} | Общий балл: {} | Жалпы ұпай: {}
+Pronunciation: {} | Произношение: {} | Айтылым: {}
+— not yet | — пока нет | — әлі жоқ
+What you did well | Что получилось хорошо | Не жақсы шықты
+Mistakes to improve | Над чем поработать | Түзететін қателер
+No common mistakes were found. The check is automatic; a teacher can find more. | Частых ошибок не найдено. Проверка автоматическая; учитель может найти больше. | Жиі кездесетін қателер табылмады. Тексеру автоматты; мұғалім көбірек табуы мүмкін.
+Pronunciation practice | Тренировка произношения | Айтылым жаттығуы
+Sounds are not scored yet. Common sounds for Russian and Kazakh speakers to check: /θ/ and /ð/, /w/ and /v/, /ɪ/ and /iː/ — practise them in Pronunciation & Fluency. | Звуки пока не оцениваются. Проверьте звуки, трудные для говорящих на русском и казахском: /θ/ и /ð/, /w/ и /v/, /ɪ/ и /iː/ — их можно тренировать в разделе «Произношение и беглость». | Дыбыстар әзірге бағаланбайды. Орыс және қазақ тілділерге қиын дыбыстарды тексеріңіз: /θ/ және /ð/, /w/ және /v/, /ɪ/ және /iː/ — оларды «Айтылым және еркін сөйлеу» бөлімінде жаттықтырыңыз.
+Better way to say it | Как сказать лучше | Қалай жақсырақ айтуға болады
+Nothing to rephrase this time. | В этот раз перефразировать нечего. | Бұл жолы қайта құрастыратын ештеңе жоқ.
+New vocabulary | Новая лексика | Жаңа сөздер
+You used a range of structures: {}. | Вы использовали разные конструкции: {}. | Сіз әртүрлі құрылым қолдандыңыз: {}.
+You linked your ideas with {}. | Вы связывали мысли словами {}. | Ойларыңызды мына сөздермен байланыстырдыңыз: {}.
+Good words for your level: {}. | Хорошие слова для вашего уровня: {}. | Деңгейіңізге сай жақсы сөздер: {}.
+You spoke without long pauses. | Вы говорили без долгих пауз. | Ұзақ кідіріссіз сөйледіңіз.
+You completed every mission of the situation. | Вы выполнили все задания ситуации. | Жағдайдың барлық тапсырмасын орындадыңыз.
+Your answers were developed, not just one or two words. | Ваши ответы были развёрнутыми, а не из одного-двух слов. | Жауаптарыңыз бір-екі сөз емес, кеңейтілген болды.
+You kept the conversation going in English. That is the first step. | Вы поддержали разговор на английском. Это первый шаг. | Ағылшын тілінде әңгімені жалғастырдыңыз. Бұл — алғашқы қадам.
+Instead of “{}”: {} | Вместо “{}”: {} | “{}” орнына: {}
+Grammar: {} | Грамматика: {} | Грамматика: {}
+Fluency: prepare two or three starter phrases (“That’s a good question…”, “Let me think…”) to fill a pause in English. | Беглость: подготовьте две-три фразы для начала ответа (“That’s a good question…”, “Let me think…”), чтобы заполнять паузы на английском. | Еркін сөйлеу: кідірісті ағылшынша толтыру үшін екі-үш бастама фраза дайындаңыз (“That’s a good question…”, “Let me think…”).
+Develop each answer: give a reason and an example (“because…, for example…”). | Развивайте каждый ответ: называйте причину и пример (“because…, for example…”). | Әр жауапты кеңейтіңіз: себебі мен мысалын айтыңыз (“because…, for example…”).
+Mission to repeat: {}. | Повторите задание: {}. | Қайталайтын тапсырма: {}.
+Try a harder task at {}. | Попробуйте задание посложнее, уровень {}. | {} деңгейіндегі күрделірек тапсырманы орындап көріңіз.
+From your recording | По вашей записи | Жазбаңыз бойынша
+{} s of speech | {} с речи | {} с сөйлеу
+pauses: {}, longer than 1 s: {} | пауз: {}, дольше 1 с: {} | кідірістер: {}, 1 с-тан ұзағы: {}
+about {} syllables per second | около {} слогов в секунду | секундына шамамен {} буын
+pace not measured | темп не измерен | қарқын өлшенбеді
+pitch range {} semitones (quite flat: try more rise and fall) | диапазон голоса {} полутонов (ровно: добавьте подъёмы и спады) | дауыс ауқымы {} жартылай тон (біркелкі: көтеріп-түсіріп сөйлеңіз)
+pitch range {} semitones (lively) | диапазон голоса {} полутонов (живо) | дауыс ауқымы {} жартылай тон (жанды)
+pitch not measured | высота голоса не измерена | дауыс биіктігі өлшенбеді
+the recording was very quiet | запись очень тихая | жазба өте ақырын
+These are signal measures (time and melody). They are not used as pronunciation errors. | Это измерения звука (время и мелодика). Они не считаются ошибками произношения. | Бұл — дыбыс өлшемдері (уақыт пен әуен). Олар айтылым қатесі ретінде саналмайды.
+Your recording | Ваша запись | Сіздің жазбаңыз
+Delete my recording now | Удалить мою запись сейчас | Жазбамды қазір жою
+Only in this tab. It is deleted when you leave this report. | Только в этой вкладке. Удаляется, когда вы закрываете отчёт. | Тек осы қойындыда. Есептен шыққанда жойылады.
+How these results were made | Как получены эти результаты | Бұл нәтижелер қалай алынды
+Pronunciation was not measured: this feature is not switched on yet. Pace and pauses come from your recording; sounds and stress are not scored. | Произношение не измерялось: эта функция пока не включена. Темп и паузы взяты из вашей записи; звуки и ударение не оцениваются. | Айтылым өлшенбеді: бұл мүмкіндік әлі қосылмаған. Қарқын мен кідірістер жазбаңыздан алынды; дыбыстар мен екпін бағаланбайды.
+The CEFR estimate is uncertain: speak for longer for a more reliable estimate. | Оценка CEFR неточная: говорите дольше, чтобы она была надёжнее. | CEFR бағасы дәл емес: сенімдірек болуы үшін ұзағырақ сөйлеңіз.
+Some answers were typed: they count for language, not for fluency or pronunciation. | Часть ответов напечатана: они учитываются для языка, но не для беглости и произношения. | Кейбір жауап теріп жазылған: олар тіл үшін есептеледі, бірақ еркін сөйлеу мен айтылымға есептелмейді.
+Speech recognition can correct or miss words, so the transcript may differ from what you said. Grammar is checked by rules that find common mistakes only. | Распознавание речи может исправить или пропустить слова, поэтому текст может отличаться от сказанного. Грамматику проверяют правила, которые находят только частые ошибки. | Сөзді тану кейбір сөзді түзетуі не өткізіп жіберуі мүмкін, сондықтан мәтін айтқаныңыздан өзгеше болуы ықтимал. Грамматиканы тек жиі кездесетін қателерді табатын ережелер тексереді.
+The recognised text is shown for information only. Speech recognition guesses words from context, so a correct-looking text does not prove correct pronunciation. | Распознанный текст показан только для справки. Программа угадывает слова по контексту, поэтому правильный текст не доказывает правильное произношение. | Танылған мәтін тек анықтама үшін көрсетілген. Бағдарлама сөздерді мәнмәтінге қарап болжайды, сондықтан дұрыс мәтін дұрыс айтылымды дәлелдемейді.
+Delete this result? | Удалить этот результат? | Бұл нәтижені жоясыз ба?
+Delete ALL your Speaking results? This cannot be undone. | Удалить ВСЕ ваши результаты по говорению? Отменить это нельзя. | Айтылым бойынша БАРЛЫҚ нәтижені жоясыз ба? Мұны қайтару мүмкін емес.
+Sessions | Занятия | Сабақтар
+Minutes of practice | Минут практики | Жаттығу минуттары
+Average score | Средний балл | Орташа ұпай
+Situations practised | Пройдено ситуаций | Өтілген жағдайлар
+Situations practised: | Пройденные ситуации: | Өтілген жағдайлар:
+IELTS tests | Тестов IELTS | IELTS тесттері
+Overall | Общий балл | Жалпы ұпай
+latest {} | последний: {} | соңғысы: {}
+No data yet. | Данных пока нет. | Әзірге дерек жоқ.
+Latest results | Последние результаты | Соңғы нәтижелер
+Delete all | Удалить всё | Барлығын жою
+Session | Занятие | Сабақ
+Date | Дата | Күні
+Score | Балл | Ұпай
+Pron. | Произн. | Айтыл.
+No Speaking sessions yet. Finish a session and your results appear here. | Занятий пока нет. Завершите занятие, и результаты появятся здесь. | Әзірге сабақ жоқ. Сабақты аяқтасаңыз, нәтижелер осында шығады.
+A finished time (yesterday, last week, two days ago) needs the past simple, not have or has. | С завершённым временем (yesterday, last week, two days ago) нужен Past Simple, без have и has. | Аяқталған уақытпен (yesterday, last week, two days ago) Past Simple керек, have/has емес.
+After a number above one, or after many and several, the noun is plural. | После числа больше одного, many и several существительное стоит во множественном числе. | Бірден үлкен саннан, many және several сөздерінен кейін зат есім көпше түрде тұрады.
+After can, must, should, will and other modal verbs, use the verb without to. | После can, must, should, will и других модальных глаголов глагол ставится без to. | Can, must, should, will және басқа модаль етістіктерден кейін етістік to-сыз тұрады.
+After did or didn’t, use the base form of the verb. | После did и didn’t нужна начальная форма глагола. | Did және didn’t сөздерінен кейін етістіктің бастапқы түрі керек.
+After have, has or had, use the past participle (third form). | После have, has и had нужна третья форма глагола. | Have, has және had сөздерінен кейін етістіктің үшінші түрі керек.
+After this helping verb, use the base form: no -s. | После этого вспомогательного глагола нужна начальная форма, без -s. | Бұл көмекші етістіктен кейін бастапқы түрі керек, -s жалғанбайды.
+After to, use the base form of the verb. | После to нужна начальная форма глагола. | To сөзінен кейін етістіктің бастапқы түрі керек.
+After want, use to before the next verb. | После want перед следующим глаголом нужно to. | Want сөзінен кейін келесі етістік алдында to керек.
+Do not put am, is or are before the base form of a verb. | Не ставьте am, is или are перед начальной формой глагола. | Етістіктің бастапқы түрінің алдына am, is не are қойылмайды.
+For age, English uses be: I am 15 years old. | Возраст в английском говорят с глаголом be: I am 15 years old. | Ағылшын тілінде жас be етістігімен айтылады: I am 15 years old.
+In a question the helping verb goes before the subject: What do you like? Why are you late? | В вопросе вспомогательный глагол стоит перед подлежащим: What do you like? Why are you late? | Сұрақта көмекші етістік бастауыштың алдында тұрады: What do you like? Why are you late?
+It’s = it is. Its means “belonging to it”. | It’s = it is. Its означает «его, её» (о предмете). | It’s = it is. Its — «оның» (зат туралы).
+Modal verbs make the negative without do: can’t, mustn’t, shouldn’t, won’t. | Модальные глаголы образуют отрицание без do: can’t, mustn’t, shouldn’t, won’t. | Модаль етістіктердің болымсыз түрі do-сыз жасалады: can’t, mustn’t, shouldn’t, won’t.
+More than one: use there are. | Если предметов больше одного, нужно there are. | Біреуден көп болса, there are керек.
+One person or thing: the present simple verb takes -s. | Один человек или предмет: в Present Simple к глаголу добавляется -s. | Бір адам не зат: Present Simple-де етістікке -s жалғанады.
+One person or thing: use a or an before the noun. | Один человек или предмет: перед существительным нужен a или an. | Бір адам не зат: зат есім алдында a не an керек.
+People and children are plural. | People и children — множественное число. | People және children — көпше түр.
+The -ing form needs am, is or are (or was, were) before it. | Перед формой на -ing нужно am, is или are (или was, were). | -ing түрінің алдында am, is не are (немесе was, were) керек.
+The word is already comparative: do not add more. | Слово уже в сравнительной степени: more не нужно. | Сөз салыстырмалы шырайда тұр: more қосылмайды.
+This noun has an irregular plural. | У этого слова особая форма множественного числа. | Бұл зат есімнің көпше түрі ерекше.
+This noun is uncountable in English: it has no plural. | В английском это слово неисчисляемое: множественного числа у него нет. | Ағылшын тілінде бұл сөз саналмайды: көпше түрі жоқ.
+This verb is irregular: its past form does not end in -ed. | Это неправильный глагол: в прошедшем времени у него нет -ed. | Бұл — бұрыс етістік: өткен шақта -ed жалғанбайды.
+Use a before a consonant sound. | Перед согласным звуком нужен a. | Дауыссыз дыбыстың алдында a керек.
+Use an before a vowel sound. | Перед гласным звуком нужен an. | Дауысты дыбыстың алдында an керек.
+Use many with things you can count. | С исчисляемыми предметами нужно many. | Саналатын заттармен many қолданылады.
+Very and more do not go before a verb: I really like it, I like it more. | Very и more не ставятся перед глаголом: I really like it, I like it more. | Very мен more етістік алдына қойылмайды: I really like it, I like it more.
+Very much goes after the thing you like: I like football very much. | Very much ставится после того, что вам нравится: I like football very much. | Very much ұнайтын заттан кейін тұрады: I like football very much.
+With I, use am. | С I нужно am. | I сөзімен am керек.
+With I, you, we and they, the verb has no -s. | С I, you, we и they глагол без -s. | I, you, we және they сөздерімен етістікке -s жалғанбайды.
+With I, you, we and they, use don’t. | С I, you, we и they нужно don’t. | I, you, we және they сөздерімен don’t керек.
+With he, she and it, the present simple verb takes -s. | С he, she и it в Present Simple к глаголу добавляется -s. | He, she және it сөздерімен Present Simple-де етістікке -s жалғанады.
+With he, she and it, use doesn’t. | С he, she и it нужно doesn’t. | He, she және it сөздерімен doesn’t керек.
+With he, she and it, use is. | С he, she и it нужно is. | He, she және it сөздерімен is керек.
+With you, we and they, use are or were. | С you, we и they нужно are или were. | You, we және they сөздерімен are не were керек.
+Wrong or missing preposition. | Неверный или пропущенный предлог. | Предлог қате немесе түсіп қалған.
+Yesterday, last week and two days ago need the past simple. | С yesterday, last week и two days ago нужен Past Simple. | Yesterday, last week және two days ago сөздерімен Past Simple керек.
+Your place | Ваше место | Сіздің орныңыз
+· To move up: {} XP | · До следующего места: {} XP | · Келесі орынға дейін: {} XP
+· To move up: {} tasks | · До следующего места: заданий {} | · Келесі орынға дейін: {} тапсырма
+· To move up: {} days | · До следующего места: дней {} | · Келесі орынға дейін: {} күн
+· top of the class! | · первое место в классе! | · сыныпта бірінші!
+(you) | (вы) | (сіз)
+Placement confirmed | Уровень подтверждён тестом | Деңгей тестпен расталды
+{} task: {} Record yourself and use the self-check. | Задание {}: {} Запишите себя и проверьте по списку. | {} тапсырмасы: {} Өзіңізді жазып, тізім бойынша тексеріңіз.
+{} Record yourself and use the self-check. | {} Запишите себя и проверьте по списку. | {} Өзіңізді жазып, тізім бойынша тексеріңіз.
+Airport check-in | Регистрация на рейс | Рейске тіркелу
+Hotel check-in | Заселение в отель | Қонақүйге орналасу
+Restaurant | Ресторан | Мейрамхана
+Bank | Банк | Банк
+Shopping mall | Торговый центр | Сауда орталығы
+Train station | Вокзал | Вокзал
+Doctor's appointment | Приём у врача | Дәрігер қабылдауы
+Job interview | Собеседование | Жұмысқа сұхбат
+University admission | Поступление в вуз | ЖОО-ға түсу
+Asking for directions | Как пройти | Жол сұрау
+Car rental | Аренда машины | Көлік жалдау
+Customer support call | Звонок в поддержку | Қолдауға қоңырау
+Coffee shop | Кофейня | Кофехана
+Supermarket | Супермаркет | Супермаркет
+Travel agency | Турагентство | Туристік агенттік
+Immigration interview | Паспортный контроль | Паспорттық бақылау
+Making a reservation | Бронь столика | Үстел брондау
+Returning a product | Возврат товара | Тауарды қайтару
+Talking to a teacher | Разговор с учителем | Мұғаліммен сөйлесу
+Meeting new people | Новые знакомства | Жаңа таныстар
+Services | Услуги | Қызметтер
+Shopping | Покупки | Сауда
+Health | Здоровье | Денсаулық
+Work & Study | Работа и учёба | Жұмыс және оқу
+Official | Официальное | Ресми
+Social | Общение | Қарым-қатынас
+Passenger | Пассажир | Жолаушы
+Check-in agent | Сотрудник регистрации | Тіркеу қызметкері
+Guest | Гость | Қонақ
+Receptionist | Администратор отеля | Қонақүй әкімшісі
+Customer | Клиент | Клиент
+Waiter | Официант | Даяшы
+Bank adviser | Консультант банка | Банк кеңесшісі
+Shopper | Покупатель | Сатып алушы
+Shop assistant | Продавец-консультант | Дүкен кеңесшісі
+Traveller | Путешественник | Саяхатшы
+Ticket office clerk | Кассир | Кассир
+Patient | Пациент | Пациент
+Doctor | Врач | Дәрігер
+Candidate | Кандидат | Үміткер
+Camp manager | Руководитель лагеря | Лагерь басшысы
+Applicant | Абитуриент | Талапкер
+Admissions tutor | Член приёмной комиссии | Қабылдау комиссиясының мүшесі
+Tourist | Турист | Турист
+Local resident | Местный житель | Жергілікті тұрғын
+Rental desk agent | Сотрудник проката | Жалға беру қызметкері
+Support agent | Оператор поддержки | Қолдау операторы
+Barista | Бариста | Бариста
+Shop worker | Работник магазина | Дүкен қызметкері
+Travel agent | Турагент | Турагент
+Visitor | Гость страны | Елге келген қонақ
+Border officer | Пограничник | Шекарашы
+Caller | Звонящий | Қоңырау шалушы
+Restaurant host | Администратор ресторана | Мейрамхана әкімшісі
+Camper | Участник лагеря | Лагерь қатысушысы
+New friend from another country | Новый друг из другой страны | Басқа елден келген жаңа дос
+Check in, drop your bag and find your gate. | Пройти регистрацию, сдать багаж и найти свой выход. | Тіркеліп, жүкті тапсырып, шығу қақпасын табу.
+You are checking in for a flight to London at Astana airport. | Вы регистрируетесь на рейс в Лондон в аэропорту Астаны. | Сіз Астана әуежайында Лондон рейсіне тіркеліп жатырсыз.
+Show your documents | Покажите документы | Құжаттарыңызды көрсетіңіз
+Answer the security questions | Ответьте на вопросы о безопасности | Қауіпсіздік сұрақтарына жауап беріңіз
+Ask about your baggage | Спросите о багаже | Жүгіңіз туралы сұраңыз
+Find out your gate number | Узнайте номер выхода | Шығу қақпасының нөмірін біліңіз
+Check in and learn about breakfast and Wi-Fi. | Заселиться и узнать о завтраке и Wi-Fi. | Орналасып, таңғы ас пен Wi-Fi туралы білу.
+You arrive at a hotel in Edinburgh where you booked a room. | Вы приезжаете в отель в Эдинбурге, где забронировали номер. | Сіз Эдинбургтегі бөлме брондаған қонақүйге келдіңіз.
+Say that you have a booking | Скажите, что у вас есть бронь | Бронь бар екенін айтыңыз
+Say how many nights you are staying | Скажите, на сколько ночей вы приехали | Неше түнге келгеніңізді айтыңыз
+Ask about breakfast | Спросите о завтраке | Таңғы ас туралы сұраңыз
+Ask about the Wi-Fi | Спросите о Wi-Fi | Wi-Fi туралы сұраңыз
+Order a meal and a drink, ask a question about the menu and pay. | Заказать еду и напиток, спросить о меню и расплатиться. | Тамақ пен сусынға тапсырыс беріп, мәзір туралы сұрап, есеп айырысу.
+You are having dinner at a small restaurant. | Вы ужинаете в небольшом ресторане. | Сіз шағын мейрамханада кешкі ас ішіп отырсыз.
+Order a main course | Закажите основное блюдо | Негізгі тағамға тапсырыс беріңіз
+Order a drink | Закажите напиток | Сусынға тапсырыс беріңіз
+Ask a question about a dish | Спросите о блюде | Тағам туралы сұраңыз
+Ask for the bill | Попросите счёт | Есепшотты сұраңыз
+Open an account and understand the card and fees. | Открыть счёт и разобраться с картой и платой. | Шот ашып, карта мен төлемдерді түсіну.
+You want to open a student bank account. | Вы хотите открыть студенческий счёт в банке. | Сіз банкте студенттік шот ашқыңыз келеді.
+Explain what you want | Объясните, что вам нужно | Не керек екенін түсіндіріңіз
+Say which documents you have | Скажите, какие документы у вас есть | Қандай құжаттарыңыз бар екенін айтыңыз
+Ask about fees | Спросите о комиссиях | Комиссия туралы сұраңыз
+Ask when the card arrives | Спросите, когда придёт карта | Карта қашан келетінін сұраңыз
+Find the right size, ask the price and pay. | Найти свой размер, узнать цену и заплатить. | Өз өлшеміңізді тауып, бағасын сұрап, төлеу.
+You are buying a jacket in a clothes shop. | Вы покупаете куртку в магазине одежды. | Сіз киім дүкенінде күрте сатып алып жатырсыз.
+Say what you are looking for | Скажите, что вы ищете | Не іздеп жүргеніңізді айтыңыз
+Ask for your size or colour | Спросите свой размер или цвет | Өлшеміңізді не түсін сұраңыз
+Ask to try it on | Попросите примерить | Киіп көруге рұқсат сұраңыз
+Ask the price and pay | Узнайте цену и заплатите | Бағасын сұрап, төлеңіз
+Buy the right ticket and find the platform. | Купить нужный билет и найти платформу. | Керек билетті алып, платформаны табу.
+You need a ticket from London to Oxford. | Вам нужен билет из Лондона в Оксфорд. | Сізге Лондоннан Оксфордқа билет керек.
+Say where you are going | Скажите, куда вы едете | Қайда бара жатқаныңызды айтыңыз
+Choose single or return | Выберите билет в одну сторону или туда и обратно | Бір жаққа не екі жаққа билет таңдаңыз
+Ask about the next train | Спросите о следующем поезде | Келесі пойыз туралы сұраңыз
+Find out the platform | Узнайте номер платформы | Платформа нөмірін біліңіз
+Describe your symptoms and understand the advice. | Описать симптомы и понять совет врача. | Белгілерді сипаттап, дәрігердің кеңесін түсіну.
+You have felt ill for three days and see a doctor. | Вам нездоровится три дня, и вы пришли к врачу. | Үш күннен бері ауырып жүрсіз және дәрігерге келдіңіз.
+Describe your symptoms | Опишите симптомы | Белгілерді сипаттаңыз
+Say how long you have felt ill | Скажите, сколько дней вы болеете | Қанша уақыт ауырып жүргеніңізді айтыңыз
+Answer about medicine and allergies | Ответьте о лекарствах и аллергии | Дәрі мен аллергия туралы жауап беріңіз
+Ask what you should do | Спросите, что вам делать | Не істеу керегін сұраңыз
+Present your experience and strengths and ask a good question. | Рассказать об опыте и сильных сторонах и задать хороший вопрос. | Тәжірибеңіз бен күшті жақтарыңызды айтып, жақсы сұрақ қою.
+You are interviewing for a summer job at a sports camp for children. | Вы на собеседовании на летнюю работу в детском спортивном лагере. | Сіз балалар спорт лагеріндегі жазғы жұмысқа сұхбаттасып отырсыз.
+Introduce yourself | Представьтесь | Өзіңізді таныстырыңыз
+Describe relevant experience | Расскажите о подходящем опыте | Сәйкес тәжірибеңіз туралы айтыңыз
+Give a strength with an example | Назовите сильную сторону и пример | Күшті жағыңызды мысалмен айтыңыз
+Ask the interviewer a question | Задайте вопрос собеседнику | Сұхбат алушыға сұрақ қойыңыз
+Explain your choice, your goals and how you will cope with studying abroad. | Объяснить свой выбор, цели и то, как вы справитесь с учёбой за границей. | Таңдауыңызды, мақсатыңызды және шетелде қалай оқитыныңызды түсіндіру.
+You are in an admission interview for a foundation programme in the UK. | Вы на собеседовании для поступления на подготовительную программу в Великобритании. | Сіз Ұлыбританиядағы дайындық бағдарламасына түсу сұхбатындасыз.
+Explain why you chose the programme | Объясните, почему выбрали программу | Бағдарламаны неге таңдағаныңызды түсіндіріңіз
+Describe your long-term goals | Опишите свои долгосрочные цели | Ұзақ мерзімді мақсаттарыңызды айтыңыз
+Talk about a challenge you overcame | Расскажите о трудности, с которой вы справились | Жеңген қиындығыңыз туралы айтыңыз
+Explain how you will adapt to life abroad | Объясните, как привыкнете к жизни за границей | Шетел өміріне қалай бейімделетініңізді түсіндіріңіз
+Find the way to the museum and check how long it takes. | Узнать дорогу до музея и сколько времени она займёт. | Мұражайға баратын жолды және қанша уақыт кететінін білу.
+You are lost in a city centre and ask a local person for help. | Вы заблудились в центре города и просите помощи у местного жителя. | Сіз қала орталығында адасып, жергілікті тұрғыннан көмек сұрадыңыз.
+Ask the way to the museum | Спросите дорогу до музея | Мұражайға баратын жолды сұраңыз
+Check or repeat the directions | Уточните или повторите маршрут | Бағытты нақтылаңыз не қайталаңыз
+Ask how far it is | Спросите, далеко ли это | Қаншалықты алыс екенін сұраңыз
+Thank the person | Поблагодарите | Алғыс айтыңыз
+Choose a car, understand insurance and the return rules. | Выбрать машину, понять страховку и правила возврата. | Көлік таңдап, сақтандыру мен қайтару ережесін түсіну.
+You are renting a car for a family trip (you are the adult driver in this role-play). | Вы берёте машину в аренду для семейной поездки (в этой игре вы взрослый водитель). | Отбасылық сапарға көлік жалдап жатырсыз (бұл ойында сіз ересек жүргізушісіз).
+Say what kind of car you need | Скажите, какая машина вам нужна | Қандай көлік керек екенін айтыңыз
+Say how long you need it | Скажите, на сколько дней она нужна | Неше күнге керек екенін айтыңыз
+Ask about insurance | Спросите о страховке | Сақтандыру туралы сұраңыз
+Ask about returning the car | Спросите о возврате машины | Көлікті қайтару туралы сұраңыз
+Explain the problem clearly and agree on a solution. | Понятно объяснить проблему и договориться о решении. | Мәселені анық түсіндіріп, шешімге келу.
+Your new headphones stopped working and you call the support line. | Ваши новые наушники сломались, и вы звоните в поддержку. | Жаңа құлаққабыңыз істен шықты, сіз қолдау қызметіне қоңырау шалдыңыз.
+Describe the problem | Опишите проблему | Мәселені сипаттаңыз
+Say when you bought it | Скажите, когда вы это купили | Қашан сатып алғаныңызды айтыңыз
+Explain what you have already tried | Объясните, что вы уже пробовали | Не істеп көргеніңізді түсіндіріңіз
+Ask for a repair, a replacement or a refund | Попросите ремонт, замену или возврат денег | Жөндеуді, ауыстыруды не ақшаны қайтаруды сұраңыз
+Order, answer the barista's questions and pay. | Сделать заказ, ответить на вопросы бариста и заплатить. | Тапсырыс беріп, баристаның сұрақтарына жауап беріп, төлеу.
+You order a drink and a snack in a café. | Вы заказываете напиток и перекус в кафе. | Сіз кафеде сусын мен жеңіл тамаққа тапсырыс бересіз.
+Choose the size | Выберите размер | Өлшемін таңдаңыз
+Order something to eat | Закажите что-нибудь поесть | Жейтін бірдеңеге тапсырыс беріңіз
+Say "to have here" or "to take away" | Скажите “to have here” или “to take away” | “To have here” не “to take away” деп айтыңыз
+Find the products and pay at the till. | Найти продукты и заплатить на кассе. | Азық-түлікті тауып, кассада төлеу.
+You cannot find some products in a supermarket. | Вы не можете найти некоторые продукты в супермаркете. | Супермаркетте кейбір өнімді таба алмай жүрсіз.
+Ask where a product is | Спросите, где находится продукт | Өнімнің қайда екенін сұраңыз
+Understand and repeat the aisle | Поймите и повторите номер ряда | Қатар нөмірін түсініп, қайталаңыз
+Pay | Заплатите | Төлеңіз
+Explain what you want, compare two offers and choose one. | Объяснить, чего вы хотите, сравнить два предложения и выбрать одно. | Не қалайтыныңызды түсіндіріп, екі ұсынысты салыстырып, біреуін таңдау.
+You want to book a family holiday by the sea. | Вы хотите забронировать семейный отдых у моря. | Сіз теңіз жағасында отбасылық демалыс брондағыңыз келеді.
+Say where and when you want to go | Скажите, куда и когда хотите поехать | Қайда және қашан барғыңыз келетінін айтыңыз
+Say who is travelling | Скажите, кто едет | Кім баратынын айтыңыз
+Compare the two offers | Сравните два предложения | Екі ұсынысты салыстырыңыз
+Make a decision | Примите решение | Шешім қабылдаңыз
+You arrive in the UK for a two-week English course and talk to a border officer. | Вы прилетели в Великобританию на двухнедельный курс английского и говорите с пограничником. | Сіз Ұлыбританияға екі апталық ағылшын курсына келіп, шекарашымен сөйлесіп тұрсыз.
+Explain the purpose of your visit | Объясните цель визита | Сапарыңыздың мақсатын түсіндіріңіз
+Say how long you are staying | Скажите, на сколько вы приехали | Қанша уақытқа келгеніңізді айтыңыз
+Say where you are staying | Скажите, где вы остановились | Қайда тұратыныңызды айтыңыз
+Confirm that you have a return ticket | Подтвердите, что у вас есть обратный билет | Қайтар билетіңіз бар екенін растаңыз
+Book a table for the right day, time and number of people. | Забронировать столик на нужный день, время и число гостей. | Керек күнге, уақытқа және адам санына үстел брондау.
+You phone a restaurant to book a table for a birthday dinner. | Вы звоните в ресторан, чтобы заказать столик на день рождения. | Туған күнге үстел брондау үшін мейрамханаға қоңырау шалдыңыз.
+Say you want to book a table | Скажите, что хотите заказать столик | Үстел брондағыңыз келетінін айтыңыз
+Give the day and time | Назовите день и время | Күні мен уақытын айтыңыз
+Say how many people | Скажите, сколько будет гостей | Неше адам болатынын айтыңыз
+Make a special request | Попросите о чём-то особенном | Ерекше өтініш айтыңыз
+Return the shoes and get an exchange or a refund. | Вернуть обувь и получить обмен или деньги. | Аяқкиімді қайтарып, ауыстыру не ақшаны алу.
+The shoes you bought last week are too small. You take them back to the shop. | Обувь, которую вы купили на прошлой неделе, мала. Вы несёте её обратно в магазин. | Өткен аптада алған аяқкиіміңіз кішкентай болып шықты. Оны дүкенге қайтарып апардыңыз.
+Say you want to return something | Скажите, что хотите вернуть товар | Тауарды қайтарғыңыз келетінін айтыңыз
+Explain the problem | Объясните проблему | Мәселені түсіндіріңіз
+Choose an exchange or a refund | Выберите обмен или возврат денег | Ауыстыруды не ақшаны қайтаруды таңдаңыз
+Explain why you were absent and find out what to do. | Объяснить, почему вас не было, и узнать, что делать. | Неге болмағаныңызды түсіндіріп, не істеу керегін білу.
+You missed a lesson and talk to your teacher about the homework. | Вы пропустили урок и говорите с учителем о домашнем задании. | Сіз сабақты жіберіп алып, мұғаліммен үй тапсырмасы туралы сөйлесіп тұрсыз.
+Explain why you were absent | Объясните, почему вас не было | Неге болмағаныңызды түсіндіріңіз
+Ask what you missed | Спросите, что вы пропустили | Не жіберіп алғаныңызды сұраңыз
+Ask about the deadline | Спросите о сроке сдачи | Тапсыру мерзімін сұраңыз
+Thank the teacher politely | Вежливо поблагодарите учителя | Мұғалімге сыпайы алғыс айтыңыз
+Introduce yourself, find two things in common and make a plan. | Представиться, найти две общие темы и договориться о плане. | Танысып, екі ортақ нәрсе тауып, жоспар құру.
+You meet another student at an international summer camp. | Вы знакомитесь с другим учеником в международном летнем лагере. | Халықаралық жазғы лагерьде басқа оқушымен танысасыз.
+Introduce yourself and your country | Расскажите о себе и своей стране | Өзіңіз бен еліңізді таныстырыңыз
+Talk about your hobbies | Расскажите о своих увлечениях | Хоббиіңіз туралы айтыңыз
+Ask the other person a question | Задайте вопрос собеседнику | Әңгімелесушіге сұрақ қойыңыз
+Suggest doing something together | Предложите что-нибудь сделать вместе | Бірге бірдеңе істеуді ұсыныңыз
+/θ/ and /ð/ (think, this) | /θ/ и /ð/ (think, this) | /θ/ және /ð/ (think, this)
+Put the tip of your tongue lightly between your teeth and blow air. It is not /s/, /t/, /z/ or /d/. | Слегка просуньте кончик языка между зубами и выдохните. Это не /s/, /t/, /z/ и не /d/. | Тіл ұшын тіс арасына сәл қойып, ауа шығарыңыз. Бұл /s/, /t/, /z/ не /d/ емес.
+/w/ and /v/ (wine, vine) | /w/ и /v/ (wine, vine) | /w/ және /v/ (wine, vine)
+For /w/ round your lips and do not touch your teeth. For /v/ the top teeth touch the lower lip. | Для /w/ округлите губы, не касаясь зубов. Для /v/ верхние зубы касаются нижней губы. | /w/ үшін ерінді дөңгелетіп, тіске тигізбеңіз. /v/ үшін жоғарғы тіс астыңғы ерінге тиеді.
+/ɪ/ and /iː/ (ship, sheep) | /ɪ/ и /iː/ (ship, sheep) | /ɪ/ және /iː/ (ship, sheep)
+/iː/ is long and tense, with a smile; /ɪ/ is short and relaxed. | /iː/ — долгий и напряжённый, как с улыбкой; /ɪ/ — короткий и расслабленный. | /iː/ — созылыңқы, күлімсірегендей; /ɪ/ — қысқа әрі босаң.
+/æ/ and /e/ (bad, bed) | /æ/ и /e/ (bad, bed) | /æ/ және /e/ (bad, bed)
+For /æ/ open your mouth wider and lower your jaw. | Для /æ/ откройте рот шире и опустите челюсть. | /æ/ үшін ауызды кеңірек ашып, жақты түсіріңіз.
+/h/ (hat, hello) | Звук /h/ (hat, hello) | /h/ дыбысы (hat, hello)
+English /h/ is only breath, much softer than the Russian or Kazakh х. | Английский /h/ — это просто выдох, намного мягче русского или казахского «х». | Ағылшынша /h/ — жай ғана дем, орыс не қазақ тіліндегі «х»-дан әлдеқайда жұмсақ.
+/ŋ/ (sing, thing) | Звук /ŋ/ (sing, thing) | /ŋ/ дыбысы (sing, thing)
+Do not add a /g/ at the end: the back of the tongue touches the soft palate and the air goes through the nose. | Не добавляйте /g/ в конце: задняя часть языка касается мягкого нёба, воздух идёт через нос. | Соңына /g/ қоспаңыз: тілдің түбі жұмсақ таңдайға тиіп, ауа мұрыннан шығады (қазақша «ң» сияқты).
+Consonant clusters (street, months) | Сочетания согласных (street, months) | Дауыссыздар тіркесі (street, months)
+Do not add a vowel between the consonants: "street", not "sutreet". | Не вставляйте гласный между согласными: “street”, а не “sutreet”. | Дауыссыздар арасына дауысты қоспаңыз: “street”, “sutreet” емес.
+Weak forms and the schwa /ə/ | Слабые формы и звук /ə/ | Әлсіз формалар және /ə/ дыбысы
+Small words like "to", "of", "a", "and" are usually weak: /tə/, /əv/, /ə/, /ən/. | Короткие слова “to”, “of”, “a”, “and” обычно безударные: /tə/, /əv/, /ə/, /ən/. | “To”, “of”, “a”, “and” сияқты қысқа сөздер әдетте екпінсіз: /tə/, /əv/, /ə/, /ən/.
+Word stress (PHOtograph, phoTOgrapher) | Ударение в слове (PHOtograph, phoTOgrapher) | Сөз екпіні (PHOtograph, phoTOgrapher)
+Make the stressed syllable longer, louder and higher; reduce the others. | Ударный слог произносите длиннее, громче и выше, остальные — слабее. | Екпінді буынды ұзағырақ, қаттырақ және жоғарырақ, қалғанын әлсізірек айтыңыз.
+Intonation in questions and lists | Интонация в вопросах и перечислениях | Сұрақ пен тізбедегі интонация
+Yes/no questions often rise at the end; wh- questions and statements usually fall. In a list, each item rises and the last one falls. | В вопросах «да/нет» голос в конце обычно идёт вверх, в вопросах с wh- и утверждениях — вниз. В перечислении каждый пункт вверх, последний — вниз. | «Иә/жоқ» сұрақтарында дауыс соңында көтеріледі, wh- сұрақтары мен хабарлы сөйлемде түседі. Тізбеде әр сөз көтеріліп, соңғысы түседі.
+Linking and connected speech | Слитная речь | Сөздерді байланыстырып айту
+Join a final consonant to the next vowel: "turn_it_off", "an_apple". | Соединяйте последний согласный со следующим гласным: “turn_it_off”, “an_apple”. | Соңғы дауыссызды келесі дауыстымен қосып айтыңыз: “turn_it_off”, “an_apple”.
+Contrastive stress | Смысловое ударение | Мағыналық екпін
+Stress the word that carries new or contrasting information. | Выделяйте слово с новой или противоположной информацией. | Жаңа не қарама-қарсы мағынасы бар сөзге екпін түсіріңіз.
+Speaking practice saved · +{} XP | Занятие по говорению сохранено · +{} XP | Айтылым сабағы сақталды · +{} XP
+Speaking practice saved | Занятие по говорению сохранено | Айтылым сабағы сақталды
+All Speaking results deleted | Все результаты по говорению удалены | Айтылым бойынша барлық нәтиже жойылды
+Speaking result deleted | Результат по говорению удалён | Айтылым нәтижесі жойылды
+Application rejected | Заявка отклонена | Өтінім қабылданбады
+Application sent to the administrators | Заявка отправлена администраторам | Өтінім әкімшілерге жіберілді
+Avatar removed | Аватар удалён | Аватар жойылды
+Avatar updated | Аватар обновлён | Аватар жаңартылды
+Email confirmed. Welcome to LEVEL UP! | Почта подтверждена. Добро пожаловать в LEVEL UP! | Пошта расталды. LEVEL UP-қа қош келдіңіз!
+Email confirmed. Your teacher application was sent to the administrators | Почта подтверждена. Ваша заявка учителя отправлена администраторам | Пошта расталды. Мұғалімдік өтініміңіз әкімшілерге жіберілді
+Mock Test result saved | Результат пробного теста сохранён | Сынақ тестінің нәтижесі сақталды
+Mock exam result saved | Результат пробного экзамена сохранён | Сынақ емтиханының нәтижесі сақталды
+Topic Test result saved | Результат теста по теме сохранён | Тақырып тестінің нәтижесі сақталды
+Nickname reset | Псевдоним сброшен | Лақап ат бастапқы күйге қайтарылды
+Nickname saved | Псевдоним сохранён | Лақап ат сақталды
+Username saved | Имя пользователя сохранено | Пайдаланушы аты сақталды
+Photo approved | Фото одобрено | Фото мақұлданды
+Photo rejected | Фото отклонено | Фото қабылданбады
+Photo sent to a moderator for review | Фото отправлено модератору на проверку | Фото модераторға тексеруге жіберілді
+Progress restored from your account | Прогресс восстановлен из вашего аккаунта | Прогресс аккаунтыңыздан қалпына келтірілді
+Progress saved. You can return to the test at any time | Прогресс сохранён. К тесту можно вернуться в любой момент | Прогресс сақталды. Тестке кез келген уақытта оралуға болады
+Report sent to moderators | Жалоба отправлена модераторам | Шағым модераторларға жіберілді
+Restriction applied | Ограничение применено | Шектеу қойылды
+Warning issued | Предупреждение вынесено | Ескерту жасалды
+Speaking sent to the teacher. The scale stays at 0 until it is graded | Ответ отправлен учителю. Шкала останется на 0, пока его не оценят | Жауап мұғалімге жіберілді. Бағаланғанша шкала 0 болып тұрады
+Streak freeze purchased | Заморозка серии куплена | Серияны қатыру сатып алынды
+Friend request sent to {} | Запрос в друзья отправлен: {} | Достыққа сұрау жіберілді: {}
+Grade submitted: {}/100 | Оценка отправлена: {}/100 | Баға жіберілді: {}/100
+Needs review · {}% | Нужно повторить · {}% | Қайталау керек · {}%
+Nearly there · {}% | Почти готово · {}% | Аз қалды · {}%
+Mastered · {}% | Освоено · {}% | Меңгерілді · {}%
+Needs review | Нужно повторить | Қайталау керек
+Nearly there | Почти готово | Аз қалды
+Mastered | Освоено | Меңгерілді
+· your level | · ваш уровень | · деңгейіңіз
+Average | Средний балл | Орташа балл
+Last hand-in | Последняя сдача | Соңғы тапсыру
+One long academic passage with matching headings, True / False / Not Given, sentence completion and multiple choice. 13 questions. | Один длинный академический текст: заголовки к абзацам, верно / неверно / не сказано, дополнить предложения и выбор ответа. 13 вопросов. | Бір ұзақ академиялық мәтін: абзацқа тақырып таңдау, дұрыс / бұрыс / айтылмаған, сөйлемді толықтыру және жауап таңдау. 13 сұрақ.
+Two long academic passages: matching headings, matching information, True / False / Not Given, summary completion and inference. Harder than the first reading test. 20 questions. | Два длинных академических текста: заголовки, поиск информации, верно / неверно / не сказано, дополнить пересказ и сделать вывод. Сложнее первого теста по чтению. 20 вопросов. | Екі ұзақ академиялық мәтін: тақырып таңдау, ақпарат табу, дұрыс / бұрыс / айтылмаған, қысқаша мазмұнды толықтыру және қорытынды жасау. Бірінші оқу тестінен қиынырақ. 20 сұрақ.
+Two everyday texts: matching information and True / False / Not Given, then summary completion. 11 questions. | Два бытовых текста: поиск информации, верно / неверно / не сказано, затем дополнить пересказ. 11 вопросов. | Екі күнделікті мәтін: ақпарат табу, дұрыс / бұрыс / айтылмаған, содан кейін қысқаша мазмұнды толықтыру. 11 сұрақ.
+A phone booking (form completion), a short talk (multiple choice) and a discussion between two students (matching and multiple choice). British English voices. 12 questions. | Бронирование по телефону (заполнить форму), короткое выступление (выбор ответа) и разговор двух студентов (соответствия и выбор ответа). Британские голоса. 12 вопросов. | Телефонмен брондау (форма толтыру), қысқа сөз (жауап таңдау) және екі студенттің әңгімесі (сәйкестендіру және жауап таңдау). Британдық дауыстар. 12 сұрақ.
+Four recordings that get harder: a form, a talk with note completion, a tutorial discussion and an academic lecture. British English synthesised voices. 16 questions. | Четыре записи, каждая сложнее: форма, выступление с заметками, обсуждение на занятии и академическая лекция. Синтезированные британские голоса. 16 вопросов. | Біртіндеп қиындайтын төрт жазба: форма, жазбаларды толықтыру, сабақтағы талқылау және академиялық дәріс. Синтезделген британдық дауыстар. 16 сұрақ.
+An argumentative essay of at least 250 words, assessed on four criteria. Automatic estimate only. | Эссе-рассуждение не меньше 250 слов, оценка по четырём критериям. Только автоматическая оценка. | Кемінде 250 сөзден тұратын дәлелді эссе, төрт өлшем бойынша бағаланады. Тек автоматты баға.
+An extended argumentative essay (300+ words) that must evaluate competing arguments, not just list them. Automatic estimate only — the automatic check cannot confirm C2. | Большое эссе-рассуждение (от 300 слов): нужно оценить разные аргументы, а не просто перечислить. Только автоматическая оценка — она не может подтвердить C2. | Үлкен дәлелді эссе (300 сөзден бастап): әртүрлі дәлелдерді тек санап шықпай, бағалау керек. Тек автоматты баға — ол C2 деңгейін растай алмайды.
+A semi-formal letter of at least 150 words with three points to cover. Automatic estimate only. | Полуофициальное письмо не меньше 150 слов по трём пунктам. Только автоматическая оценка. | Үш тармақты қамтитын кемінде 150 сөзден тұратын жартылай ресми хат. Тек автоматты баға.
+Three parts: personal questions, a long turn with one minute to prepare, and a discussion. Record yourself, listen back and use the self-check; a teacher review is optional. | Три части: вопросы о себе, длинный ответ с минутой на подготовку и обсуждение. Запишите себя, послушайте и проверьте по списку; проверка учителем по желанию. | Үш бөлім: өзіңіз туралы сұрақтар, бір минут дайындалатын ұзақ жауап және талқылау. Өзіңізді жазып, тыңдап, тізім бойынша тексеріңіз; мұғалім тексеруі міндетті емес.
+An abstract long turn and a demanding discussion with follow-up questions. Record yourself, listen back and use the self-check; a teacher review is optional. | Длинный ответ на отвлечённую тему и сложное обсуждение с дополнительными вопросами. Запишите себя, послушайте и проверьте по списку; проверка учителем по желанию. | Дерексіз тақырыпқа ұзақ жауап және қосымша сұрақтары бар күрделі талқылау. Өзіңізді жазып, тыңдап, тізім бойынша тексеріңіз; мұғалім тексеруі міндетті емес.
+General Training Reading · Community centre and workplace | Чтение (General Training) · Общественный центр и работа | Оқылым (General Training) · Қоғамдық орталық және жұмыс орны
+Academic and General Training | Academic и General Training | Academic және General Training
+Listening · Three recordings | Аудирование · Три записи | Тыңдалым · Үш жазба
+Listening · Advanced (four parts) | Аудирование · Сложный уровень (четыре части) | Тыңдалым · Күрделі деңгей (төрт бөлім)
+Writing · Academic essay (Task 2 style) | Письмо · Академическое эссе (как Task 2) | Жазылым · Академиялық эссе (Task 2 үлгісінде)
+Writing · Advanced argument (C1–C2) | Письмо · Сложное рассуждение (C1–C2) | Жазылым · Күрделі дәлелдеу (C1–C2)
+Writing · Letter (General Training Task 1 style) | Письмо · Личное письмо (как General Training Task 1) | Жазылым · Хат (General Training Task 1 үлгісінде)
+Speaking · Structured interview | Говорение · Интервью по частям | Айтылым · Бөлімдерге бөлінген сұхбат
+Speaking · Advanced interview (C1–C2) | Говорение · Сложное интервью (C1–C2) | Айтылым · Күрделі сұхбат (C1–C2)
+Students: {} · homework: {} | Учеников: {} · заданий: {} | Оқушылар: {} · тапсырмалар: {}
+`;
+export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE, SPEAKING].join('\n');

@@ -8,16 +8,40 @@ import { missionsDone, words, type Turn } from './analysis';
 export interface PartnerStep { text: string; done?: boolean; phase?: string; prep?: number; speak?: number; card?: { topic: string; points: string[] } }
 const pick = <T,>(a: T[], seed: number) => a[Math.abs(seed) % a.length];
 const STUCK = /\b(i don'?t know|no idea|i can'?t|what\??$|sorry\??$|pardon|repeat|again|не знаю|білмеймін)\b/i;
-const ACK: Record<'A' | 'B' | 'C', string[]> = {
-  A: ['OK.', 'Good.', 'Thank you.', 'Nice.', 'I see.'],
-  B: ['I see.', 'That makes sense.', 'Interesting.', 'Right.', 'Thanks for explaining.'],
-  C: ['That\'s a fair point.', 'Interesting perspective.', 'I see what you mean.', 'That\'s quite a nuanced view.', 'Fair enough.']
+type BandId = 'A' | 'B' | 'C';
+const ACK: Record<BandId, string[]> = {
+  A: ['OK.', 'Good.', 'Thank you.', 'Nice.', 'I see.', 'Great.', 'Oh, really?', 'Good answer.', 'That is interesting.', 'Cool.', 'I understand.', 'Very nice.'],
+  B: ['I see.', 'That makes sense.', 'Interesting.', 'Thanks for explaining.', 'Oh, I didn\'t expect that.', 'Good point.', 'I like that answer.', 'That\'s good to know.', 'I can imagine that.', 'Got it.', 'That\'s a nice example.', 'Fair enough.'],
+  C: ['That\'s a fair point.', 'Interesting perspective.', 'I see what you mean.', 'That\'s quite a nuanced view.', 'Fair enough.', 'I hadn\'t thought of it that way.', 'That\'s worth thinking about.', 'You put that well.', 'I can see the logic in that.', 'That raises an interesting question.', 'Point taken.', 'That\'s a thoughtful answer.']
 };
-const DEEPER: Record<'A' | 'B' | 'C', string[]> = {
-  A: ['Why?', 'Do you like it?', 'Can you tell me more?'],
-  B: ['Why do you think that is?', 'Could you give me an example?', 'How did that make you feel?'],
-  C: ['What would someone who disagrees with you say?', 'Do you think that will change in the future?', 'What are the wider consequences of that?']
+const KIND: Record<BandId, string[]> = {
+  A: ['Oh, that is hard.', 'I am sorry to hear that.'], B: ['That sounds hard.', 'I\'m sorry to hear that.'], C: ['That does sound tough.', 'I\'m sorry it was like that.']
 };
+const HAPPY: Record<BandId, string[]> = {
+  A: ['That is great!', 'That sounds fun!'], B: ['That sounds great!', 'How nice!'], C: ['That sounds wonderful.', 'I can hear your enthusiasm.']
+};
+const DEEPER: Record<BandId, string[]> = {
+  A: ['Why?', 'Can you tell me more?', 'Can you give me an example?'],
+  B: ['Why is that?', 'Could you give me an example?', 'Can you tell me a little more about that?'],
+  C: ['What would someone who disagrees with you say?', 'Do you think that will change in the future?', 'Could you give me a concrete example?']
+};
+/** Takes the next line that was not used in this session; when all were used, the one used longest ago (never the last one). */
+function fresh(list: string[], used: string[], seed: number): string {
+  const free = list.filter(x => !used.includes(x)), x = free.length ? pick(free, seed) : list.reduce((a, b) => (used.lastIndexOf(b) < used.lastIndexOf(a) ? b : a));
+  used.push(x); return x;
+}
+const SAD = /\b(sad|difficult|hard|terrible|awful|boring|tired|angry|afraid|scared|ill|sick|worst|failed|lost|died|problems?|unfortunately|stress\w*)\b/i;
+const GLAD = /\b(love|loved|great|amazing|wonderful|fantastic|happy|fun|exciting|best|won|enjoy|enjoyed)\b/i;
+const NEGATED = /\b(not|never|no|don'?t|doesn'?t|didn'?t|isn'?t|wasn'?t|without)\b/i;
+const YOU = /\b(what|how) about you\b|\band you\s*\??$|\bdo you (like|have|think|play|want)\b[^?]*\?/i;
+/** A question about the very thing the learner named: "I like football because…" → "What do you like most about football?" */
+export function aboutIt(text: string): string | null {
+  const stop = String.raw`(?=\s+(?:because|and|but|so|when|in|on|at|with|after|before|every|very|a lot|too|most|more|since|as|or|if|for|to|of|from|about|than|that|which)\b|\s*[.,!?;]|\s*$)`;
+  const m = new RegExp(String.raw`\bI\s+(?:really\s+|also\s+|usually\s+|often\s+)?(like|love|enjoy|play|went to)\s+((?:the\s+)?[a-z]+(?:\s+[a-z]+)?)` + stop, 'i').exec(text.trim());
+  if (!m || NEGATED.test(text.slice(0, m.index + m[0].length))) return null;
+  const x = m[2].toLowerCase(); if (/^(it|them|this|that|these|those|him|her|you|to|a|an|my|your|his|their|our|very|all|both|not)\b/.test(x)) return null;
+  const v = m[1].toLowerCase(); return v === 'play' ? `How often do you play ${x}?` : v === 'went to' ? `What was the best part of your visit to ${x}?` : `What do you like most about ${x}?`;
+}
 const TOPICS: Record<'A' | 'B' | 'C', { topic: string; qs: string[] }[]> = {
   A: [{ topic: 'Your day', qs: ['What time do you get up?', 'What do you have for breakfast?', 'How do you go to school?', 'What do you do after school?', 'What is your favourite day of the week?'] },
       { topic: 'Family and friends', qs: ['Do you have any brothers or sisters?', 'Who is your best friend?', 'What do you do together?', 'Where does your family live?', 'What do you do at the weekend with your family?'] },
@@ -32,25 +56,38 @@ const TOPICS: Record<'A' | 'B' | 'C', { topic: string; qs: string[] }[]> = {
 /** Partner for free conversation: a topic chain with reactions and follow-ups. */
 export function conversationPartner(level: Cefr, seed = Date.now()) {
   const b = bandOf(level), topic = pick(TOPICS[b], seed), asked = new Set<string>();
-  let q = 0, followed = 0;
+  const used: string[] = []; let q = 0, followed = 0, more = 0, told = false;
   return {
     topic: topic.topic,
     open(): PartnerStep { const t = topic.qs[0]; asked.add(t); q = 1; return { text: `${b === 'A' ? 'Hello!' : 'Hi there!'} Let's talk about ${topic.topic.toLowerCase()}. ${t}` }; },
     next(turns: Turn[], maxTurns = 10): PartnerStep {
-      const last = [...turns].reverse().find(t => t.who === 'me'), n = last ? words(last.text).length : 0;
-      if (turns.filter(t => t.who === 'me').length >= maxTurns || q >= topic.qs.length + 2) return { text: b === 'A' ? 'Thank you! That was great. Goodbye!' : 'Thanks, I really enjoyed our chat. Let\'s look at your results.', done: true };
-      if (last && STUCK.test(last.text)) return { text: b === 'A' ? `No problem. For example: "I like…" or "I don't like…". ${[...asked].pop()}` : `That's fine, take your time. You could start with "I'm not sure, but I think…". ${[...asked].pop()}` };
-      const ack = pick(ACK[b], seed + q);
-      if (n >= 4 && n < (b === 'A' ? 6 : b === 'B' ? 12 : 18) && followed < 3) { followed++; const d = DEEPER[b].find(x => !asked.has(x)); if (d) { asked.add(d); return { text: `${ack} ${d}` }; } }
-      const nq = topic.qs.find(x => !asked.has(x)); if (!nq) return { text: 'Thanks, I really enjoyed our chat.', done: true };
-      asked.add(nq); q++; return { text: `${ack} ${nq}` };
+      const last = [...turns].reverse().find(t => t.who === 'me'), text = last ? last.text : '', n = words(text).length;
+      const nq = topic.qs.find(x => !asked.has(x));
+      if (turns.filter(t => t.who === 'me').length >= maxTurns) return { text: b === 'A' ? 'Thank you! That was great. Goodbye!' : 'Thanks, I really enjoyed our chat. Let\'s look at your results.', done: true };
+      if (last && STUCK.test(text)) return { text: b === 'A' ? `No problem. For example: "I like…" or "I don't like…". ${[...asked].pop()}` : `That's fine, take your time. You could start with "I'm not sure, but I think…". ${[...asked].pop()}` };
+      const ask = (x: string) => { asked.add(x); return x; };
+      if (YOU.test(text) && !told && nq) { told = true; q++; return { text: `${b === 'A' ? 'I am a practice program, so I have no stories. I want to hear about you!' : 'I\'m only a practice partner, a program, so your story is more interesting!'} ${ask(nq)}` }; }
+      // the reaction fits the answer: kind about a problem, glad about good news, neutral otherwise
+      const mood = SAD.test(text) && !NEGATED.test(text) ? KIND[b] : GLAD.test(text) && !NEGATED.test(text) ? HAPPY[b] : null;
+      const react = () => (mood && mood.some(x => !used.includes(x)) ? fresh(mood, used, seed) : fresh(ACK[b], used, seed + q + followed));
+      const it = aboutIt(text);
+      if (it && !asked.has(it) && followed < 3) { followed++; return { text: `${react()} ${ask(it)}` }; }
+      const limit = b === 'A' ? 6 : b === 'B' ? 12 : 18;
+      if (n < 4 && more < 1 && n > 0) { more++; return { text: b === 'A' ? 'Can you say a little more?' : 'Could you say a little more about that?' }; }
+      if (n >= 4 && /\b(went|yesterday|last (?:week|month|year|summer|winter|weekend))\b/i.test(text) && !/\bit was\b/i.test(text) && followed < 3 && !asked.has('How was it?')) { followed++; return { text: `${react()} ${ask('How was it?')}` }; }
+      if (n >= 4 && n < limit && followed < 3) {
+        const d = DEEPER[b].find(x => !asked.has(x) && !(/^why/i.test(x) && /\b(because|since|so that)\b/i.test(text)));
+        if (d) { followed++; return { text: `${react()} ${ask(d)}` }; }
+      }
+      if (!nq) return { text: b === 'A' ? 'Thank you! That was a good talk. Goodbye!' : 'Thanks, I really enjoyed our chat. Let\'s look at your results.', done: true };
+      q++; return { text: `${react()} ${ask(nq)}` };
     }
   };
 }
 
 /** Partner for a real-life situation: plays the AI role and walks through the missions in a natural order. */
 export function situationPartner(sc: Scenario, level: Cefr) {
-  const easy = bandOf(level) === 'A', asked = new Set<string>(); let helped = 0;
+  const easy = bandOf(level) === 'A', asked = new Set<string>(), used: string[] = []; let helped = 0;
   return {
     open(): PartnerStep { return { text: easy && sc.openerEasy ? sc.openerEasy : sc.opener }; },
     next(turns: Turn[]): PartnerStep {
@@ -62,7 +99,7 @@ export function situationPartner(sc: Scenario, level: Cefr) {
         return { text: `${easy ? 'No problem.' : 'Take your time.'} You could say: "${sc.phrases[idx] || sc.phrases[0]}"` };
       }
       const m = left.find(x => !asked.has(x.id)) || left[0]; asked.add(m.id);
-      return { text: `${pick(ACK[bandOf(level)], turns.length)} ${easy && m.askEasy ? m.askEasy : m.ask}` };
+      return { text: `${fresh(ACK[bandOf(level)], used, turns.length)} ${easy && m.askEasy ? m.askEasy : m.ask}` };
     }
   };
 }

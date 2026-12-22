@@ -31,11 +31,11 @@ ok('the studio says which voice is used: ElevenLabs Alice, the same in every mod
 const v = () => pg.evaluate(() => ({ plays: window.__plays, robot: window.__robot, ended: window.__ended, err: window.__err || null, note: document.querySelector('.sp-note')?.textContent || null }));
 const lines = () => pg.locator('.sp-line.ai p').allInnerTexts();
 
-// 1. AI Conversation, several replies in a row
-await pg.getByRole('button', { name: /AI Conversation/ }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click();
+// 1. Conversation, several replies in a row
+await pg.getByRole('button', { name: /^Conversation/ }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click();
 await pg.locator('.sp-line.ai').first().waitFor();
 await pg.waitForFunction(() => window.__ended >= 1, null, { timeout: 15000 }).catch(() => undefined);
-let s = await v(); ok('1. AI Conversation: the opener is played by the studio voice to the end (streamed MP3)', s.plays >= 1 && s.ended >= 1, s);
+let s = await v(); ok('1. Conversation: the opener is played by the studio voice to the end (streamed MP3)', s.plays >= 1 && s.ended >= 1, s);
 ok('   the text sent to the voice is EXACTLY the line on the screen, and only the text and pace are sent (no voice or model choice)', texts[0] && texts[0].text === (await lines())[0] && texts[0].keys === 'op,rate,text', [texts[0], (await lines())[0]]);
 await pg.waitForFunction(() => /Listening/.test(document.querySelector('.sp-state')?.textContent || ''), null, { timeout: 15000 }).catch(() => undefined); const st1 = await pg.locator('.sp-state').first().innerText(); ok('   the status returns to Listening after the line', /Listening/.test(st1), [st1, await v()]);
 for (const a of ['I like watching films in English because it helps me.', 'Yesterday I watched a documentary about space.', 'I think I will study more next year.']) {

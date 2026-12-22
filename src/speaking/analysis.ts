@@ -67,7 +67,11 @@ export function lexicalProfile(ws: string[]) {
 const SPOKEN_SKIP = new Set(['capital', 'i-small', 'proper', 'spelling', 'twice']); // writing conventions, and "twice" is a repetition
 export function grammarIn(turns: Turn[]) {
   const out: { said: string; better?: string; why: string; rule: string }[] = [];
-  for (const t of turns) for (const f of findErrors(t.text)) if (!SPOKEN_SKIP.has(f.rule)) out.push({ said: sentenceAround(t.text, f.at), better: f.fix ? replaceAt(sentenceAround(t.text, f.at), f.found, f.fix) : undefined, why: f.why, rule: f.rule });
+  for (const t of turns) {
+    const all = findErrors(t.text).filter(f => !SPOKEN_SKIP.has(f.rule)).map(f => ({ f, said: sentenceAround(t.text, f.at) }));
+    // the corrected sentence has EVERY correction in it, so it never shows a second mistake as an example of good English
+    for (const { f, said } of all) { const better = all.filter(x => x.said === said && x.f.fix).reduce((s, x) => replaceAt(s, x.f.found, x.f.fix as string), said); out.push({ said, better: better !== said ? better : undefined, why: f.why, rule: f.rule }); }
+  }
   return out.filter((x, i, a) => a.findIndex(y => y.said === x.said && y.rule === x.rule) === i);
 }
 function sentenceAround(text: string, at: number) {
@@ -123,7 +127,7 @@ export function mergePron(list: PronResult[]): PronResult | null {
 }
 /** Intelligibility first: how many words a listener can recognise. Fine phoneme accuracy counts less, so an accent alone does not lower the score. */
 export function pronunciationScore(p: PronResult | null): Score {
-  if (!p) return { value: null, source: 'none', note: 'Not measured: the pronunciation service is off. Pronunciation is never judged from the text.' };
+  if (!p) return { value: null, source: 'none', note: 'Not measured yet. Pronunciation is never judged from the text.' };
   const scored = p.words.filter(w => w.accuracy !== null);
   const clear = scored.length ? scored.filter(w => (w.accuracy as number) >= 50 && w.error !== 'Omission').length / scored.length : null;
   const intel = clear === null ? null : clear * 100;
@@ -161,11 +165,11 @@ export function fluencyScore(a: AudioStats | null, lang: LanguageResult, p: Pron
     s += wpm >= 150 ? 6 : wpm >= 110 ? 12 : wpm >= 80 ? 4 : wpm ? -10 : 0;
     s -= Math.min(25, longPm * 6);
     s += a.speechRatio >= 0.75 ? 6 : a.speechRatio >= 0.6 ? 0 : -8;
-    parts.push(`${wpm ? `${wpm} words per minute, ` : ''}${a.longPauses} pause${a.longPauses === 1 ? '' : 's'} over 1 s (longest ${a.longestPause.toFixed(1)} s)`);
+    parts.push(`${wpm ? `${wpm} words per minute; ` : ''}pauses over 1 s: ${a.longPauses} (longest ${a.longestPause.toFixed(1)} s)`);
   } else parts.push('no audio timing (typed answers or the recording was too short)');
   const d = lang.dis, per100 = lang.words ? 100 / lang.words : 0;
   s -= Math.min(12, (d.fillers + d.reps) * per100 * 2);
-  if (d.fillers || d.reps || d.selfCorr) parts.push(`${d.fillers} filler${d.fillers === 1 ? '' : 's'}, ${d.reps} repetition${d.reps === 1 ? '' : 's'}, ${d.selfCorr} self-correction${d.selfCorr === 1 ? '' : 's'} (speech recognition may drop some of them)`);
+  if (d.fillers || d.reps || d.selfCorr) parts.push(`fillers: ${d.fillers}, repetitions: ${d.reps}, self-corrections: ${d.selfCorr} (speech recognition may drop some of them)`);
   if (p && p.scores.fluency !== null) { s = s * 0.5 + p.scores.fluency * 0.5; parts.push(`service fluency ${p.scores.fluency}`); }
   s += Math.min(6, lang.linkers.length * 1.5);
   return { value: a || p ? Math.round(clamp(s)) : (lang.words >= 30 ? Math.round(clamp(s - 10)) : null), source: p ? 'service' : a ? 'audio' : 'words', note: parts.join('; ') + '. Pauses and repetitions are fluency, not pronunciation.' };
@@ -185,13 +189,13 @@ export function ieltsBands(lang: LanguageResult, flu: Score, pron: Score, turns:
   const pBand = toBand(pron.value);
   const bands: Band[] = [
     { key: 'fc', band: fcBand, why: flu.note, examples: quote(LINKERS).length ? quote(LINKERS) : [] },
-    { key: 'lr', band: lrBand, why: `Word variety ${lang.diversity ? Math.round(lang.diversity * 100) + '%' : '—'}, ${Math.round(lang.lex.highShare * 100)}% of level-listed words are B2 or higher${lang.idioms.length ? `, idiomatic: ${lang.idioms.join(', ')}` : ''}.`, examples: lang.lex.advanced.slice(0, 4) },
-    { key: 'gra', band: graBand, why: `${Math.round(lang.errorFreeShare * 100)}% of longer sentences had no detected mistake; structures used: ${lang.complex.join(', ') || 'mostly simple sentences'}.`, examples: lang.grammar.slice(0, 2).map(g => `“${g.said}” → ${g.better ? `“${g.better}”` : g.why}`) },
+    { key: 'lr', band: lrBand, why: `variety: ${lang.diversity ? Math.round(lang.diversity * 100) + '%' : '—'}; ${Math.round(lang.lex.highShare * 100)}% of level-listed words are B2 or higher${lang.idioms.length ? `; idiomatic: ${lang.idioms.join(', ')}` : ''}.`, examples: lang.lex.advanced.slice(0, 4) },
+    { key: 'gra', band: graBand, why: `${Math.round(lang.errorFreeShare * 100)}% of longer sentences without a detected mistake; structures: ${lang.complex.join(', ') || 'mostly simple sentences'}.`, examples: lang.grammar.slice(0, 2).map(g => `“${g.said}” → ${g.better ? `“${g.better}”` : g.why}`) },
     { key: 'p', band: pBand, why: pron.note, examples: [] }
   ];
   const have = bands.filter(b => b.band !== null) as (Band & { band: number })[];
   const overall = have.length === 4 ? Math.round(have.reduce((a, b) => a + b.band, 0) / 4 * 2) / 2 : null;
-  return { bands, overall, note: overall === null ? 'Overall band not given: at least one criterion could not be measured (usually Pronunciation, which needs the pronunciation service).' : 'Unofficial practice estimate in the IELTS format. It is not an IELTS result and is not endorsed by IELTS.' };
+  return { bands, overall, note: overall === null ? 'Overall band not given: at least one criterion could not be measured (usually Pronunciation, which is not switched on yet).' : 'Unofficial practice estimate in the IELTS format. It is not an IELTS result and is not endorsed by IELTS.' };
 }
 
 // ---------------------------------------------------------------- missions
@@ -217,8 +221,8 @@ export function buildReport(x: { id: string; mode: Report['mode']; title: string
   const lang = analyseLanguage(x.turns, x.audio ? x.audio.speechSeconds : null);
   const pron = pronunciationScore(x.pron), flu = fluencyScore(x.audio, lang, x.pron);
   const enough = lang.words >= 25;
-  const grammar: Score = enough ? { value: Math.round(clamp(30 + lang.errorFreeShare * 55 + lang.complex.length * 4)), source: 'words', note: `${lang.grammar.length} mistake${lang.grammar.length === 1 ? '' : 's'} found by the rule checker; structures: ${lang.complex.join(', ') || 'simple sentences'}.` } : { value: null, source: 'none', note: 'Too few words to judge.' };
-  const vocabulary: Score = enough ? { value: Math.round(clamp(30 + (lang.diversity || 0.5) * 40 + lang.lex.highShare * 100 + lang.idioms.length * 4)), source: 'words', note: `${lang.words} words, variety ${lang.diversity ? Math.round(lang.diversity * 100) + '%' : '—'}.` } : { value: null, source: 'none', note: 'Too few words to judge.' };
+  const grammar: Score = enough ? { value: Math.round(clamp(30 + lang.errorFreeShare * 55 + lang.complex.length * 4)), source: 'words', note: `mistakes found by the automatic check: ${lang.grammar.length}; structures: ${lang.complex.join(', ') || 'simple sentences'}.` } : { value: null, source: 'none', note: 'Too few words to judge.' };
+  const vocabulary: Score = enough ? { value: Math.round(clamp(30 + (lang.diversity || 0.5) * 40 + lang.lex.highShare * 100 + lang.idioms.length * 4)), source: 'words', note: `words: ${lang.words}; variety: ${lang.diversity ? Math.round(lang.diversity * 100) + '%' : '—'}.` } : { value: null, source: 'none', note: 'Too few words to judge.' };
   const coherence: Score = x.ai && typeof x.ai.coherence === 'number' ? { value: Math.round(clamp(x.ai.coherence)), source: 'ai', note: 'AI estimate of how well your ideas were connected.' }
     : enough ? { value: Math.round(clamp(45 + lang.linkers.length * 7 + Math.min(20, lang.meanTurn))), source: 'words', note: `Linking words used: ${lang.linkers.slice(0, 6).join(', ') || 'none'}.` } : { value: null, source: 'none', note: 'Too few words to judge.' };
   const missions = x.scenario ? missionsDone(x.scenario, x.turns) : undefined;
@@ -237,13 +241,13 @@ export function buildReport(x: { id: string; mode: Report['mode']; title: string
   if (lang.meanTurn >= 15) didWell.push('Your answers were developed, not just one or two words.');
   if (!didWell.length && lang.turns) didWell.push('You kept the conversation going in English. That is the first step.');
   const betterWays: { said: string; better: string }[] = [];
-  for (const g of lang.grammar) if (g.better && betterWays.length < 4) betterWays.push({ said: g.said, better: g.better });
+  for (const g of lang.grammar) if (g.better && betterWays.length < 4 && !betterWays.some(b => b.said === g.said)) betterWays.push({ said: g.said, better: g.better });
   const mine = x.turns.filter(t => t.who === 'me').map(t => t.text).join(' ');
   const vocabulary2: string[] = [];
   for (const [re, alt, min] of UPGRADES) if (re.test(mine) && CEFR.indexOf(x.level) >= CEFR.indexOf(min) && vocabulary2.length < 4) vocabulary2.push(`Instead of “${(mine.match(re) || [''])[0].slice(0, 40)}”: ${alt}`);
   if (x.scenario) for (const ph of x.scenario.phrases) if (!mine.toLowerCase().includes(ph.toLowerCase().slice(0, 12)) && vocabulary2.length < 7) vocabulary2.push(ph);
   const next: string[] = [];
-  if (lang.grammar.length) next.push(`Grammar: ${Array.from(new Set(lang.grammar.map(g => g.why))).slice(0, 2).join(' ')}`);
+  if (lang.grammar.length) next.push(`Grammar: ${lang.grammar[0].why}`);
   if (x.audio && x.audio.longPauses >= 2) next.push('Fluency: prepare two or three starter phrases (“That’s a good question…”, “Let me think…”) to fill a pause in English.');
   if (lang.meanTurn < 12 && lang.turns) next.push('Develop each answer: give a reason and an example (“because…, for example…”).');
   if (missions) for (const m of missions.filter(m => !m.done).slice(0, 2)) next.push(`Mission to repeat: ${m.text}.`);
@@ -251,7 +255,7 @@ export function buildReport(x: { id: string; mode: Report['mode']; title: string
   if (practice.length) next.push(`Pronunciation: practise ${practice.slice(0, 3).map(p => `“${p.word}”`).join(', ')} in Pronunciation & Fluency.`);
   if (!next.length) next.push(`Try a harder task at ${CEFR[Math.min(5, CEFR.indexOf(x.level) + 1)]}.`);
   const limits: string[] = [];
-  if (!x.pron) limits.push('Pronunciation was not measured: the pronunciation service is switched off on this server. Timing measures come from your recording; sounds and stress need the service.');
+  if (!x.pron) limits.push('Pronunciation was not measured: this feature is not switched on yet. Pace and pauses come from your recording; sounds and stress are not scored.');
   if (x.pron && !x.pron.scores.prosody) limits.push('Intonation (prosody) is measured by the service only with the American (en-US) model.');
   if (lang.cefr.confidence === 'low') limits.push('The CEFR estimate is uncertain: speak for longer for a more reliable estimate.');
   if (x.turns.some(t => t.typed)) limits.push('Some answers were typed: they count for language, not for fluency or pronunciation.');

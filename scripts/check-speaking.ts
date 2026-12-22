@@ -68,6 +68,20 @@ for (const a of ['I like it a lot.', 'Because it is useful for my future and I c
 ok('conversation partner never repeats a line', !dup, [...asked]);
 ok('it helps when the learner is stuck', [...asked].some(x => /take your time|not sure/i.test(x)));
 ok('it follows up a short answer with a deeper question', [...asked].some(x => /why|example|feel/i.test(x)));
+// 2026-12-22: the partner must not sound like a loop ("Right." after every answer)
+const ANSWERS = ['I like football because it is fun.', 'Yes.', 'I play with my friends after school.', 'It was very difficult for me.', 'I went to the mountains with my family last summer.', 'Sometimes, but not very often.', 'I enjoy music and I play the guitar.', 'My favourite subject is maths.', 'What about you?', 'I want to be a doctor because I like to help people.'];
+const talk = (level: any, seed: number) => { const c = conversationPartner(level, seed), h: Turn[] = [ai(c.open().text)]; for (const a of ANSWERS) { h.push(me(a)); const s = c.next(h); h.push(ai(s.text)); if (s.done) break; } return h.filter(x => x.who === 'ai').map(x => x.text); };
+for (const lv of ['A1', 'B1', 'C1']) for (let seed = 0; seed < 12; seed++) {
+  const said = talk(lv, seed), first = said.map(x => x.split(/(?<=[.!?])\s/)[0]);
+  ok(`${lv}/${seed}: no reaction is repeated in one session`, new Set(first).size === first.length, first);
+  ok(`${lv}/${seed}: no question is repeated`, new Set(said.map(x => x.split(/(?<=[.!?])\s/).pop())).size === said.length, said);
+}
+{ const c = conversationPartner('B1', 4), h: Turn[] = [ai(c.open().text)]; const say = (x: string) => { h.push(me(x)); const s = c.next(h); h.push(ai(s.text)); return s.text; };
+  ok('it reacts to what was said', /football/i.test(say('I love football because it is fun.')));
+  ok('it answers "What about you?" honestly', /practice partner|program/i.test(say('What about you?')));
+  ok('it is kind about a problem', /hard|sorry|difficult|tough/i.test(say('It was very difficult and I was sad.'))); }
+{ const situ = SCENARIOS.find(s => s.id === 'airport')!, c = situationPartner(situ, 'B1'), h: Turn[] = [ai(c.open().text)]; const f: string[] = []; for (let i = 0; i < 6; i++) { h.push(me('Well, I am not completely sure about that yet.')); const s = c.next(h); h.push(ai(s.text)); if (s.done) break; f.push(s.text); }
+  ok('situations: neighbouring reactions differ', f.every((x, i) => !i || x.split(/[.!]/)[0] !== f[i - 1].split(/[.!]/)[0]), f); }
 const a1 = conversationPartner('A1', 1).open().text, c1 = conversationPartner('C1', 1).open().text;
 ok('A1 and C1 partners speak differently', a1 !== c1 && a1.split(' ').length <= 16, [a1, c1]);
 const sc = SCENARIOS.find(s => s.id === 'airport')!, sp = situationPartner(sc, 'B1'), st: Turn[] = [ai(sp.open().text)];
@@ -92,6 +106,7 @@ const C1 = [me('Although many people believe that technology isolates us, I woul
 const la = analyseLanguage(A2, null), lc = analyseLanguage(C1, 40);
 ok('simple answers → A-level estimate, advanced answers → B2 or higher', la.cefr.level <= 'A2' && lc.cefr.level >= 'B2', [la.cefr, lc.cefr]);
 ok('grammar mistakes found in speech ("He like" → "He likes")', la.grammar.some(g => /likes/.test(g.better || '')), la.grammar);
+ok('two mistakes in one sentence: the corrected sentence has both corrections and no doubled word', analyseLanguage([me('Yesterday I go to school and she can to swim.')], null).grammar.every(g => g.better === 'Yesterday I went to school and she can swim.'));
 ok('writing conventions (capital letters) are not counted in speech', !la.grammar.some(g => ['capital', 'i-small', 'spelling'].includes(g.rule)));
 ok('complex structures recognised (contrast clause, relative clause, conditional, modal)', ['contrast or condition clause', 'relative clause', 'conditional', 'modal verb'].every(x => lc.complex.includes(x)), lc.complex);
 ok('words per minute from the audio time', lc.wpm !== null && lc.wpm > 50, lc.wpm);

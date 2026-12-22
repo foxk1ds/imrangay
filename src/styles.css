@@ -1301,8 +1301,8 @@ button.home-mini:hover { border-color: var(--accent-t); }
 .home-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: .8125rem; font-weight: 600; color: var(--ink); }
 .home-soon { display: inline-block; margin-top: 10px; font-size: .75rem; font-weight: 600; color: var(--muted); }
 .card.home-library { position: relative; overflow: hidden;
-  background: url('/images/library-books.jpg') right center / auto 100% no-repeat, color-mix(in srgb, var(--panel-bg) 92%, transparent); }
-.card.home-library > span { position: relative; z-index: 1; max-width: 60%; }
+  background: linear-gradient(90deg, #E1EEF3 0 64%, rgba(225, 238, 243, 0) 88%), url('/images/library-books.jpg') right center / auto 100% no-repeat, color-mix(in srgb, var(--panel-bg) 92%, transparent); }
+.card.home-library > span { position: relative; z-index: 1; max-width: 58%; }
 .home-row { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; }
 .home-stats { display: flex; flex-direction: column; gap: 12px; padding-left: 18px; border-left: 1px solid var(--line); }
 .home-stats > span { display: flex; align-items: center; gap: 10px; }
@@ -1525,9 +1525,9 @@ button.lb-row:hover { background: var(--surface2); }
 
 /* Topic course and level Mock Tests */
 .topic-row { width: 100%; text-align: left; cursor: pointer; }
-.topic-row:hover { border-color: var(--coral, #F07868); }
+.topic-row:hover { border-color: var(--coral, #F5B301); }
 .order-line { display: flex; flex-wrap: wrap; gap: 6px; min-height: 42px; padding: 6px; border: 1px dashed var(--line, rgba(0,0,0,.2)); border-radius: 10px; align-items: center; }
-.card-hl { border-color: var(--coral, #F07868); }
+.card-hl { border-color: var(--coral, #F5B301); }
 @media (max-width: 767px) { .mock-head { top: 62px; } }
 
 /* Authentic listening: YouTube's official player at 16:9 */
@@ -1606,7 +1606,7 @@ button.lb-row:hover { background: var(--surface2); }
 .hintbox .linkbtn { color: color-mix(in srgb, var(--accent-t) 78%, var(--ink)); }
 /* sidebar (desktop): light text on navy */
 .sidebar .lang-select, nav .lang-select { margin: 6px 0 0 12px; background: transparent; color: #f4efe2; border-color: rgba(244, 239, 226, .35); }
-nav .lang-select option { color: #14213d; }
+nav .lang-select option { color: #0C2A38; }
 
 /* Google and Apple: waiting card on the sign-in page */
 .oauth-wait { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 36px 24px; }

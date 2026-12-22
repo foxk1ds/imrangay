@@ -24,4 +24,4 @@ export function step(m: Machine, e: Ev): Machine {
     default: return m;
   }
 }
-export const LABEL: Record<Phase, string> = { ready: 'Ready', listening: 'Listening', thinking: 'Thinking', speaking: 'Speaking', processing: 'Processing', completed: 'Completed', error: 'Error' };
+export const LABEL: Record<Phase, string> = { ready: 'Ready', listening: 'Listening now', thinking: 'Thinking', speaking: 'Partner is speaking', processing: 'Processing', completed: 'Completed', error: 'Error' };
