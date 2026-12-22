@@ -8,8 +8,8 @@
 //     SUPPORT_FROM_EMAIL    sender on a domain verified in Resend
 //   Without them the function answers 503 not_configured and the request still waits in Administration.
 import { verifyClerkClaims } from './assistant.js';
+import { databaseUrl } from './_db.js';
 
-const DB_URL = (process.env.VITE_SUPABASE_URL || 'https://psoqccybdsclqxgfexle.supabase.co').replace(/\/$/, '');
 const DB_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_h8A1j4dX2luf3Vq352NxBg_1l6cy8SD'; // public key
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIMIT = 5, hits = new Map(), sent = new Set(); // sent: request numbers already announced by this instance
@@ -28,7 +28,8 @@ export default async function handler(req, res) {
   const auth = String(req.headers.authorization || ''), token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   const claims = token ? await verifyClerkClaims(token, origin).catch(() => null) : null;
   if (!claims) return res.status(401).json({ error: 'sign_in' });
-  if (!configured()) return res.status(503).json({ error: 'not_configured' });
+  const DB_URL = databaseUrl();
+  if (!configured() || !DB_URL) return res.status(503).json({ error: 'not_configured' });
   let body = req.body; if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   const id = String((body && body.id) || '');
   if (!UUID.test(id)) return res.status(400).json({ error: 'id' });

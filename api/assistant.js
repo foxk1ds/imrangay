@@ -7,6 +7,7 @@ import { createPublicKey, verify as verifySig } from 'node:crypto';
 import { SYSTEM, PROJECT_RULES, REDIRECT, classify, isProject, cleanLevel, levelNote, cyrillicShare, finishReply, splitHtml, TEACHER_MODE, LIMITED_RULES, leaksRules } from './_tutor.js';
 import { PROVIDERS, chain, callProvider } from './_providers.js';
 import { STUDENT_MODE, helpKind, scrub, needsPerson, HELP_TEXT, unsuitable, ADULT_TEXT } from './_student.js';
+import { databaseUrl } from './_db.js';
 
 const DEFAULT_PK = 'pk_test_d2FybS1yYXktNzUzOC5jbGVyay5hY2NvdW50cy5kZXYk'; // same public key as src/clerk.ts
 const MAX_MSGS = 10, MAX_CHARS = 1500, MAX_TOTAL = 8000;
@@ -62,10 +63,10 @@ export const AI_ROLES = ['Teacher', 'Admin'];
 const studentsOn = list => (process.env.AI_STUDENTS ? process.env.AI_STUDENTS === 'on' : process.env.VERCEL_ENV === 'preview') && list.length > 0 && list.every(n => PROVIDERS[n].minors);
 
 // ---------- limits and homework rules kept in the database (migration 8), asked with the user's own session ----------
-const DB_URL = (process.env.VITE_SUPABASE_URL || 'https://psoqccybdsclqxgfexle.supabase.co').replace(/\/$/, '');
 const DB_KEY = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_h8A1j4dX2luf3Vq352NxBg_1l6cy8SD'; // public key, same as src/cloud.ts
 /** → the function's answer; undefined when migration 8 is not installed. Throws on any other problem. */
 export async function db(fn, args, token) {
+  const DB_URL = databaseUrl(); if (!DB_URL) return undefined;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
   try {
     const r = await fetch(`${DB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: DB_KEY, authorization: 'Bearer ' + token }, body: JSON.stringify(args), signal: ctl.signal });

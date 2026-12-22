@@ -13,7 +13,11 @@ const env = ((import.meta as any).env || {}) as Record<string, string | undefine
 // Env variables override them; set VITE_SUPABASE_URL to "off" to run without the database.
 const DEFAULT_URL = 'https://psoqccybdsclqxgfexle.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_h8A1j4dX2luf3Vq352NxBg_1l6cy8SD';
-const ENV_URL = String(env.VITE_SUPABASE_URL || '');
+// A Preview deployment (team address "…-projects.vercel.app") must never write to the live school database. It runs without a
+// database unless its own test project is set in VITE_SUPABASE_URL; the live address is refused there even if it is set.
+export const isPreviewHost = (host: string) => /-projects\.vercel\.app$/i.test(host);
+export const databaseUrl = (url: string, host: string) => isPreviewHost(host) && (!url || url.replace(/\/$/, '') === DEFAULT_URL) ? 'off' : url;
+const ENV_URL = databaseUrl(String(env.VITE_SUPABASE_URL || ''), typeof location === 'undefined' ? '' : location.hostname);
 export const SUPABASE_URL = ENV_URL === 'off' ? '' : ENV_URL || DEFAULT_URL;
 export const SUPABASE_KEY = ENV_URL === 'off' ? '' : String(env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY || (ENV_URL ? '' : DEFAULT_KEY));
 // a service-role key must never reach the browser: refuse to start if one is configured by mistake

@@ -233,10 +233,10 @@ dbSays.ai_mode = 'no_consent'; r = await asStudent('Explain Present Perfect'); c
 dbSays.ai_mode = 'off'; r = await asStudent('Explain Present Perfect'); check('switched off by the administrator', r.code === 403 && r.json.error === 'students_off' && r.calls.length === 0);
 dbSays.ai_mode = 'allowed'; delete process.env.AI_STUDENTS;
 r = await asStudent('Explain Present Perfect'); check('live site: off until AI_STUDENTS=on', r.code === 403 && r.json.error === 'teachers_only');
-process.env.VERCEL_ENV = 'preview'; r = await asStudent('Explain Present Perfect'); check('Preview: on by default', r.code === 200 && r.calls.length === 1);
+process.env.VERCEL_ENV = 'preview'; process.env.VITE_SUPABASE_URL = 'https://test-project.supabase.co'; r = await asStudent('Explain Present Perfect'); check('Preview: on by default', r.code === 200 && r.calls.length === 1);
 process.env.AI_STUDENTS = 'off'; r = await asStudent('Explain Present Perfect'); check('Preview: can be switched off', r.code === 403); delete process.env.AI_STUDENTS;
 process.env.AI_PROVIDER = 'gemini'; r = await asStudent('Explain Present Perfect'); check('Preview with Gemini: students stay out (18+ terms)', r.code === 403 && r.json.error === 'teachers_only' && r.calls.length === 0);
-delete process.env.VERCEL_ENV; r = await ask('Check this essay. Student: pat@mail.kz'); check('a teacher\'s text is cleaned of contacts too', r.calls.length === 1 && !/pat@/.test(JSON.stringify(r.calls[0])));
+delete process.env.VERCEL_ENV; delete process.env.VITE_SUPABASE_URL; r = await ask('Check this essay. Student: pat@mail.kz'); check('a teacher\'s text is cleaned of contacts too', r.calls.length === 1 && !/pat@/.test(JSON.stringify(r.calls[0])));
 delete process.env.AI_PROVIDER; delete process.env.AI_STUDENTS;
 
 console.log(`Tutor checks: ${pass}/${pass + fail} passed`);
