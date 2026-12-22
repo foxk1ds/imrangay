@@ -11,7 +11,10 @@ ok(canOpen('Teacher', 'database') && canOpen('Teacher', 'classes'), 'teacher ope
 ok(canOpen('Student', 'classes') && !canOpen('Moderator', 'classes'), 'students open Classes (their own view); moderators do not');
 ok(!canOpen('Moderator', 'admin') && !canOpen('Moderator', 'database') && canOpen('Moderator', 'moderation'), 'moderator only moderation');
 ok(canOpen('Director', 'school') && Object.keys(STAFF_PAGES).every(x => x === 'school' || !canOpen('Director', x)) && !canOpen('Director', 'classes'), 'school administration opens only the school report'); ok(!canOpen('Teacher', 'school') && canOpen('Teacher', 'materials'), 'teacher reviews materials, not the school report');
-for (const page of Object.keys(STAFF_PAGES)) ok(canOpen('Admin', page), `admin opens ${page}`);
+// homework, reviews and settings are the teacher's own workspace: they show only the classes of the teacher who is signed in
+const OWN = ['homework', 'reviews', 'settings'];
+for (const page of Object.keys(STAFF_PAGES)) ok(canOpen('Admin', page) !== OWN.includes(page), `admin opens ${page}, except the teacher's own workspace`);
+for (const page of OWN) for (const r of ROLES) ok(canOpen(r, page) === (r === 'Teacher'), `${page}: only a teacher, not ${r}`);
 for (const r of ROLES) ok(canOpen(r, 'learn') && canOpen(r, 'home'), `${r} opens ordinary pages`);
 
 // 2. A role saved in the browser is not trusted when Clerk is on

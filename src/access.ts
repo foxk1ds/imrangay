@@ -7,6 +7,10 @@ export type AccessRole = 'Student' | 'Teacher' | 'Moderator' | 'Director' | 'Adm
 export const STAFF_PAGES: Record<string, AccessRole[]> = {
   admin: ['Admin'],
   database: ['Teacher', 'Admin'],
+  // the teacher's own workspace: only the classes of the teacher who is signed in
+  homework: ['Teacher'],
+  reviews: ['Teacher'],
+  settings: ['Teacher'],
   moderation: ['Moderator', 'Admin'],
   school: ['Director', 'Admin'],
   materials: ['Teacher', 'Admin'],

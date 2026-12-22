@@ -3,9 +3,7 @@ import { CLOUD_ON, SUPABASE_URL, SUPABASE_KEY, cloudClient, ensureProfile, pullS
 import { CLERK_ON } from './clerk';
 import { saveClip, loadClip } from './localAudio';
 import { canOpen, distrustRoles, pickPublic } from './access';
-import { friendly, kzDeadline, kzInputToIso, isoToKzInput, setDeadline, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingUrl, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
-import { homeworkState } from './school';
-import type { HomeworkState } from './school';
+import { friendly, kzDeadline, kzInputToIso, isoToKzInput, setDeadline, updateClass, syncRole, myProfileId, listClasses, createClass, setArchived, joinClass, leaveClass, listMembers, listAssignments, createAssignment, deleteAssignment, listSubmissions, submitWriting, submitSpeaking, recordingFile, gradeSubmission, classLeaderboard, friendsData, friendAction, normCode, isCodeShape, wordCount, audioType, dueState } from './school';
 import type { SchoolClass, Member, Assignment, Submission, LeaderRow, Mate } from './school';
 import { wipeDevice, idleExpired, ACTIVE_KEY } from './device';
 import { createPortal } from 'react-dom';
@@ -41,6 +39,16 @@ import { WRITING_TASKS_2, SPEAKING_DEFS_2 } from './learnContent2';
 import { addEntry as addSpeakingEntry, type Entry as SpeakingEntry } from './speaking/store';
 // The Speaking studio (four modes, reports, progress) is a separate chunk, loaded only when Learn → Speaking opens.
 const SpeakingHub = React.lazy(() => import('./speaking/SpeakingHub'));
+// The teacher's cabinet works with the shared database; its pages load only for a teacher.
+import { SchoolProvider, schoolChanged, useSchool } from './teacher/ctx';
+import { cleanDrafts, teacherPrefs, type HwDraft, type TeacherPrefs } from './teacher/data';
+import { AudioPlayer } from './teacher/AudioPlayer';
+import { FeedbackView } from './teacher/FeedbackView';
+const TeacherHome = React.lazy(() => import('./teacher/Home'));
+const TeacherHomework = React.lazy(() => import('./teacher/Homework'));
+const TeacherReviews = React.lazy(() => import('./teacher/Reviews'));
+const TeacherStudents = React.lazy(() => import('./teacher/Students'));
+const TeacherSettings = React.lazy(() => import('./teacher/Settings'));
 const WRITING_TASKS = [...WRITING_TASKS_1, ...WRITING_TASKS_2];
 const SPEAKING_DEFS = [...SPEAKING_DEFS_1, ...SPEAKING_DEFS_2];
 import type { Row, Theory } from './learnContent';
@@ -75,7 +83,7 @@ function dkey(d: Date) { const m = d.getMonth() + 1, day = d.getDate(); return `
 function addDays(d: Date, n: number) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function daysBetween(a: string, b: string) { return Math.round((new Date(b + 'T00:00:00').getTime() - new Date(a + 'T00:00:00').getTime()) / 86400000); }
 const todayKey = () => dkey(new Date());
-function timeAgo(t: number) {
+export function timeAgo(t: number) {
   const s = Math.max(1, Math.round((Date.now() - t) / 1000));
   if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return `${Math.floor(s / 86400)} d ago`;
@@ -115,6 +123,7 @@ interface User {
   writings?: { id: string; t: number; words: number; est: string | null }[]; spoken?: Record<string, number>; books?: Record<string, number>;
   reading?: Record<string, { para: number; pct: number; t: number }>; bookmarks?: Record<string, number[]>;
   words?: WordCard[]; // "My words": saved vocabulary with spaced repetition (src/srs.ts)
+  hwDrafts?: HwDraft[]; tprefs?: Partial<TeacherPrefs>; // teacher: homework drafts and choices from Settings (src/teacher/data.ts)
   speakingLog?: SpeakingEntry[]; // Speaking studio results (src/speaking/store.ts): scores and short feedback, no audio
 }
 interface Application { status: 'pending' | 'approved' | 'rejected'; subject: string; years: number; text: string; cert: string; t: number; reviewedBy?: string; reviewedAt?: number; note?: string }
@@ -870,9 +879,15 @@ function reducer(s: State, a: Action): State {
     case 'clearNick': return nickWait(me) > 0 ? ev(s, 'A nickname can be changed once every 7 days', 'warn') : setU(s, { ...me, nick: '', nickAt: Date.now() });
     case 'setAvatar': {
       if (restricted(me)) return ev(s, 'You have a temporary restriction: the profile cannot be changed', 'warn');
-      const av: Avatar = a.avatar.kind === 'image' ? { kind: 'image', data: String(a.avatar.data).slice(0, 400000), status: 'pending' } : { kind: 'preset', id: Math.max(0, Math.min(PRESET_AV.length - 1, a.avatar.id | 0)) };
-      return ev(setU(s, { ...me, avatar: av }), av.kind === 'image' ? 'Photo sent to a moderator for review' : 'Avatar updated', 'good');
+      // a teacher's photo is seen only by the teacher (classes show no teacher photo), so it needs no moderator; a student's photo does
+      const own = me.role !== 'Student', data = String(a.avatar.data || '');
+      if (a.avatar.kind === 'image' && (data.length > 400000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data))) return ev(s, 'This photo could not be saved. Choose another one.', 'warn');
+      const av: Avatar = a.avatar.kind === 'image' ? { kind: 'image', data, status: own ? 'ok' : 'pending' } : { kind: 'preset', id: Math.max(0, Math.min(PRESET_AV.length - 1, a.avatar.id | 0)) };
+      return ev(setU(s, { ...me, avatar: av }), av.kind === 'image' ? (own ? 'Photo saved' : 'Photo sent to a moderator for review') : 'Avatar updated', 'good');
     }
+    case 'notice': return ev(s, String(a.text).slice(0, 300), a.kind || 'info');
+    case 'setDrafts': return me.role === 'Student' ? s : setU(s, { ...me, hwDrafts: cleanDrafts(a.drafts) });
+    case 'setTeacherPrefs': return setU(s, { ...me, tprefs: teacherPrefs({ ...me.tprefs, ...a.prefs }) });
     case 'clearAvatar': return setU(s, { ...me, avatar: null });
     case 'reportProfile': {
       if (s.reports.some(r => r.kind === 'profile' && r.targetId === a.id && r.status === 'open')) return ev(s, 'A report on this profile has already been sent', 'warn');
@@ -996,7 +1011,10 @@ export function assistantReply(raw: string, ctx: AiCtx): AiReply {
 const AppCtx = createContext<any>(null);
 // An unfinished Topic/Mock test registers a guard so in-app navigation, Back and reload ask before discarding it.
 let NAV_GUARD: string | null = null;
-function setNavGuard(msg: string | null) { NAV_GUARD = msg; }
+export function setNavGuard(msg: string | null) { NAV_GUARD = msg; }
+let NOW_HASH = typeof location === 'undefined' ? '' : location.hash;
+/** A page that shows its own state in the address (a tab, an opened work). push = the Back button returns to the state before it. */
+export function putHash(h: string, push = false) { if (h === NOW_HASH) return; try { history[push ? 'pushState' : 'replaceState'](null, '', h); NOW_HASH = h; } catch { /* the address is only a convenience */ } }
 function passGuard() { if (!NAV_GUARD) return true; if (!window.confirm(NAV_GUARD)) return false; NAV_GUARD = null; return true; }
 if (typeof window !== 'undefined') window.addEventListener('beforeunload', e => { if (NAV_GUARD) { e.preventDefault(); e.returnValue = ''; } });
 function useNavGuard(active: boolean, msg: string) { useEffect(() => { setNavGuard(active ? msg : null); return () => setNavGuard(null); }, [active]); }
@@ -1008,10 +1026,12 @@ function parseHash(h: string): { tab: string; param: any } | null {
   if (m[1] === 'profile' && /^[A-Za-z0-9_-]+$/.test(sub)) return { tab: 'profile', param: { id: sub } };
   const bk = sub.match(/^(read|plan)\/([a-z0-9-]+)$/); if (m[1] === 'library' && bk) return { tab: 'library', param: { [bk[1]]: bk[2] } };
   if (m[1] === 'library' && sub === 'plans') return { tab: 'library', param: { plans: true } };
+  if (m[1] === 'homework') return { tab: 'homework', param: /^[a-z]+$/.test(sub) ? { view: sub } : {} };
+  const rv = sub.match(/^(writing|speaking)(?:\/([0-9a-f-]{36}))?$/); if (m[1] === 'reviews') return { tab: 'reviews', param: rv ? { kind: rv[1], ...(rv[2] ? { work: rv[2] } : {}) } : {} };
   const t = sub.match(/^topic\/([A-C][12])\/([a-z0-9-]+)$/); if (m[1] === 'learn' && t) return { tab: 'learn', param: { topic: t[2], l: t[1] } };
   return { tab: m[1], param: null };
 }
-function hashFor(tab: string, param: any) { return '#' + tab + (param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'library' && param && param.plans ? '/plans' : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
+function hashFor(tab: string, param: any) { return '#' + tab + (tab === 'homework' ? (param && param.view ? '/' + param.view : '') : tab === 'reviews' ? (param && param.kind ? '/' + param.kind + (param.work ? '/' + param.work : '') : '') : param && param.mock ? '/mock' : param && param.topic ? `/topic/${param.l}/${param.topic}` : tab === 'library' && param && (param.read || param.plan) ? `/${param.read ? 'read' : 'plan'}/${param.read || param.plan}` : tab === 'library' && param && param.plans ? '/plans' : tab === 'profile' && param && param.id && /^[A-Za-z0-9_-]+$/.test(param.id) ? `/${param.id}` : ''); }
 export const useApp = () => useContext(AppCtx);
 
 const ICONS: Record<string, string> = {
@@ -1099,7 +1119,7 @@ function BrandMark({ size = 28 }: { size?: number }) {
     </svg>
   );
 }
-function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?: boolean }) {
+export function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?: boolean }) {
   const app = useApp();
   const viewer: User | undefined = app && app.me;
   if (!u) return <span className="ava" style={{ width: size, height: size, background: '#156B87' }} aria-hidden="true" />;
@@ -1118,7 +1138,7 @@ function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number; ring?
   const ini = dname(u).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
   return <span className="ava" style={{ ...style, background: `hsl(197 ${62 + (h % 16)}% ${20 + (h % 12)}%)`, color: '#FFFFFF', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
 }
-function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
+export function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
 // a student's level is shown only after a completed assessment (placed); before that there is no level
 function UserLv({ u }: { u: { level: Level; placed?: boolean } }) { return u.placed ? <LvChip l={u.level} /> : <span className="pill">not assessed</span>; }
 function LevelPrompt() {
@@ -1190,7 +1210,7 @@ function Tabs({ value, onChange, items, label }: { value: string; onChange: (v: 
   );
 }
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function Modal({ onClose, children, label, wide = false }: { onClose: () => void; children: any; label: string; wide?: boolean }) {
+export function Modal({ onClose, children, label, wide = false }: { onClose: () => void; children: any; label: string; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -1290,20 +1310,21 @@ function StaffHud() {
   const { me, s, go } = useApp();
   const openReports = s.reports.filter((r: Report) => r.status === 'open').length;
   const pendingPhotos = (Object.values(s.users) as User[]).filter(u => u.avatar && u.avatar.kind === 'image' && u.avatar.status === 'pending').length;
-  const queue = s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending').length;
+  const { sum } = useSchool();
+  const queue = schoolTeacher(me) ? (sum ? sum.waiting : 0) : s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending').length;
   const apps = pendingApps(s).length;
   const students = Object.values(s.users).filter((u: User) => u.role === 'Student').length;
   return (
     <div className="hud">
       <div className="hud-row">
         <div className="hud-meta" style={{ marginLeft: 0 }}>
-          {me.role === 'Teacher' && <span className="stat">queue <b className="num">{queue}</b></span>}
+          {me.role === 'Teacher' && <span className="stat">to review <b className="num">{queue}</b></span>}
           {(me.role === 'Moderator' || me.role === 'Admin') && <span className="stat">reports <b className="num">{openReports}</b></span>}
           {me.role === 'Admin' && <span className="stat">students <b className="num">{students}</b></span>}
         </div>
         <div className="hud-actions" style={{ marginLeft: 'auto' }}>
           {me.role === 'Teacher' && <>
-            <button className="hud-action" onClick={() => go('speaking')}><Ic n="mic" s={15} /> Speaking queue {queue > 0 && <em>{queue}</em>}</button>
+            <button className="hud-action" onClick={() => go('reviews')}><Ic n="test" s={15} /> Review Center {queue > 0 && <em>{queue}</em>}</button>
             <button className="hud-action quiet" onClick={() => go('database')}><Ic n="db" s={15} /> Students</button>
             {SOCIAL_ON && <button className="hud-action quiet" onClick={() => go('feed')}><Ic n="feed" s={15} /> Wall</button>}
           </>}
@@ -1408,12 +1429,12 @@ function navFor(role: Role): { id: string; label: string; icon: string }[] {
 // Pages a role may open. Students reach these from Learn, Friends and Home instead of the menu.
 function routesFor(role: Role): string[] {
   const ids = navFor(role).map(n => n.id);
-  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed'] : role === 'Teacher' ? [...ids, 'test', 'library', 'materials'] : ids), 'help'];
+  const all = [...(role === 'Student' ? [...ids, 'test', 'review', 'speaking', 'people', 'chat', 'feed'] : role === 'Teacher' ? [...ids, 'speaking', 'test', 'library', 'materials'] : ids), 'help'];
   return all.filter(socialOk);
 }
 // Menu item that owns a page, so the right destination stays highlighted.
 function navOwner(role: Role, tab: string) {
-  if (role === 'Teacher' && (tab === 'test' || tab === 'library')) return 'learn';
+  if (role === 'Teacher') return tab === 'test' || tab === 'library' || tab === 'materials' ? 'learn' : tab === 'speaking' ? 'reviews' : tab;
   if (role !== 'Student') return tab;
   if (tab === 'test' || tab === 'review' || tab === 'speaking') return 'learn';
   if (tab === 'people' || tab === 'chat') return 'friends';
@@ -1429,7 +1450,7 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
   ];
   const home = { id: 'home', label: 'Home', icon: 'home' };
   if (role === 'Student') return [{ id: 'profile', label: 'Profile', icon: 'user' }, home, { id: 'learn', label: 'Learn', icon: 'test' }, { id: 'library', label: 'Library', icon: 'book' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'leaders', label: 'Leaderboard', icon: 'trophy' }, { id: 'friends', label: 'Friends', icon: 'users' }];
-  if (role === 'Teacher') return [home, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'speaking', label: 'Speaking review', icon: 'mic' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common];
+  if (role === 'Teacher') return [{ ...home, label: 'Overview' }, { id: 'classes', label: 'Classes', icon: 'users' }, { id: 'database', label: 'Students', icon: 'award' }, { id: 'homework', label: 'Homework', icon: 'file' }, { id: 'reviews', label: 'Review Center', icon: 'test' }, { id: 'learn', label: 'Course', icon: 'book' }, ...common, { id: 'settings', label: 'Settings', icon: 'sliders' }];
   if (role === 'Director') return [{ ...home, label: 'School report' }, { id: 'profile', label: 'Profile', icon: 'user' }];
   if (role === 'Moderator') return [home, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
   return [home, { id: 'admin', label: 'Administration', icon: 'sliders' }, { id: 'school', label: 'School report', icon: 'trophy' }, { id: 'materials', label: 'Material review', icon: 'test' }, { id: 'classes', label: 'Classes', icon: 'file' }, { id: 'database', label: 'Student database', icon: 'db' }, { id: 'moderation', label: 'Moderation', icon: 'shield' }, ...common];
@@ -1437,7 +1458,7 @@ function navBase(role: Role): { id: string; label: string; icon: string }[] {
 function Nav() {
   const { me, tab, go, s, d, prefs } = useApp();
   const [inbox, setInbox] = useState(false);
-  const unread = s.mail.filter((m: Mail) => m.to === me.email && !m.read).length;
+  const unread = s.mail.filter((m: Mail) => m.to === me.email && !m.read).length, { sum } = useSchool();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -1471,7 +1492,8 @@ function Nav() {
   }, [tab, me.role]);
   const badge = (id: string) =>
     id === 'review' ? me.mistakes.length
-      : id === 'speaking' && me.role === 'Teacher' ? s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending').length
+      : id === 'reviews' && schoolTeacher(me) ? (sum ? sum.waiting : 0)
+      : id === 'reviews' ? s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending').length
         : id === 'admin' ? pendingApps(s).length
           : id === 'moderation' ? s.reports.filter((r: Report) => r.status === 'open').length
             : id === 'chat' ? s.msgs.filter((m: Msg) => m.to === me.id && m.status === 'sent').length
@@ -1566,9 +1588,10 @@ function Help() {
           <h2 className="h2">{staff ? 'For teachers' : 'For students'}</h2>
           <ul className="small flex flex-col gap-1" style={{ paddingLeft: 18, listStyle: 'disc' }}>
             {staff ? <>
-              <li><b>Classes</b>: create a class, share its 8-character code, set Writing or Speaking homework.</li>
-              <li><b>Speaking review</b> and <b>Classes</b>: listen, give a score out of 100 and a comment. The student sees it at once.</li>
-              <li><b>Student database</b>: results of your classes; <b>Export CSV</b> for your gradebook.</li>
+              <li><b>Classes</b>: create a class, share its 8-character code, see and manage its students.</li>
+              <li><b>Homework</b>: set Writing or Speaking tasks, save drafts, see who has not handed in.</li>
+              <li><b>Review Center</b>: read or listen to the original, give a grade out of 100 and a comment. The student sees it at once.</li>
+              <li><b>Students</b>: results of your classes; <b>Export CSV</b> for your gradebook.</li>
               <li>Teacher access is confirmed by the LEVEL UP administrator. Ask them if Classes asks you to join with a code.</li>
             </> : <>
               <li>Join your class in <b>Classes</b> with the code from your teacher.</li>
@@ -1997,15 +2020,11 @@ function Dashboard() {
 
 // ---------- Teacher data from the school database ----------
 type SchoolMember = Member & { class_id: string };
-type SchoolData = { sb: any; pid: string; classes: SchoolClass[]; members: SchoolMember[]; tasks: Assignment[]; subs: Submission[] };
-type Homework = HomeworkState & { cls: string };
-type SchoolPending = { id: string; student: string; title: string; kind: 'writing' | 'speaking'; cls: string; at: string };
-type SchoolSummary = { work: Homework[]; students: number; classes: number; pending: SchoolPending[]; graded: number; avg: number };
 // CLERK_ON is fixed when the page loads, so the same hook runs on every render; without Clerk there is no provider to ask.
 export const useSessionIfClerk: () => { session: any } = CLERK_ON ? (useSession as any) : () => ({ session: null });
 /** Reads the page again every few seconds and when the tab comes back, so homework set, handed in or graded on another computer
  *  appears without a reload. Quiet: a failed background read keeps what is on the screen; the next one tries again. */
-function useAutoRefresh(read: () => Promise<unknown>, on: boolean, ms = 8000) {
+export function useAutoRefresh(read: () => Promise<unknown>, on: boolean, ms = 8000) {
   const f = useRef(read); f.current = read;
   useEffect(() => {
     if (!on) return;
@@ -2016,146 +2035,7 @@ function useAutoRefresh(read: () => Promise<unknown>, on: boolean, ms = 8000) {
     return () => { window.clearInterval(h); document.removeEventListener('visibilitychange', tick); };
   }, [on, ms]);
 }
-/** For a signed-in teacher with the school database connected: the teacher's own (not archived) classes, their students,
- *  homework and handed-in work, read from Supabase under Row Level Security. Nothing is generated or kept in the browser. */
-function useSchoolData(on: boolean): { data: SchoolData | null; err: string; reload: () => Promise<void> } {
-  const { me } = useApp();
-  const { session } = useSessionIfClerk();
-  const [data, setData] = useState<SchoolData | null>(null);
-  const [err, setErr] = useState('');
-  const live = useRef(true);
-  const load = useCallback(async () => {
-    if (!on || !session) return;
-    const c = await cloudClient(async () => await session.getToken()); if (!c) return;
-    await ensureProfile(c, { id: me.id, clerkId: me.clerkId, name: me.name, level: me.level, placed: me.placed });
-    const pid = await myProfileId(c, me.clerkId || '');
-    const classes = (await listClasses(c)).filter(x => x.teacher_id === pid && !x.archived);
-    const members = (await Promise.all(classes.map(async x => (await listMembers(c, x.id)).map(m => ({ ...m, class_id: x.id }))))).flat();
-    const tasks = await listAssignments(c, classes.map(x => x.id));
-    const subs = await listSubmissions(c, tasks.map(x => x.id));
-    if (live.current) { setData({ sb: c, pid, classes, members, tasks, subs }); setErr(''); }
-  }, [on, session && session.id, me.clerkId]);
-  useEffect(() => { live.current = true; load().catch(e => live.current && setErr(friendly(e))); return () => { live.current = false; }; }, [load]);
-  useAutoRefresh(load, on && !!data);
-  return { data, err, reload: async () => { try { await load(); } catch (e) { setErr(friendly(e)); } } };
-}
-function summarise(d: SchoolData): SchoolSummary {
-  const names: Record<string, string> = {}; d.members.forEach(m => { names[m.student_id] = m.name; });
-  const task: Record<string, Assignment> = {}; d.tasks.forEach(t => { task[t.id] = t; });
-  const cname: Record<string, string> = {}; d.classes.forEach(x => { cname[x.id] = x.name; });
-  const graded = d.subs.filter(x => x.status === 'graded');
-  const scored = graded.filter(x => typeof x.score === 'number');
-  const pending = d.subs.filter(x => x.status === 'submitted' && task[x.assignment_id])
-    .sort((a, b) => a.submitted_at < b.submitted_at ? -1 : 1)
-    .map(x => ({ id: x.id, student: names[x.student_id] || 'Student', title: task[x.assignment_id].title, kind: task[x.assignment_id].kind, cls: cname[task[x.assignment_id].class_id] || '', at: x.submitted_at }));
-  return { work: homeworkState(d.tasks, d.members, d.subs).map(w => ({ ...w, cls: cname[w.class_id] || '' })), students: new Set(d.members.map(m => m.student_id)).size, classes: d.classes.length, pending, graded: graded.length,
-    avg: scored.length ? Math.round(scored.reduce((a, b) => a + (b.score as number), 0) / scored.length) : 0 };
-}
-function useSchoolSummary(on: boolean): { sum: SchoolSummary | null; err: string } {
-  const { data, err } = useSchoolData(on);
-  return { sum: data ? summarise(data) : null, err };
-}
 const schoolTeacher = (me: User) => me.role === 'Teacher' && CLOUD_ON && CLERK_ON;
-const runFor = (reload: () => Promise<void>, setErr: (e: string) => void, setNote: (e: string) => void): Run => async (f, ok) => {
-  setErr(''); setNote('');
-  try { await f(); await reload(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); }
-};
-
-/** Speaking review from the school database: recordings handed in for the teacher's classes, played through short-lived
- *  signed links from the private bucket (the database only lets the class teacher sign them). */
-function SchoolSpeaking() {
-  const { data, err, reload } = useSchoolData(true);
-  const [e2, setE2] = useState(''); const [note, setNote] = useState('');
-  const run = runFor(reload, setE2, setNote);
-  const sub = 'Recordings your students handed in for Speaking homework. Listen, give a score and a comment; the student sees them in Classes.';
-  if (err) return <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}><div className="card" role="alert"><b>Could not load your classes.</b> <span className="muted">{err}</span></div></Page>;
-  if (!data) return <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}><div className="card muted">Loading your classes…</div></Page>;
-  const task: Record<string, Assignment> = {}; data.tasks.forEach(t => { task[t.id] = t; });
-  const name = (id: string) => (data.members.find(m => m.student_id === id) || { name: 'Student' }).name;
-  const cls = (id: string) => (data.classes.find(c => c.id === id) || { name: '' }).name;
-  const speak = data.subs.filter(x => task[x.assignment_id] && task[x.assignment_id].kind === 'speaking').sort((a, b) => a.submitted_at < b.submitted_at ? 1 : -1);
-  const todo = speak.filter(x => x.status === 'submitted'), done = speak.filter(x => x.status === 'graded');
-  const item = (x: Submission) => {
-    const t = task[x.assignment_id];
-    return (
-      <div key={x.id} className="flex flex-col gap-1">
-        <span className="muted tiny">{t.title} · {cls(t.class_id)}{x.duration_seconds ? ` · ${Math.round(x.duration_seconds)} s` : ''}</span>
-        <ReviewItem sb={data.sb} sub={x} who={name(x.student_id)} late={!!t.due_at && x.submitted_at > t.due_at} run={run} />
-      </div>
-    );
-  };
-  return (
-    <Page eyebrow="Teacher" title="Speaking review" subtitle={sub}>
-      {e2 && <div className="card" role="alert" style={{ borderColor: 'var(--bad)' }}><b>Could not complete this.</b> <span className="muted">{e2}</span></div>}
-      {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
-      <Section title={`To review (${todo.length})`}>
-        {todo.length ? <div className="flex flex-col gap-3">{todo.map(item)}</div>
-          : <div className="card"><Empty icon="check" title="Nothing to review" text={data.classes.length ? 'New recordings from your classes appear here.' : 'Create a class in Classes and set a Speaking homework.'} /></div>}
-      </Section>
-      <Section title={`Graded (${done.length})`}>
-        {done.length ? <div className="flex flex-col gap-3">{done.map(item)}</div> : <div className="card"><Empty icon="mic" title="No graded recordings yet" text="Recordings you grade stay here." /></div>}
-      </Section>
-    </Page>
-  );
-}
-
-/** Student database from the school database: only students who joined one of the teacher's classes. */
-function SchoolStudentDb() {
-  const { data, err } = useSchoolData(true);
-  const [q, setQ] = useState('');
-  const sub = 'Students in your classes, their level and homework results. Only students who joined your classes with the code appear here.';
-  if (err) return <Page eyebrow="Teacher" title="Student database" subtitle={sub}><div className="card" role="alert"><b>Could not load your classes.</b> <span className="muted">{err}</span></div></Page>;
-  if (!data) return <Page eyebrow="Teacher" title="Student database" subtitle={sub}><div className="card muted">Loading your classes…</div></Page>;
-  const task: Record<string, Assignment> = {}; data.tasks.forEach(t => { task[t.id] = t; });
-  const rows = data.members.map(m => {
-    const tasks = data.tasks.filter(t => t.class_id === m.class_id);
-    const mine = data.subs.filter(x => x.student_id === m.student_id && task[x.assignment_id] && task[x.assignment_id].class_id === m.class_id);
-    const scored = mine.filter(x => typeof x.score === 'number');
-    const last = mine.map(x => x.submitted_at).sort().pop() || '';
-    return { m, cls: (data.classes.find(c => c.id === m.class_id) || { name: '' }).name, total: tasks.length, handed: mine.length,
-      avg: scored.length ? Math.round(scored.reduce((a, b) => a + (b.score as number), 0) / scored.length) : null, last };
-  });
-  const shown = rows.filter(r => !q.trim() || (r.m.name + ' ' + r.cls).toLowerCase().includes(q.trim().toLowerCase()));
-  const perClass = data.classes.map(c => {
-    const ts = data.tasks.filter(t => t.class_id === c.id), ms = data.members.filter(m => m.class_id === c.id);
-    const ss = data.subs.filter(x => task[x.assignment_id] && task[x.assignment_id].class_id === c.id);
-    const sc = ss.filter(x => typeof x.score === 'number');
-    return { c, students: ms.length, tasks: ts.length, rate: ts.length && ms.length ? Math.round(100 * ss.length / (ts.length * ms.length)) : null,
-      avg: sc.length ? Math.round(sc.reduce((a, b) => a + (b.score as number), 0) / sc.length) : null };
-  });
-  function exportCsv() {
-    const esc = (v: any) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const lines = [['Student', 'Class', 'Level', 'Handed in', 'Homework set', 'Average score', 'Last hand-in'].map(esc).join(',')]
-      .concat(rows.map(r => [r.m.name, r.cls, r.m.level || '', r.handed, r.total, r.avg ?? '', r.last ? new Date(r.last).toLocaleDateString('en-GB') : ''].map(esc).join(',')));
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
-    a.download = 'levelup-students.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }
-  return (
-    <Page eyebrow="Teacher" title="Student database" subtitle={sub} actions={rows.length ? <Btn icon="download" onClick={exportCsv}>Export CSV</Btn> : undefined}>
-      {perClass.length > 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{perClass.map(p => (
-        <div key={p.c.id} className="card flex flex-col gap-1">
-          <b>{p.c.name}{p.c.level ? ' · ' + p.c.level : ''}</b>
-          <span className="muted small">{`Students: ${p.students} · homework: ${p.tasks}`}</span>
-          <span className="small">Handed in: <b>{p.rate === null ? '—' : p.rate + '%'}</b> · Average score: <b>{p.avg === null ? '—' : p.avg + ' / 100'}</b></span>
-        </div>))}</div>}
-      <div className="card flex flex-col gap-3">
-        <input className="inp" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name or class" aria-label="Search students" />
-        {!rows.length ? <Empty icon="users" title="No students yet" text={data.classes.length ? 'Share the class code from Classes; students appear here when they join.' : 'Create a class in Classes first.'} /> : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="tbl tbl-stack">
-              <thead><tr><th>Student</th><th>Class</th><th>Level</th><th>Handed in</th><th>Average</th><th>Last hand-in</th></tr></thead>
-              <tbody>{shown.map(r => (
-                <tr key={r.m.student_id + r.m.class_id}><td data-label="Student"><b>{r.m.name}</b></td><td data-label="Class">{r.cls}</td><td data-label="Level">{r.m.level ? <LvChip l={r.m.level as Level} /> : <span className="muted">not tested</span>}</td>
-                  <td data-label="Handed in" className="num">{r.handed} / {r.total}</td><td data-label="Average" className="num">{r.avg === null ? '—' : r.avg}</td><td data-label="Last hand-in" className="muted small">{r.last ? new Date(r.last).toLocaleDateString('en-GB') : '—'}</td></tr>))}
-              </tbody>
-            </table>
-          </div>)}
-        <p className="muted tiny">Levels come from each student's own placement test or progress. Scores are the ones you gave in Classes.</p>
-      </div>
-    </Page>
-  );
-}
-
 // ---------- Teacher access that is not turned on yet ----------
 /** Shown to an account that asked for teacher access at sign-up. The request is not delivered anywhere automatically
  *  (roles are set only in Clerk by the administrator), so the note says what the teacher has to do. */
@@ -2168,33 +2048,9 @@ function TeacherAccessNote() {
 }
 
 // ---------- Staff home ----------
-/** What a teacher asks first in the morning: who has not handed in, what waits for a grade, what is due tomorrow. */
-function TeacherToday({ sum }: { sum: SchoolSummary }) {
-  const { go } = useApp();
-  const late = sum.work.filter(w => w.late && w.missing.length), soon = sum.work.filter(w => w.tomorrow);
-  const names = (w: Homework) => w.missing.slice(0, 3).join(', ') + (w.missing.length > 3 ? ` +${w.missing.length - 3}` : '');
-  const row = (icon: string, title: string, n: number, none: string, lines: { id: string; a: string; b: string }[]) => (
-    <button className="row text-left today-row" onClick={() => go('classes')}>
-      <span className="empty-ico" style={{ width: 30, height: 30, flexShrink: 0 }}><Ic n={icon} s={14} /></span>
-      <span className="min-w-0 grow"><b className="small block">{title}</b>
-        {n === 0 ? <span className="muted tiny block">{none}</span> : lines.slice(0, 3).map(l => <span key={l.id} className="tiny block"><span translate="no">{l.a}</span><span className="muted"> · </span><span className="muted" translate="no">{l.b}</span></span>)}
-        {lines.length > 3 && <span className="muted tiny block">{`and ${lines.length - 3} more`}</span>}</span>
-      <span className="h2 num" style={{ flexShrink: 0 }}>{n}</span>
-    </button>
-  );
-  return (
-    <div className="card flex flex-col gap-1" aria-label="Today">
-      <h2 className="h2 mb-1">Today</h2>
-      {row('warn', 'Not handed in on time', late.reduce((a, w) => a + w.missing.length, 0), 'Everyone handed in the homework that is due.', late.map(w => ({ id: w.id, a: `${w.title} (${w.cls})`, b: names(w) })))}
-      {row('file', 'Waiting for your grade', sum.pending.length, 'Nothing to review', sum.pending.map(x => ({ id: x.id, a: x.student, b: `${x.title} (${x.cls})` })))}
-      {row('clock', 'Due tomorrow', soon.length, 'No homework is due tomorrow.', soon.map(w => ({ id: w.id, a: `${w.title} (${w.cls})`, b: `${w.students - w.missing.length} / ${w.students}` })))}
-    </div>
-  );
-}
+/** Moderators, administrators and, without the shared database, teachers. A teacher with the database sees src/teacher/Home.tsx. */
 function StaffHome() {
   const { me, s, go } = useApp();
-  const school = schoolTeacher(me);
-  const { sum, err: schoolErr } = useSchoolSummary(school);
   const students = (Object.values(s.users) as User[]).filter(u => u.role === 'Student');
   const pend = s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'pending');
   const graded = s.subs.filter((x: Sub) => x.teacher === me.id && x.status === 'graded');
@@ -2217,32 +2073,16 @@ function StaffHome() {
   return (
     <Page eyebrow="Staff overview" title={`${me.role} console`} subtitle={`Signed in as ${me.name}. Everything that needs your attention is one click away.`}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        {me.role === 'Teacher' && school && <>{tile('Awaiting review', sum ? sum.pending.length : '…', 'file', sum && sum.pending.length === 1 ? 'submission' : 'submissions')}{tile('Graded', sum ? sum.graded : '…', 'check')}{tile('Average grade', sum ? (sum.avg || '—') : '…', 'chart', sum && sum.avg ? '/ 100' : '')}{tile('Students', sum ? sum.students : '…', 'users', sum ? `in ${sum.classes} ${sum.classes === 1 ? 'class' : 'classes'}` : '')}</>}
-        {me.role === 'Teacher' && !school && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile('Students here', students.length, 'users')}</>}
+        {me.role === 'Teacher' && <>{tile('Awaiting review', pend.length, 'mic', 'submissions')}{tile('Graded by me', graded.length, 'check')}{tile('Average grade', avg || '—', 'chart', avg ? '/ 100' : '')}{tile('Students here', students.length, 'users')}</>}
         {me.role === 'Moderator' && <>{tile('Open reports', open.length, 'flag')}{tile('Photos pending', photos.length, 'image')}{tile('Hidden posts', s.posts.filter((p: Post) => p.hidden).length, 'eyeoff')}{tile('Students', students.length, 'users')}</>}
         {me.role === 'Admin' && <>{tile('Applications', waiting, 'file', 'pending')}{tile('Open reports', open.length, 'flag')}{tile('Users', Object.keys(s.users).length, 'users')}{tile('Tasks completed', students.reduce((a, b) => a + b.tasksAll, 0), 'bolt')}</>}
       </div>
 
-      {school && sum && sum.classes > 0 && <TeacherToday sum={sum} />}
-
       <div className="grid gap-4 md:grid-cols-2">
         <div className="card flex flex-col gap-3">
-          <div className="card-head"><h2 className="h2">{me.role === 'Teacher' ? (school ? 'Homework to review' : 'Speaking queue') : me.role === 'Moderator' ? 'Reports needing a decision' : 'Teacher applications'}</h2>
-            <span className="pill pending">{me.role === 'Teacher' ? `${school ? (sum ? sum.pending.length : '…') : pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${waiting} pending`}</span></div>
-          {school && schoolErr && <div className="muted small" role="alert">Could not load your classes: {schoolErr}</div>}
-          {school && !schoolErr && !sum && <div className="muted small">Loading your classes…</div>}
-          {school && sum && (sum.pending.length ? (
-            <div className="flex flex-col gap-2">
-              {sum.pending.slice(0, 4).map(x => (
-                <button key={x.id} className="row text-left" style={{ width: '100%', flexWrap: 'nowrap' }} onClick={() => go('classes')}>
-                  <span className="empty-ico" style={{ width: 30, height: 30, flexShrink: 0 }}><Ic n={x.kind === 'speaking' ? 'mic' : 'file'} s={14} /></span>
-                  <span className="min-w-0 grow"><b className="small truncate block">{x.student}</b><span className="muted tiny block truncate">{x.title} · {x.cls}</span></span>
-                  <span className="muted tiny" style={{ flexShrink: 0 }}>{timeAgo(new Date(x.at).getTime())}</span>
-                </button>
-              ))}
-            </div>
-          ) : <Empty icon="check" title="Nothing to review" text={sum.classes ? 'Handed-in homework from your classes appears here.' : 'Create a class in Classes and share its code with your students.'} />)}
-          {me.role === 'Teacher' && !school && (pend.length ? (
+          <div className="card-head"><h2 className="h2">{me.role === 'Teacher' ? 'Speaking queue' : me.role === 'Moderator' ? 'Reports needing a decision' : 'Teacher applications'}</h2>
+            <span className="pill pending">{me.role === 'Teacher' ? `${pend.length} waiting` : me.role === 'Moderator' ? `${open.length} open` : `${waiting} pending`}</span></div>
+          {me.role === 'Teacher' && (pend.length ? (
             <div className="flex flex-col gap-2">
               {pend.slice(0, 4).map((x: Sub) => (
                 <button key={x.id} className="row text-left" style={{ width: '100%' }} onClick={() => go('speaking')}>
@@ -2280,7 +2120,7 @@ function StaffHome() {
             </div>
           ) : <Empty icon="check" title="No applications waiting" text="New teacher applications appear here." />)}
           <div className="mt-auto pt-1">
-            <Btn kind="p" onClick={() => go(me.role === 'Teacher' ? (school ? 'classes' : 'speaking') : me.role === 'Admin' ? 'admin' : 'moderation')}>Open {me.role === 'Teacher' ? (school ? 'classes' : 'review queue') : me.role === 'Admin' ? 'administration' : 'moderation'}</Btn>
+            <Btn kind="p" onClick={() => go(me.role === 'Teacher' ? 'reviews' : me.role === 'Admin' ? 'admin' : 'moderation')}>Open {me.role === 'Teacher' ? 'review queue' : me.role === 'Admin' ? 'administration' : 'moderation'}</Btn>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -5298,8 +5138,9 @@ function Feed() {
 // ============================================================
 /** Work graded by the signed-in teacher in their own classes, from the school database. */
 function TeacherGraded() {
-  const { sum, err } = useSchoolSummary(true);
-  return <div className="card"><h3 className="h3">Homework graded</h3><p className="kpi-value mt-1">{sum ? sum.graded : err ? '—' : '…'}</p><p className="muted small">{err || 'Writing and Speaking work you have graded in your classes.'}</p></div>;
+  const { sum, err } = useSchool(), { go } = useApp();
+  const tile = (label: string, v: number | undefined, tab: string, param?: any) => <button type="button" className="card kpi tc-tile" onClick={() => go(tab, param)}><span className="kpi-label"><span>{label}</span></span><span className="kpi-value num" translate="no">{v === undefined ? (err ? '—' : '…') : v}</span></button>;
+  return <div className="tc-tiles four">{tile('My classes', sum?.classes, 'classes')}{tile('Students', sum?.students, 'database')}{tile('Homework', sum?.homework, 'homework')}{tile('Works graded', sum?.graded, 'homework', { view: 'graded' })}</div>;
 }
 function Profile() {
   const { me, s, d, go, param } = useApp();
@@ -5323,6 +5164,7 @@ function Profile() {
         <div className="grow min-w-0">
           <div className="row"><h2 className="h2">{own ? u.name || dn(u) : dn(u)}</h2><RoleTag r={u.role} />{u.role === 'Student' && <UserLv u={u} />}{u.verified && <span className="pill graded">verified</span>}</div>
           <div className="row mt-1">{own && u.name && dname(u) !== u.name && <span className="muted tiny" translate="no">@{dname(u)}</span>}<span className="muted tiny">{u.online ? 'online now' : 'offline'}</span>{u.role === 'Student' && <span className="muted tiny">· <span>{u.placed ? LEVEL_TITLE[u.level] : 'Level not assessed yet'}</span></span>}</div>
+          {own && u.role !== 'Student' && u.email && <p className="small muted mt-1">E-mail: <span translate="no">{u.email}</span></p>}
           {VIEWER_ROLE !== 'Student' && u.role === 'Student' && <p className="small mt-2">Real name: <b>{u.name}</b> {u.verified ? <span className="pill graded">verified</span> : <span className="pill pending">not verified</span>}</p>}
         </div>
         {me.role === 'Student' && u.role === 'Teacher' && !own && <Btn kind="p" icon="mic" onClick={() => go('speaking', { teacher: u.id })}>Send Speaking</Btn>}
@@ -5357,6 +5199,7 @@ function Profile() {
       )}
 
       {own && u.role === 'Student' && <ProfileEditor />}
+      {own && u.role === 'Teacher' && <div className="card flex flex-col gap-4" id="avatar-editor"><AvatarEditor /></div>}
       {own && CLERK_ON && me.clerkId && <NameEditor />}
       {own && CLERK_ON && me.clerkId && <AccountLogin />}
       {own && canTeacherAccess(u) && !CLERK_ON && <TeacherApplyCard />}
@@ -5454,7 +5297,7 @@ function AccountLogin() {
 
 /** First and last name, stored in the sign-in account; the profile and the class lists follow it. */
 function NameEditor() {
-  const { user } = useUser();
+  const { user } = useUser(), teacher = useApp().me.role === 'Teacher';
   const [f, setF] = useState({ first: '', last: '' }), [msg, setMsg] = useState(''), [bad, setBad] = useState(false), [busy, setBusy] = useState(false);
   const cur = { first: (user && user.firstName) || '', last: (user && user.lastName) || '' };
   useEffect(() => { setF(cur); }, [cur.first, cur.last]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -5466,7 +5309,7 @@ function NameEditor() {
     setBusy(false);
   }
   return <div className="card flex flex-col gap-3" id="name-editor">
-    <div><h3 className="h3">Your name</h3><p className="muted small mt-1">Use your real name, so your teacher can find your work. Classmates see only the first name and the first letter of the surname.</p></div>
+    <div><h3 className="h3">Your name</h3><p className="muted small mt-1">{teacher ? 'Your name in LEVEL UP. It changes everywhere at once.' : 'Use your real name, so your teacher can find your work. Classmates see only the first name and the first letter of the surname.'}</p></div>
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="fld">First name<input className="inp" value={f.first} maxLength={30} autoComplete="given-name" onChange={e => { setF({ ...f, first: e.target.value }); setMsg(''); }} /></label>
       <label className="fld">Last name<input className="inp" value={f.last} maxLength={30} autoComplete="family-name" onChange={e => { setF({ ...f, last: e.target.value }); setMsg(''); }} /></label>
@@ -5480,18 +5323,8 @@ function NameEditor() {
 function ProfileEditor() {
   const { me, s, d } = useApp();
   const [nick, setNick] = useState(me.nick || '');
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
   const wait = nickWait(me), same = nick.trim() === (me.nick || '');
   const err = nick.trim() && !same ? checkNick(nick, s, me) : null;
-  async function upload(f?: File) {
-    if (!f) return;
-    setBusy(true); setMsg('');
-    try { const data = await shrink(f, 160, 160, true, .85); d({ type: 'setAvatar', avatar: { kind: 'image', data, status: 'pending' } }); }
-    catch (e: any) { setMsg(e && e.message ? e.message : 'Could not read the image'); }
-    setBusy(false);
-  }
-  const av = me.avatar;
   return (
     <div className="card flex flex-col gap-5">
       {!CLERK_ON && <>
@@ -5505,7 +5338,7 @@ function ProfileEditor() {
         </label>
         <label className="fld">Display nickname
           <input id="nick-input" className="inp" value={nick} maxLength={20} placeholder="3–20 characters" aria-invalid={!!(err && nick.trim())}
-            onChange={e => { setNick(e.target.value); setMsg(''); }} />
+            onChange={e => setNick(e.target.value)} />
           <span className="fld-hint">Letters, digits, "_", ".", "-" and one space. Must contain two letters.</span>
         </label>
       </div>
@@ -5517,35 +5350,49 @@ function ProfileEditor() {
       </div>
       <hr className="hr" />
       </>}
-      <div>
-        <h3 className="h3">Avatar</h3>
-        <p className="muted small mt-1">Preset avatars apply immediately. An uploaded photo is hidden from others until a moderator approves it.</p>
-      </div>
-      <div className="flex items-center gap-4 flex-wrap">
-        <Avatar u={me} size={72} ring />
-        <div className="flex flex-col gap-1">
-          {av && av.kind === 'image' && <span className={'pill ' + (av.status === 'ok' ? 'graded' : 'pending')}>{av.status === 'ok' ? 'approved by a moderator' : 'awaiting moderator review'}</span>}
-          {av && av.kind === 'preset' && <span className="pill graded">preset avatar</span>}
-          {!av && <span className="pill">default initials</span>}
-        </div>
-      </div>
-      <div className="avs" role="group" aria-label="Preset avatars">
-        {PRESET_AV.map((p, i) => (
-          <button key={i} className={'avb ' + (av && av.kind === 'preset' && av.id === i ? 'on' : '')} aria-label={'Avatar ' + (i + 1)} aria-pressed={!!(av && av.kind === 'preset' && av.id === i)}
-            onClick={() => d({ type: 'setAvatar', avatar: { kind: 'preset', id: i } })}>
-            <span className="ava" style={{ width: 44, height: 44, background: p[0], color: p[1] }}><Ic n={p[2]} s={22} /></span>
-          </button>
-        ))}
-      </div>
-      <div className="flex gap-2 flex-wrap items-center">
-        <label className="btn btn-g" style={{ cursor: 'pointer' }}><Ic n="plus" s={16} />{busy ? 'Uploading…' : 'Upload your own photo'}
-          <input id="ava-file" type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => { upload(e.target.files ? e.target.files[0] : undefined); e.target.value = ''; }} />
-        </label>
-        {av && <Btn onClick={() => d({ type: 'clearAvatar' })}>Remove avatar</Btn>}
-      </div>
-      {msg && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{msg}</p>}
+      <AvatarEditor />
     </div>
   );
+}
+/** Avatar of the signed-in person: a ready picture at once, or an own photo after a preview. The photo is cut to a small square in the
+ *  browser and saved with the account (only its owner can write it, by policy), so it follows the person to another computer. */
+function AvatarEditor() {
+  const { me, d } = useApp(), av = me.avatar, student = me.role === 'Student';
+  const [next, setNext] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+  async function pick(f?: File) {
+    if (!f) return; setBusy(true); setMsg('');
+    try { setNext(await shrink(f, 160, 160, true, .85)); } catch (e: any) { setMsg(e && e.message ? e.message : 'Could not read the image'); }
+    setBusy(false);
+  }
+  return <>
+    <div>
+      <h3 className="h3">Avatar</h3>
+      <p className="muted small mt-1">{student ? 'Preset avatars apply immediately. An uploaded photo is hidden from others until a moderator approves it.' : 'Choose a picture or upload your photo: PNG, JPG or WebP, up to 8 MB. Only you see it.'}</p>
+    </div>
+    {next ? <div className="tc-ava" role="group" aria-label="New photo"><img src={next} alt="Preview of the new photo" />
+      <div className="flex flex-col gap-2"><b className="small">This is how your photo will look.</b><div className="row"><Btn kind="p" icon="check" onClick={() => { d({ type: 'setAvatar', avatar: { kind: 'image', data: next } }); setNext(''); }}>Save photo</Btn><Btn onClick={() => setNext('')}>Cancel</Btn></div></div></div>
+      : <div className="flex items-center gap-4 flex-wrap">
+        <Avatar u={me} size={72} ring />
+        {av && av.kind === 'image' && (student ? <span className={'pill ' + (av.status === 'ok' ? 'graded' : 'pending')}>{av.status === 'ok' ? 'approved by a moderator' : 'awaiting moderator review'}</span> : <span className="pill graded">your photo</span>)}
+        {av && av.kind === 'preset' && <span className="pill graded">preset avatar</span>}
+        {!av && <span className="pill">default initials</span>}
+      </div>}
+    <div className="avs" role="group" aria-label="Preset avatars">
+      {PRESET_AV.map((p, i) => (
+        <button key={i} className={'avb ' + (av && av.kind === 'preset' && av.id === i ? 'on' : '')} aria-label={'Avatar ' + (i + 1)} aria-pressed={!!(av && av.kind === 'preset' && av.id === i)}
+          onClick={() => { setNext(''); d({ type: 'setAvatar', avatar: { kind: 'preset', id: i } }); }}>
+          <span className="ava" style={{ width: 44, height: 44, background: p[0], color: p[1] }}><Ic n={p[2]} s={22} /></span>
+        </button>
+      ))}
+    </div>
+    <div className="flex gap-2 flex-wrap items-center">
+      <label className="btn btn-g" style={{ cursor: 'pointer' }}><Ic n="plus" s={16} />{busy ? 'Uploading…' : av && av.kind === 'image' ? 'Choose another photo' : 'Upload your own photo'}
+        <input id="ava-file" type="file" accept="image/png,image/jpeg,image/webp" className="sr" onChange={e => { void pick(e.target.files ? e.target.files[0] : undefined); e.target.value = ''; }} />
+      </label>
+      {av && <Btn onClick={() => { if (av.kind !== 'image' || window.confirm('Remove your photo and use the standard icon?')) d({ type: 'clearAvatar' }); }}>Remove avatar</Btn>}
+    </div>
+    {msg && <p className="small" style={{ color: 'var(--bad)' }} role="alert">{msg}</p>}
+  </>;
 }
 
 function TeacherApplyCard() {
@@ -6433,7 +6280,7 @@ function AuthFlow() {
   );
 }
 
-function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (a: Action) => void }) {
+function ClerkBridge({ meId, meClerk, d, onRole }: { meId: string; meClerk: string; d: (a: Action) => void; onRole: () => void }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const clerk = useClerk();
   const prevMe = useRef<string | null>(null);
@@ -6461,6 +6308,7 @@ function ClerkBridge({ meId, meClerk, d }: { meId: string; meClerk: string; d: (
       const pub = (user.publicMetadata || {}) as Record<string, unknown>;
       d({ type: 'clerkLogin', clerkId: user.id, role, serverRole: String(pub.role || ''), username: user.username || '', email: user.primaryEmailAddress?.emailAddress || '', first: user.firstName || '', last: user.lastName || '', provider: ext ? String(ext.provider || '').replace(/^oauth_/, '') : 'email' });
     }
+    onRole();
   }, [isLoaded, isSignedIn, user && user.id, user && user.username, user && user.firstName, user && user.lastName, meId, meClerk]);
   return null;
 }
@@ -6576,8 +6424,11 @@ function DuePill({ due }: { due: string | null }) {
   const st = dueState(due);
   return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{!due ? 'No deadline' : <>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</>}</span>;
 }
+function NeedsDatabase({ title }: { title: string }) {
+  return <Page title={title}><div className="card"><Empty icon="file" title="This section needs the shared database" text="Classes, homework and grades are kept in the school database (Supabase). It is not connected on this address, so nothing is shown here instead of invented data." /></div></Page>;
+}
 function ClassesLive({ staff }: { staff: boolean }) {
-  const { me } = useApp();
+  const { me, param } = useApp(), teacher = me.role === 'Teacher'; // homework of a teacher lives in Homework and the Review Center
   const { session } = useSession();
   const token = useCallback(async () => (session ? await session.getToken() : null), [session && session.id]);
   const [sb, setSb] = useState<any>(null);
@@ -6588,7 +6439,7 @@ function ClassesLive({ staff }: { staff: boolean }) {
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
-  const [sel, setSel] = useState('');
+  const [sel, setSel] = useState<string>((param && param.cls) || '');
   const [policies, setPolicies] = useState<Record<string, AiPolicy> | null>(null);
   const [canSay, setCanSay] = useState(false); // the database can keep the student's statement about AI (migration 13)
   const turn = useRef(0); // only the newest read may change the page: a slow background read must not bring old data back
@@ -6596,6 +6447,7 @@ function ClassesLive({ staff }: { staff: boolean }) {
     const c = client || sb; if (!c) return;
     const n = ++turn.current;
     const list = await listClasses(c), ids = list.map(x => x.id);
+    if (teacher) { if (n === turn.current) setClasses(list); return; }
     const t = await listAssignments(c, ids);
     // the optional AI columns are not asked for again in the background when the database does not have them
     const pol = quiet && !policies ? null : await aiPolicies(c, ids).catch(() => null);
@@ -6624,11 +6476,11 @@ function ClassesLive({ staff }: { staff: boolean }) {
   const run = async (f: () => Promise<any>, ok?: string) => {
     if (working.current) return;
     working.current = true; turn.current++; setErr(''); setNote('');
-    try { await f(); await load(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); } finally { working.current = false; }
+    try { await f(); await load(); if (teacher) schoolChanged(); if (ok) setNote(ok); } catch (e) { setErr(friendly(e)); } finally { working.current = false; }
   };
   if (busy) return <Page eyebrow="School" title="Classes"><div className="card muted">Loading your classes…</div></Page>;
   return (
-    <Page eyebrow="School" title="Classes" subtitle={staff ? 'Create a class, share its code, set homework with deadlines and review the work of your students.' : 'Join your teacher\'s class with a code, do your homework and read the feedback.'}>
+    <Page eyebrow="School" title="Classes" subtitle={teacher ? 'Create a class, share its code and see who has joined.' : staff ? 'Create a class, share its code, set homework with deadlines and review the work of your students.' : 'Join your teacher\'s class with a code, do your homework and read the feedback.'}>
       {err && <div className="card" role="alert" style={{ borderColor: 'var(--bad)' }}><b>Could not complete this.</b> <span className="muted">{err}</span></div>}
       {note && <div className="card" role="status"><span className="pill graded">{note}</span></div>}
       {staff
@@ -6642,7 +6494,10 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
   const [name, setName] = useState('');
   const [lvl, setLvl] = useState('');
   const [members, setMembers] = useState<Member[]>([]);
+  const { me, go } = useApp(), teacher = me.role === 'Teacher', school = useSchool();
+  const [edit, setEdit] = useState<{ id: string; name: string; level: string } | null>(null), [copied, setCopied] = useState(false);
   const mine = classes.filter(c => c.teacher_id === pid);
+  const work = (id: string) => { const r = school.rows.filter(x => x.cls.id === id); return { n: r.length, wait: r.reduce((a, x) => a + x.waiting, 0) }; };
   // the chosen class, or the teacher's first class when none is chosen yet (for example after a reload)
   const cls = mine.find(c => c.id === sel) || mine[0] || null;
   useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [cls && cls.id, classes]); // `classes` is read again after every action, so a removed student disappears at once
@@ -6666,13 +6521,18 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
           {cls && <>
             <div className="card flex flex-col gap-2">
               <div className="row flex-wrap justify-between">
-                <h2 className="h2">{cls.name} {cls.level && <span className="pill">{cls.level}</span>}</h2>
-                <Btn className="btn-sm" onClick={() => run(() => setArchived(sb, cls.id, !cls.archived), cls.archived ? 'Class reopened.' : 'Class archived: new students can no longer join.')}>{cls.archived ? 'Reopen class' : 'Archive class'}</Btn>
+                <h2 className="h2"><span translate="no">{cls.name}</span> {cls.level && <span className="pill">{cls.level}</span>}</h2>
+                <div className="row flex-wrap"><Btn className="btn-sm" icon="edit" aria-expanded={!!edit && edit.id === cls.id} onClick={() => setEdit(edit && edit.id === cls.id ? null : { id: cls.id, name: cls.name, level: cls.level || '' })}>Edit class</Btn>
+                <Btn className="btn-sm" onClick={() => run(() => setArchived(sb, cls.id, !cls.archived), cls.archived ? 'Class reopened.' : 'Class archived: new students can no longer join.')}>{cls.archived ? 'Reopen class' : 'Archive class'}</Btn></div>
               </div>
+              {edit && edit.id === cls.id && <form className="row flex-wrap" onSubmit={e => { e.preventDefault(); void run(async () => { await updateClass(sb, cls.id, edit.name, edit.level || null); setEdit(null); }, 'Class changed.'); }}>
+                <input className="inp" style={{ maxWidth: 280 }} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} aria-label="New class name" maxLength={80} />
+                <select className="inp" style={{ maxWidth: 140 }} value={edit.level} onChange={e => setEdit({ ...edit, level: e.target.value })} aria-label="Class level"><option value="">Mixed level</option>{LEVELS.map(l => <option key={l} value={l}>{l}</option>)}</select>
+                <Btn kind="p" type="submit" className="btn-sm" disabled={!edit.name.trim() || (edit.name.trim() === cls.name && edit.level === (cls.level || ''))}>Save changes</Btn><Btn type="button" className="btn-sm" onClick={() => setEdit(null)}>Cancel</Btn></form>}
               <div className="row flex-wrap">
                 <span className="muted">Invitation code:</span>
                 <b className="num" style={{ fontSize: 22, letterSpacing: 2 }} aria-label={'Class code ' + cls.code.split('').join(' ')}>{cls.code}</b>
-                <Btn className="btn-sm" onClick={() => { try { navigator.clipboard.writeText(cls.code); } catch (e) { /* ignore */ } }}>Copy</Btn>
+                <Btn className="btn-sm" onClick={() => { navigator.clipboard.writeText(cls.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => window.prompt('Copy the class code:', cls.code)); }}>{copied ? 'Copied' : 'Copy'}</Btn>
               </div>
               <p className="muted tiny">Students open Classes → Join a class and type this code. Archive the class to stop new students joining.</p>
               <h3 className="h3 mt-2">Students ({members.length})</h3>
@@ -6682,13 +6542,15 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
                     <Btn className="btn-sm" onClick={() => { if (window.confirm(`Remove ${m.name} from ${cls.name}?`)) run(() => leaveClass(sb, cls.id, m.student_id), 'Student removed.'); }}>Remove</Btn></li>))}
                 </ul>)}
             </div>
+            {teacher && !cls.archived && <div className="card row justify-between"><div><h2 className="h2">Homework of this class</h2><p className="muted small">{school.d ? `Homework: ${work(cls.id).n} · to review: ${work(cls.id).wait}` : 'Loading…'}</p></div>
+              <div className="row"><Btn icon="plus" onClick={() => go('homework', { view: 'new', cls: cls.id })}>Create homework</Btn><Btn onClick={() => go('homework', { view: 'active', cls: cls.id })}>Open homework</Btn></div></div>}
             <ClassAnalytics sb={sb} classId={cls.id} />
-            <NewHomework sb={sb} pid={pid} classId={cls.id} run={run} aiReady={!!policies} />
+            {!teacher && <><NewHomework sb={sb} pid={pid} classId={cls.id} run={run} aiReady={!!policies} />
             <div className="flex flex-col gap-3">
               <h2 className="h2">Homework</h2>
               {!tasks.filter(t => t.class_id === cls.id).length && <div className="card"><Empty icon="file" title="No homework yet" text="Set a Writing or Speaking task above." /></div>}
               {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members} run={run} ai={policies ? policies[t.id] : undefined} />)}
-            </div>
+            </div></>}
           </>}
         </div>
       )}
@@ -6754,11 +6616,7 @@ function TeacherTask({ sb, task, subs, members, run, ai }: { ai?: AiPolicy;  sb:
     </div>
   );
 }
-function Recording({ sb, path }: { sb: any; path: string }) {
-  const [url, setUrl] = useState(''); const [err, setErr] = useState('');
-  useEffect(() => { recordingUrl(sb, path).then(setUrl).catch(e => setErr(friendly(e))); }, [path]);
-  return err ? <span className="muted tiny">Recording unavailable: {err}</span> : url ? <audio controls preload="none" src={url} style={{ width: '100%', maxWidth: 420 }} aria-label="Student recording" /> : <span className="muted tiny">Loading recording…</span>;
-}
+const Recording = ({ sb, path }: { sb: any; path: string }) => <AudioPlayer id={path} load={() => recordingFile(sb, path)} label="Student recording" />;
 function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who: string; late: boolean; run: Run }) {
   const [score, setScore] = useState(sub.score === null ? '' : String(sub.score));
   const [fb, setFb] = useState(sub.feedback || '');
@@ -6834,7 +6692,7 @@ function StudentTask({ sb, pid, task, cls, sub, run, ai, canSay }: { canSay: boo
       {open && <>
         {task.instructions && <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
         {ai && <p className="small"><span className="pill">{AI_POLICY[ai].label}</span> {AI_POLICY[ai].text} {!graded && (ai === 'limited' || ai === 'allowed') && <button className="link" onClick={() => openTutor({ id: task.id, title: task.title, policy: ai })}>Ask the tutor about this homework</button>}</p>}
-        {graded && <div className="card" style={{ borderColor: 'var(--good)' }}><b>Teacher feedback</b>{sub!.score !== null && <span className="pill graded" style={{ marginLeft: 8 }}>{sub!.score}/100</span>}<p className="small mt-1" style={{ whiteSpace: 'pre-line' }}>{sub!.feedback || 'No comment.'}</p></div>}
+        {graded && <FeedbackView score={sub!.score} feedback={sub!.feedback} />}
         {task.kind === 'writing' ? <>
           <textarea className="inp" rows={8} value={text} disabled={!!graded} onChange={e => setText(e.target.value)} aria-label={'Your answer: ' + task.title} placeholder="Write your answer here" maxLength={12000} />
           <span className="tiny muted num">{words} words{task.min_words ? ` · at least ${task.min_words}` : ''}</span>
@@ -7150,17 +7008,20 @@ function App() {
   const skip = useRef(false);
   const d = useCallback((a: Action) => { if (a.type === 'reset') skip.current = true; d0(a); }, []);
   const dbx = useDbSync(s, skip);
-  const [nav, setNav] = useState<{ tab: string; param: any }>(() => {
+  const [nav, setNav] = useState<{ tab: string; param: any; n?: number }>(() => {
     const h = typeof location !== 'undefined' ? location.hash.replace(/^#\/?/, '') : '';
     return parseHash(h) || { tab: 'home', param: null };
   });
+  // On a reload the saved staff role is not trusted until Clerk confirms it (a moment later). Until then a staff page from the
+  // address bar waits, so a teacher who reloads a homework or a review stays on it. Without an answer, Home opens as before.
+  const [roleOk, setRoleOk] = useState(!CLERK_ON);
+  useEffect(() => { if (roleOk) return; const t = setTimeout(() => setRoleOk(true), 9000); return () => clearTimeout(t); }, [roleOk]);
   useEffect(() => {
     // browser Back/Forward move between LEVEL UP pages; unknown hashes (Clerk, skip link) are ignored
-    let cur = location.hash;
     const onPop = () => {
-      if (NAV_GUARD && !passGuard()) { history.pushState(null, '', cur); return; }
-      cur = location.hash;
-      const h = location.hash.replace(/^#\/?/, ''); const r = parseHash(h); if (r) setNav(r); else if (!h) setNav({ tab: 'home', param: null });
+      if (NAV_GUARD && !passGuard()) { history.pushState(null, '', NOW_HASH); return; }
+      NOW_HASH = location.hash;
+      const h = location.hash.replace(/^#\/?/, ''); const r = parseHash(h); if (r) setNav(v => ({ ...r, n: v.n })); else if (!h) setNav({ tab: 'home', param: null });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -7186,16 +7047,17 @@ function App() {
     if (me.role === 'Student' && !me.placed && askedTest.current !== me.id && !asked && !onTest) { askedTest.current = me.id; setAskTest(true); }
   }, [s.onboard, me && me.id, cloudChecked]);
   useEffect(() => { if (askTest && me && me.placed && !(me.test && me.test.status === 'running')) setAskTest(false); }, [askTest, me && me.placed]);
-  const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav({ tab, param }); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
+  const go = useCallback((tab: string, param: any = null) => { if (!passGuard()) return; setNav(v => ({ tab, param, n: (v.n || 0) + 1 })); const h = hashFor(tab, param); if (location.hash !== h) history.pushState(null, '', h); NOW_HASH = h; window.scrollTo({ top: 0, behavior: 'auto' }); }, []);
   // A page this role may not open (or an unknown page) shows Home: also put #home in the address bar,
   // so Back/Forward and shared links never point at a forbidden page.
   const navAllowed = !!me && routesFor(me.role).includes(nav.tab);
   useEffect(() => {
-    if (!me || navAllowed) return;
+    if (!me || navAllowed || !roleOk) return;
     setNav({ tab: 'home', param: null });
     if (location.hash !== '#home') history.replaceState(null, '', '#home');
-  }, [me && me.role, nav.tab, navAllowed]);
-  const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} /> : null;
+    NOW_HASH = '#home';
+  }, [me && me.role, nav.tab, navAllowed, roleOk]);
+  const bridge = CLERK_ON ? <ClerkBridge meId={s.meId} meClerk={(me && me.clerkId) || ''} d={d} onRole={() => setRoleOk(true)} /> : null;
   if (!me) {
     return (
       <AppCtx.Provider value={{ s, d, me: null, tab: 'auth', param: null, go, ctx, setCtx, dbx, ...pf }}>
@@ -7214,12 +7076,14 @@ function App() {
     : tab === 'friends' || tab === 'people' ? <Friends initial="friends" />
       : tab === 'chat' ? <Friends initial="messages" />
         : tab === 'speaking' ? <Learn initialSkill="speaking" /> : null;
-  const view = studentView || (tab === 'school' || (tab === 'home' && me.role === 'Director') ? <SchoolReport /> : tab === 'materials' ? <Materials /> : tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
-    : tab === 'speaking' ? (schoolTeacher(me) ? <SchoolSpeaking /> : <Speaking />) : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
+  const teacherView = !schoolTeacher(me) ? (tab === 'homework' ? <NeedsDatabase title="Homework" /> : tab === 'reviews' ? <Speaking /> : null)
+    : tab === 'home' ? <TeacherHome /> : tab === 'homework' ? <TeacherHomework /> : tab === 'reviews' ? <TeacherReviews /> : tab === 'speaking' ? <TeacherReviews kind="speaking" /> : tab === 'database' ? <TeacherStudents /> : null;
+  const view = !allowed && !roleOk ? <div className="card muted small" role="status">Loading…</div> : studentView || (tab === 'settings' ? <TeacherSettings /> : teacherView) || (tab === 'school' || (tab === 'home' && me.role === 'Director') ? <SchoolReport /> : tab === 'materials' ? <Materials /> : tab === 'home' ? <Dashboard /> : tab === 'library' ? <Library /> : tab === 'test' ? <MockTest /> : tab === 'learn' ? <Learn /> : tab === 'review' ? <Review />
+    : tab === 'speaking' ? <Speaking /> : tab === 'leaders' ? <Leaders /> : tab === 'people' ? <People /> : tab === 'chat' ? <Chat />
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
-        : tab === 'database' ? (schoolTeacher(me) ? <SchoolStudentDb /> : <StudentDb />) : tab === 'help' ? <Help /> : tab === 'classes' ? <Classes /> : <Dashboard />);
+        : tab === 'database' ? <StudentDb /> : tab === 'help' ? <Help /> : tab === 'classes' ? <Classes /> : <Dashboard />);
   return (
-    <AppCtx.Provider value={val}>
+    <AppCtx.Provider value={val}><SchoolProvider on={schoolTeacher(me)}>
       {bridge}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} onChecked={setCloudChecked} /> : null}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <IdleGuard d={d} /> : null}
@@ -7227,7 +7091,7 @@ function App() {
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
         <Nav />
-        <main className="main" id="main-content" tabIndex={-1} key={tab + (nav.param && tab !== 'library' ? JSON.stringify(nav.param) : '')}><ErrorScreen inPage>{view}</ErrorScreen></main>
+        <main className="main" id="main-content" tabIndex={-1} key={tab + (tab === 'homework' || tab === 'reviews' ? nav.n || '' : nav.param && tab !== 'library' ? JSON.stringify(nav.param) : '') /* homework and reviews follow the address themselves */}><ErrorScreen inPage><React.Suspense fallback={<div className="card muted small" role="status">Loading…</div>}>{view}</React.Suspense></ErrorScreen></main>
       </div>
       {(me.role === 'Teacher' || me.role === 'Admin') && <Assistant />}
       {me.role === 'Student' && <StudentTutor />}
@@ -7244,7 +7108,7 @@ function App() {
         </Modal>
       )}
       <Toasts />
-    </AppCtx.Provider>
+    </SchoolProvider></AppCtx.Provider>
   );
 }
 export default App;

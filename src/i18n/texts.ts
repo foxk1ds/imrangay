@@ -1124,6 +1124,16 @@ Study Plan | План занятий | Оқу жоспары
 `;
 // The Speaking studio: buttons, statuses, tasks, errors and the report. What the partner says stays English.
 const SPEAKING = `
+Partner: {} · examiner: {} · pronunciation: {} | Партнёр: {} · экзаменатор: {} · произношение: {} | Серіктес: {} · емтихан алушы: {} · айтылу: {}
+The live voice could not start. The session continues with text. | Живой голос не запустился. Занятие продолжается с текстом. | Тірі дауыс іске қосылмады. Сабақ мәтінмен жалғасады.
+Listen (browser voice): {} | Послушать (голос браузера): {} | Тыңдау (браузер дауысы): {}
+Listen: {} | Послушать: {} | Тыңдау: {}
+The studio voice is not set up correctly yet. The text is shown on the screen. | Студийный голос пока настроен неправильно. Текст показан на экране. | Студия дауысы әлі дұрыс бапталмаған. Мәтін экранда көрсетілген.
+The AI did not answer in time. The guided partner continues. | ИИ не ответил вовремя. Продолжает партнёр с готовыми вопросами. | ЖИ уақытында жауап бермеді. Дайын сұрақтары бар серіктес жалғастырады.
+The AI service is busy now. The guided partner continues. | Сервис ИИ сейчас занят. Продолжает партнёр с готовыми вопросами. | ЖИ қызметі қазір бос емес. Дайын сұрақтары бар серіктес жалғастырады.
+The AI service had an error. The guided partner continues. | В сервисе ИИ произошла ошибка. Продолжает партнёр с готовыми вопросами. | ЖИ қызметінде қате болды. Дайын сұрақтары бар серіктес жалғастырады.
+You have reached the limit for this hour. Try again later. | Лимит на этот час исчерпан. Попробуйте позже. | Осы сағаттағы шек таусылды. Кейінірек көріңіз.
+Too many requests in a minute. Please wait a moment. | Слишком много запросов за минуту. Немного подождите. | Бір минутта тым көп сұрау. Сәл күтіңіз.
 Talk with a partner, take an IELTS-style test, play real-life situations and work on pronunciation. The studio gives learning estimates; an official score comes only from a teacher. | Разговаривайте с партнёром, пройдите тест в формате IELTS, сыграйте жизненную ситуацию и потренируйте произношение. Студия даёт учебную оценку; официальную оценку ставит только учитель. | Серіктеспен сөйлесіңіз, IELTS форматындағы тест тапсырыңыз, өмірлік жағдайларды ойнаңыз және айтылымды жаттықтырыңыз. Студия оқу бағасын береді; ресми бағаны тек мұғалім қояды.
 Loading the Speaking studio… | Загружаем студию говорения… | Айтылым студиясы жүктелуде…
 Classic timed practice | Обычная тренировка с таймером | Таймермен кәдімгі жаттығу
@@ -1717,4 +1727,280 @@ Speaking · Structured interview | Говорение · Интервью по �
 Speaking · Advanced interview (C1–C2) | Говорение · Сложное интервью (C1–C2) | Айтылым · Күрделі сұхбат (C1–C2)
 Students: {} · homework: {} | Учеников: {} · заданий: {} | Оқушылар: {} · тапсырмалар: {}
 `;
-export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE, SPEAKING].join('\n');
+// the teacher's cabinet: Overview, Homework, Review Center, Students, Settings (src/teacher)
+const TEACHER = `
+In progress | Идёт | Жүріп жатыр
+All graded | Всё проверено | Бәрі тексерілді
+Review works | Проверить работы | Жұмыстарды тексеру
+{} min ago | {} мин назад | {} мин бұрын
+{} h ago | {} ч назад | {} сағ бұрын
+{} d ago | {} дн. назад | {} күн бұрын
+Waiting | Ждут | Күтуде
+Avatar {} | Аватар {} | Аватар {}
+Class code {} | Код класса {} | Сынып коды {}
+Everybody handed in and every work has a grade. | Все сдали, и каждая работа проверена. | Бәрі тапсырды және әр жұмыс тексерілді.
+Homework comes here by itself when everybody has handed in and you have graded every work. | Задание попадает сюда само, когда все сдали и вы проверили каждую работу. | Бәрі тапсырып, сіз әр жұмысты тексергенде, тапсырма мұнда өзі түседі.
+Archive a class in Classes: its homework and grades stay here. | Отправьте класс в архив в разделе «Классы»: его задания и оценки останутся здесь. | «Сыныптар» бөлімінде сыныпты мұрағаттаңыз: тапсырмалары мен бағалары осында қалады.
+You have no archived classes with homework. | У вас нет классов в архиве с заданиями. | Мұрағатта тапсырмасы бар сыныптарыңыз жоқ.
+Overview | Обзор | Шолу
+Review Center | Центр проверки | Тексеру орталығы
+Settings | Настройки | Баптаулар
+What is happening in your classes today. | Что происходит в ваших классах сегодня. | Сыныптарыңызда бүгін не болып жатыр.
+Welcome, {}! | Здравствуйте, {}! | Сәлеметсіз бе, {}!
+Start reviewing | Начать проверку | Тексеруді бастау
+Create homework | Создать задание | Тапсырма құру
+Create your first class | Создайте первый класс | Алғашқы сыныпты құрыңыз
+Give it a name and a level, for example 7A English, A2. | Дайте ему название и уровень, например «7A English», A2. | Оған атау мен деңгей беріңіз, мысалы, «7A English», A2.
+Share the class code | Поделитесь кодом класса | Сынып кодын жіберіңіз
+Students type it in Classes and appear in your list. | Ученики вводят его в разделе «Классы» и появляются в вашем списке. | Оқушылар оны «Сыныптар» бөлімінде енгізіп, тізіміңізде пайда болады.
+Writing or Speaking, with a deadline. Their works come to the Review Center. | Письмо или говорение, со сроком. Работы приходят в Центр проверки. | Жазылым немесе айтылым, мерзімімен. Жұмыстар Тексеру орталығына түседі.
+joined the class | теперь в классе | сыныпқа қосылды:
+homework set for | — задание для класса | — тапсырма берілген сынып:
+got feedback for | — отзыв за работу | — пікір алған жұмысы:
+My classes | Мои классы | Менің сыныптарым
+Levels and results | Уровни и результаты | Деңгейлер мен нәтижелер
+Active homework | Активные задания | Белсенді тапсырмалар
+Overdue: {} | Просрочено: {} | Мерзімі өткен: {}
+Nothing is overdue | Просроченных нет | Мерзімі өткені жоқ
+Waiting for review | Ждёт проверки | Тексеруді күтуде
+Open the queue | Открыть очередь | Кезекті ашу
+Recently submitted | Недавно сданные | Жақында тапсырылғандар
+All works | Все работы | Барлық жұмыс
+No works yet | Работ пока нет | Әзірге жұмыс жоқ
+to review: {} | на проверку: {} | тексеруге: {}
+Needs attention | Требует внимания | Назар аударыңыз
+not handed in: {} | не сдали: {} | тапсырмағандар: {}
+deadline: {} | срок: {} | мерзімі: {}
+{} of {} handed in | сдали {} из {} | тапсырғаны: {} / {}
+All on time | Всё вовремя | Бәрі уақытында
+No overdue homework and no deadline in the next two days. | Нет просроченных заданий и сроков в ближайшие два дня. | Мерзімі өткен тапсырма да, жақын екі күнде аяқталатын мерзім де жоқ.
+Recent activity | Последние события | Соңғы оқиғалар
+Lessons and tests of the course are reviewed separately. | Уроки и тесты курса проверяются отдельно. | Курстың сабақтары мен тестілері бөлек тексеріледі.
+Set homework, see who has handed it in and what waits for your review. | Задавайте задания, смотрите, кто сдал и что ждёт проверки. | Тапсырма беріңіз, кім тапсырғанын және не тексеруді күтіп тұрғанын көріңіз.
+Homework sections | Разделы заданий | Тапсырма бөлімдері
+Active | Активные | Белсенді
+Submitted | Сданные | Тапсырылған
+Drafts | Черновики | Нобайлар
+Archived | Архив | Мұрағат
+Finished homework | Завершённые задания | Аяқталған тапсырмалар
+Homework of archived classes | Задания классов из архива | Мұрағаттағы сыныптардың тапсырмалары
+All homework | Все задания | Барлық тапсырма
+Overdue | Просрочено | Мерзімі өткен
+Next deadlines | Ближайшие сроки | Жақын мерзімдер
+No homework has a deadline ahead. | Заданий с предстоящим сроком нет. | Мерзімі алда тұрған тапсырма жоқ.
+Press “Create homework” to set the first task. | Нажмите «Создать задание», чтобы дать первое. | Алғашқысын беру үшін «Тапсырма құру» түймесін басыңыз.
+Show more | Показать ещё | Тағы көрсету
+Nothing found | Ничего не найдено | Ештеңе табылмады
+No works here yet | Здесь пока нет работ | Мұнда әзірге жұмыс жоқ
+Change or clear the filters. | Измените или сбросьте фильтры. | Сүзгілерді өзгертіңіз немесе тазалаңыз.
+No homework here | Здесь нет заданий | Мұнда тапсырма жоқ
+Set on | Задано | Берілген күні
+Hide students | Скрыть учеников | Оқушыларды жасыру
+Edit | Изменить | Өзгерту
+Opens a copy in the form; nothing is sent until you press the button. | Откроет копию в форме; ничего не отправится, пока вы не нажмёте кнопку. | Көшірмесін пішінде ашады; түймені баспайынша ештеңе жіберілмейді.
+Use again | Задать снова | Қайта беру
+Graded, no mark | Проверено без оценки | Бағасыз тексерілді
+Graded: {} | Проверено: {} | Тексерілді: {}
+Not handed in | Не сдано | Тапсырылмаған
+Choose a class. | Выберите класс. | Сыныпты таңдаңыз.
+Write a title. | Напишите название. | Атауын жазыңыз.
+The deadline is in the past. | Срок уже прошёл. | Мерзім өтіп кеткен.
+The instructions are too long. | Инструкция слишком длинная. | Нұсқаулық тым ұзын.
+Homework from a draft | Задание из черновика | Нобайдан тапсырма
+New homework | Новое задание | Жаңа тапсырма
+Choose a class | Выберите класс | Сыныпты таңдаңыз
+Students in this class: {} | Учеников в этом классе: {} | Бұл сыныптағы оқушылар: {}
+Type | Тип | Түрі
+Students write a text on the page. | Ученики пишут текст на странице. | Оқушылар мәтінді бетте жазады.
+Students record their voice or choose an audio file. | Ученики записывают голос или выбирают аудиофайл. | Оқушылар дауысын жазады немесе аудиофайл таңдайды.
+Title | Название | Атауы
+e.g. Describe your weekend | например, Describe your weekend | мысалы, Describe your weekend
+Topic (optional) | Тема (необязательно) | Тақырып (міндетті емес)
+e.g. Free time | например, Free time | мысалы, Free time
+Level (optional) | Уровень (необязательно) | Деңгей (міндетті емес)
+Class level: {} | Уровень класса: {} | Сынып деңгейі: {}
+Not set | Не указан | Көрсетілмеген
+What should students write or say? You can add a link to a material. | Что ученики должны написать или сказать? Можно добавить ссылку на материал. | Оқушылар не жазуы немесе айтуы керек? Материалға сілтеме қосуға болады.
+The topic and the level are shown to students above the instructions. | Тему и уровень ученики видят над инструкцией. | Тақырып пен деңгейді оқушылар нұсқаулықтың үстінен көреді.
+Leave it empty for no deadline. | Оставьте пустым, если срока нет. | Мерзім болмаса, бос қалдырыңыз.
+Minimum words (optional) | Минимум слов (необязательно) | Ең аз сөз саны (міндетті емес)
+Sending… | Отправляем… | Жіберілуде…
+Give to the class | Дать классу | Сыныпқа беру
+Save as draft | Сохранить как черновик | Нобай ретінде сақтау
+You have 20 drafts. Delete one to save a new one. | У вас 20 черновиков. Удалите один, чтобы сохранить новый. | Сізде 20 нобай бар. Жаңасын сақтау үшін біреуін өшіріңіз.
+Edit homework | Изменить задание | Тапсырманы өзгерту
+The class and the type cannot be changed. Handed-in work and grades stay. | Класс и тип изменить нельзя. Сданные работы и оценки сохранятся. | Сынып пен түрін өзгертуге болмайды. Тапсырылған жұмыстар мен бағалар сақталады.
+Save changes | Сохранить изменения | Өзгерістерді сақтау
+No drafts | Черновиков нет | Нобай жоқ
+Fill in the form and press “Save as draft”. A draft is saved in your account; students do not see it. | Заполните форму и нажмите «Сохранить как черновик». Черновик хранится в вашем аккаунте, ученики его не видят. | Пішінді толтырып, «Нобай ретінде сақтау» түймесін басыңыз. Нобай аккаунтыңызда сақталады, оқушылар оны көрмейді.
+Without a title | Без названия | Атаусыз
+Draft | Черновик | Нобай
+Not chosen | Не выбран | Таңдалмаған
+Saved | Сохранено | Сақталды
+Open and send | Открыть и отправить | Ашу және жіберу
+Delete draft | Удалить черновик | Нобайды өшіру
+Delete this draft? | Удалить этот черновик? | Бұл нобайды өшіру керек пе?
+Draft saved in your account. Students do not see it. | Черновик сохранён в вашем аккаунте. Ученики его не видят. | Нобай аккаунтыңызда сақталды. Оқушылар оны көрмейді.
+Close the form? What you typed will be lost. | Закрыть форму? Введённый текст пропадёт. | Пішінді жабу керек пе? Жазғаныңыз жоғалады.
+Homework changed. Students see the new text and date. | Задание изменено. Ученики видят новый текст и срок. | Тапсырма өзгертілді. Оқушылар жаңа мәтін мен мерзімді көреді.
+Your grade or comment is not saved. Leave it? | Оценка или комментарий не сохранены. Уйти? | Баға немесе пікір сақталмаған. Шығу керек пе?
+Clear sounds, stress and intonation | Чёткие звуки, ударение и интонация | Анық дыбыстар, екпін және интонация
+Pace, pauses, linking ideas | Темп, паузы, связь мыслей | Қарқын, кідіріс, ойларды байланыстыру
+Tenses, word order, mistakes to repeat | Времена, порядок слов, ошибки для повторения | Шақтар, сөз тәртібі, қайталайтын қателер
+Words for the topic, better choices | Слова по теме, более удачные варианты | Тақырып сөздері, жақсырақ нұсқалар
+Is the task answered in full? | Выполнено ли задание полностью? | Тапсырма толық орындалған ба?
+Paragraphs and linking words | Абзацы и слова-связки | Абзацтар мен жалғаулық сөздер
+Feedback saved. The next work is open. | Отзыв сохранён. Открыта следующая работа. | Пікір сақталды. Келесі жұмыс ашылды.
+Feedback saved. Nothing else waits here. | Отзыв сохранён. Больше здесь ничего не ждёт. | Пікір сақталды. Мұнда күтіп тұрған жұмыс қалмады.
+Read or listen, give a grade and write feedback. The student sees it at once in Classes. | Читайте или слушайте, ставьте оценку и пишите отзыв. Ученик сразу увидит его в «Классах». | Оқыңыз немесе тыңдаңыз, баға қойып, пікір жазыңыз. Оқушы оны «Сыныптарда» бірден көреді.
+Open next submission | Открыть следующую работу | Келесі жұмысты ашу
+Type of work | Тип работы | Жұмыс түрі
+Speaking to review: {} | Говорение на проверку: {} | Тексерілетін айтылым: {}
+Writing to review: {} | Письмо на проверку: {} | Тексерілетін жазылым: {}
+New work from your classes appears here by itself. | Новые работы ваших классов появляются здесь сами. | Сыныптарыңыздың жаңа жұмыстары мұнда өздігінен шығады.
+This work is no longer here | Этой работы здесь больше нет | Бұл жұмыс енді мұнда жоқ
+Choose a work | Выберите работу | Жұмысты таңдаңыз
+All done | Всё проверено | Бәрі тексерілді
+The student may have withdrawn it, or the homework was deleted. | Возможно, ученик отозвал её или задание удалено. | Оқушы оны қайтарып алған немесе тапсырма өшірілген болуы мүмкін.
+Pick a work on the left, or start with the one that waits longest. | Выберите работу в списке или начните с той, что ждёт дольше всех. | Тізімнен жұмыс таңдаңыз немесе ең ұзақ күткенінен бастаңыз.
+There is no work of this type waiting for you. | Работ этого типа на проверку нет. | Бұл түрдегі тексерілетін жұмыс жоқ.
+Student's work | Работа ученика | Оқушының жұмысы
+Back to the list | Назад к списку | Тізімге оралу
+Recording | Запись | Жазба
+Graded on | Проверено | Тексерілген күні
+The student has just handed in a new version. | Ученик только что сдал новую версию. | Оқушы жаңа ғана жаңа нұсқасын тапсырды.
+You see the new one now. | Сейчас вы видите новую. | Қазір жаңасын көріп тұрсыз.
+The task | Задание | Тапсырма мәтіні
+Student recording | Запись ученика | Оқушының жазбасы
+There is no recording in this work. | В этой работе нет записи. | Бұл жұмыста жазба жоқ.
+Loading the text… | Загружаем текст… | Мәтін жүктелуде…
+Grade (0–100) | Оценка (0–100) | Баға (0–100)
+You give the grade yourself. The programme does not suggest or change it. | Оценку ставите вы. Программа её не предлагает и не меняет. | Бағаны өзіңіз қоясыз. Бағдарлама оны ұсынбайды және өзгертпейді.
+Comment for the student | Комментарий для ученика | Оқушыға пікір
+What went well and what to work on | Что получилось и над чем поработать | Не жақсы шықты және немен жұмыс істеу керек
+Comments by criteria (optional) | Комментарии по критериям (необязательно) | Критерийлер бойынша пікір (міндетті емес)
+These are words, not separate marks: the student sees them under your comment. | Это слова, а не отдельные оценки: ученик видит их под вашим комментарием. | Бұл жеке баға емес, сөзбен пікір: оқушы оларды пікіріңіздің астынан көреді.
+Saving… | Сохраняем… | Сақталуда…
+Next submission | Следующая работа | Келесі жұмыс
+After saving, open the next work | После сохранения открывать следующую работу | Сақтағаннан кейін келесі жұмысты ашу
+Organisation | Структура | Құрылымы
+Task | Задание | Тапсырма
+The grade is a whole number from 0 to 100. | Оценка — целое число от 0 до 100. | Баға — 0-ден 100-ге дейінгі бүтін сан.
+The feedback is too long: {} of {} characters. | Отзыв слишком длинный: {} из {} символов. | Пікір тым ұзын: {} / {} таңба.
+Former student | Бывший ученик | Бұрынғы оқушы
+Play | Воспроизвести | Ойнату
+Pause | Пауза | Кідірту
+Back 5 seconds | Назад на 5 секунд | 5 секунд артқа
+Position in the recording | Место в записи | Жазбадағы орны
+Playback speed | Скорость воспроизведения | Ойнату жылдамдығы
+Playback speed: {} | Скорость воспроизведения: {} | Ойнату жылдамдығы: {}
+Loading the recording… | Загружаем запись… | Жазба жүктелуде…
+This browser could not play the recording. Try Chrome or Edge. | Этот браузер не смог воспроизвести запись. Попробуйте Chrome или Edge. | Бұл браузер жазбаны ойната алмады. Chrome немесе Edge қолданып көріңіз.
+Language, messages, account and help. | Язык, сообщения, аккаунт и помощь. | Тіл, хабарламалар, аккаунт және көмек.
+Interface language | Язык интерфейса | Интерфейс тілі
+Menus, buttons and messages change at once. Lessons, tests and your students' works stay in English. | Меню, кнопки и сообщения меняются сразу. Уроки, тесты и работы учеников остаются на английском. | Мәзір, түймелер мен хабарламалар бірден өзгереді. Сабақтар, тестілер мен оқушы жұмыстары ағылшынша қалады.
+Notifications and reviewing | Уведомления и проверка | Хабарламалар және тексеру
+New work messages | Сообщения о новых работах | Жаңа жұмыс туралы хабарлама
+A short message appears in LEVEL UP when a student hands in homework while the site is open. E-mails are not sent. | Когда ученик сдаёт работу, а сайт открыт, в LEVEL UP появляется короткое сообщение. Письма на почту не отправляются. | Сайт ашық кезде оқушы жұмыс тапсырса, LEVEL UP ішінде қысқа хабарлама шығады. Поштаға хат жіберілмейді.
+Open the next work after saving | Открывать следующую работу после сохранения | Сақтағаннан кейін келесі жұмысты ашу
+In the Review Center the next waiting work opens by itself when you save feedback. | В Центре проверки следующая работа открывается сама, когда вы сохраняете отзыв. | Тексеру орталығында пікірді сақтағанда келесі жұмыс өзі ашылады.
+Appearance | Внешний вид | Көрінісі
+Animations | Анимации | Анимациялар
+Turn off movement on the pages of this browser. | Отключите движение на страницах в этом браузере. | Осы браузердегі беттерде қозғалысты өшіріңіз.
+Account | Аккаунт | Аккаунт
+Name and photo | Имя и фото | Аты мен фото
+Sign-in and security | Вход и безопасность | Кіру және қауіпсіздік
+E-mail, password, Google or Apple, and the devices where you are signed in. | Почта, пароль, Google или Apple и устройства, на которых вы вошли. | Пошта, құпиясөз, Google немесе Apple және сіз кірген құрылғылар.
+Manage | Управлять | Басқару
+Classes: {} · students: {} | Классов: {} · учеников: {} | Сыныптар: {} · оқушылар: {}
+Names, levels and codes of your classes. | Названия, уровни и коды ваших классов. | Сыныптарыңыздың атаулары, деңгейлері мен кодтары.
+On a shared computer always sign out: your data is removed from this browser. | На общем компьютере всегда выходите: ваши данные удаляются из этого браузера. | Ортақ компьютерде әрдайым шығыңыз: деректеріңіз осы браузерден өшіріледі.
+Help and support | Помощь и поддержка | Көмек және қолдау
+Answers, problem report and your data | Ответы, сообщение о проблеме и ваши данные | Жауаптар, мәселе туралы хабарлау және деректеріңіз
+How the cabinet works, how to report a problem and how to download your data. | Как работает кабинет, как сообщить о проблеме и как скачать свои данные. | Кабинет қалай жұмыс істейді, мәселе туралы қалай хабарлау және деректерді қалай жүктеп алу керек.
+Open Help | Открыть помощь | Көмекті ашу
+Level, homework and grades of every student in your classes. | Уровень, задания и оценки каждого ученика ваших классов. | Сыныптарыңыздағы әр оқушының деңгейі, тапсырмалары мен бағалары.
+All classes | Все классы | Барлық сынып
+Order | Порядок | Реті
+By name | По имени | Аты бойынша
+Most homework missing | Больше всего несданных | Тапсырмағаны ең көп
+Lowest average first | Сначала низкий средний балл | Алдымен төмен орташа баға
+Highest average first | Сначала высокий средний балл | Алдымен жоғары орташа баға
+missing: {} | не сдано: {} | тапсырылмаған: {}
+Levels come from each student's own placement test or progress. Grades are the ones you gave. | Уровень берётся из теста или прогресса самого ученика. Оценки — те, что поставили вы. | Деңгей оқушының өз тесті немесе үлгерімінен алынады. Бағалар — сіз қойғандар.
+joined: {} | в классе с {} | сыныпта: {} бастап
+Works | Работы | Жұмыстар
+This student has not handed in anything yet. | Этот ученик пока ничего не сдал. | Бұл оқушы әзірге ештеңе тапсырған жоқ.
+New work handed in: {}, {} | Сдана новая работа: {}, {} | Жаңа жұмыс тапсырылды: {}, {}
+New works handed in: {} | Сдано новых работ: {} | Тапсырылған жаңа жұмыстар: {}
+The latest changes could not be read. | Не удалось прочитать последние изменения. | Соңғы өзгерістерді оқу мүмкін болмады.
+Your classes could not be loaded. | Не удалось загрузить ваши классы. | Сыныптарыңызды жүктеу мүмкін болмады.
+Loading your classes… | Загружаем ваши классы… | Сыныптарыңыз жүктелуде…
+Homework belongs to a class. Create a class and share its code with your students. | Задание даётся классу. Создайте класс и поделитесь его кодом с учениками. | Тапсырма сыныпқа беріледі. Сынып құрып, кодын оқушыларға жіберіңіз.
+Newest first | Сначала новые | Алдымен жаңалары
+Oldest first | Сначала старые | Алдымен ескілері
+By deadline | По сроку | Мерзімі бойынша
+Most to review | Больше всего на проверку | Тексерілетіні ең көп
+By title | По названию | Атауы бойынша
+Waiting longest first | Сначала те, что ждут дольше | Алдымен ұзақ күткендері
+By student | По ученику | Оқушы бойынша
+Highest grade | Высокая оценка сначала | Алдымен жоғары баға
+Search by title or text | Поиск по названию или тексту | Атауы немесе мәтіні бойынша іздеу
+Search by student or title | Поиск по ученику или названию | Оқушы немесе атау бойынша іздеу
+Search | Поиск | Іздеу
+Filters: {} | Фильтры: {} | Сүзгілер: {}
+Filters | Фильтры | Сүзгілер
+All students | Все ученики | Барлық оқушы
+All types | Все типы | Барлық түрі
+Any status | Любой статус | Кез келген күй
+With work to review | Есть работы на проверку | Тексерілетін жұмысы бар
+Any date | Любая дата | Кез келген күн
+Last 7 days | Последние 7 дней | Соңғы 7 күн
+Last 30 days | Последние 30 дней | Соңғы 30 күн
+Last 90 days | Последние 90 дней | Соңғы 90 күн
+Clear | Сбросить | Тазалау
+: create a class, share its 8-character code, see and manage its students. | : создайте класс, поделитесь кодом из 8 знаков, смотрите учеников и управляйте списком. | : сынып құрыңыз, 8 таңбалы кодын жіберіңіз, оқушыларды көріп, тізімді басқарыңыз.
+: read or listen to the original, give a grade out of 100 and a comment. The student sees it at once. | : читайте или слушайте оригинал, ставьте оценку из 100 и пишите комментарий. Ученик сразу его видит. | : түпнұсқаны оқыңыз немесе тыңдаңыз, 100-ден баға қойып, пікір жазыңыз. Оқушы оны бірден көреді.
+: set Writing or Speaking tasks, save drafts, see who has not handed in. | : давайте письменные и устные задания, сохраняйте черновики, смотрите, кто не сдал. | : жазбаша және ауызша тапсырма беріңіз, нобай сақтаңыз, кім тапсырмағанын көріңіз.
+Choose a picture or upload your photo: PNG, JPG or WebP, up to 8 MB. Only you see it. | Выберите картинку или загрузите фото: PNG, JPG или WebP, до 8 МБ. Его видите только вы. | Суретті таңдаңыз немесе фото жүктеңіз: PNG, JPG немесе WebP, 8 МБ дейін. Оны тек сіз көресіз.
+Choose another photo | Выбрать другое фото | Басқа фото таңдау
+Classes, homework and grades are kept in the school database (Supabase). It is not connected on this address, so nothing is shown here instead of invented data. | Классы, задания и оценки хранятся в школьной базе (Supabase). На этом адресе она не подключена, поэтому здесь пусто, а не выдуманные данные. | Сыныптар, тапсырмалар мен бағалар мектеп базасында (Supabase) сақталады. Бұл мекенжайда ол қосылмаған, сондықтан ойдан шығарылған деректің орнына бос тұр.
+Create a class, share its code and see who has joined. | Создайте класс, поделитесь кодом и смотрите, кто вступил. | Сынып құрып, кодын жіберіңіз және кім қосылғанын көріңіз.
+E-mail: | Почта: | Пошта:
+Edit class | Изменить класс | Сыныпты өзгерту
+Homework of this class | Задания этого класса | Осы сыныптың тапсырмалары
+Homework: {} · to review: {} | Заданий: {} · на проверку: {} | Тапсырмалар: {} · тексеруге: {}
+New class name | Новое название класса | Сыныптың жаңа атауы
+New photo | Новое фото | Жаңа фото
+Open homework | Открыть задания | Тапсырмаларды ашу
+Photo saved | Фото сохранено | Фото сақталды
+Save photo | Сохранить фото | Фотоны сақтау
+This is how your photo will look. | Так будет выглядеть ваше фото. | Фотоңыз осылай көрінеді.
+This photo could not be saved. Choose another one. | Не удалось сохранить это фото. Выберите другое. | Бұл фотоны сақтау мүмкін болмады. Басқасын таңдаңыз.
+This section needs the shared database | Этому разделу нужна общая база данных | Бұл бөлімге ортақ дерекқор керек
+Works graded | Проверено работ | Тексерілген жұмыстар
+Your name in LEVEL UP. It changes everywhere at once. | Ваше имя в LEVEL UP. Оно меняется сразу везде. | LEVEL UP ішіндегі атыңыз. Ол барлық жерде бірден өзгереді.
+your photo | ваше фото | сіздің фотоңыз
+This is your own class. | Это ваш собственный класс. | Бұл сіздің өз сыныбыңыз.
+This work has already been graded and cannot be changed. | Эта работа уже проверена, изменить её нельзя. | Бұл жұмыс тексерілген, оны өзгертуге болмайды.
+No connection to the server. Check the internet and try again. | Нет связи с сервером. Проверьте интернет и попробуйте снова. | Сервермен байланыс жоқ. Интернетті тексеріп, қайталап көріңіз.
+The school server is not answering right now. Try again in a few minutes; if it keeps happening, tell your teacher. | Школьный сервер сейчас не отвечает. Попробуйте через несколько минут; если не поможет, скажите учителю. | Мектеп сервері қазір жауап бермейді. Бірнеше минуттан кейін қайталаңыз; көмектеспесе, мұғалімге айтыңыз.
+Your profile is not ready yet. Reload the page. | Ваш профиль ещё не готов. Обновите страницу. | Профиліңіз әлі дайын емес. Бетті жаңартыңыз.
+Give the class a name. | Дайте классу название. | Сыныпқа атау беріңіз.
+The class was not changed. Reload the page and try again. | Класс не изменён. Обновите страницу и попробуйте снова. | Сынып өзгермеді. Бетті жаңартып, қайталап көріңіз.
+A class code has 8 letters and digits, for example K7MP2QXA. | Код класса — 8 букв и цифр, например K7MP2QXA. | Сынып коды — 8 әріп пен сан, мысалы K7MP2QXA.
+Give the homework a title. | Дайте заданию название. | Тапсырмаға атау беріңіз.
+The deadline was not changed. Reload the page and try again. | Срок не изменён. Обновите страницу и попробуйте снова. | Мерзім өзгермеді. Бетті жаңартып, қайталап көріңіз.
+The homework was not changed. Reload the page and try again. | Задание не изменено. Обновите страницу и попробуйте снова. | Тапсырма өзгермеді. Бетті жаңартып, қайталап көріңіз.
+This work is no longer here. The student may have withdrawn it. | Этой работы больше нет. Возможно, ученик её отозвал. | Бұл жұмыс енді жоқ. Оқушы оны қайтарып алған болуы мүмкін.
+Write your answer first. | Сначала напишите ответ. | Алдымен жауабыңызды жазыңыз.
+The text is too long (maximum 12,000 characters). | Текст слишком длинный (не больше 12 000 знаков). | Мәтін тым ұзын (ең көбі 12 000 таңба).
+Record or choose an audio file first. | Сначала запишите ответ или выберите аудиофайл. | Алдымен жауапты жазыңыз немесе аудиофайл таңдаңыз.
+The recording is larger than 20 MB. Record a shorter answer. | Запись больше 20 МБ. Запишите ответ короче. | Жазба 20 МБ-тан үлкен. Қысқарақ жауап жазыңыз.
+This file type is not supported. Use a recording from the page, or an MP3, M4A, OGG or WebM file. | Этот тип файла не поддерживается. Запишите ответ на странице или выберите MP3, M4A, OGG или WebM. | Бұл файл түрі қолдау таппайды. Жауапты бетте жазыңыз немесе MP3, M4A, OGG не WebM файлын таңдаңыз.
+The recording was not found, or you do not have permission to listen to it. | Запись не найдена, или у вас нет права её слушать. | Жазба табылмады немесе оны тыңдауға рұқсатыңыз жоқ.
+The score must be between 0 and 100. | Оценка должна быть от 0 до 100. | Баға 0 мен 100 аралығында болуы керек.
+The feedback is too long (maximum 4,000 characters). | Отзыв слишком длинный (не больше 4000 знаков). | Пікір тым ұзын (ең көбі 4000 таңба).
+The grade was not saved. Reload the page and try again. | Оценка не сохранена. Обновите страницу и попробуйте снова. | Баға сақталмады. Бетті жаңартып, қайталап көріңіз.
+`;
+export const TEXTS = [TUTOR, COMMON, AUTH, HOME, LEARN, TESTS, LIBRARY, CLASSES, STAFF, HELP, MORE, SPEAKING, TEACHER].join('\n');

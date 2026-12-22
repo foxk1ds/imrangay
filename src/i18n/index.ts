@@ -10,7 +10,7 @@ type Dict = { exact: Map<string, string>; patterns: [RegExp, string][] };
 
 /** English learning content and people's own texts. */
 export const SKIP = 'body [lang="en"],[translate="no"],script,style,code,textarea,.mq p,.mq-opts,.opt,.order-line,.reader-page,.passage,.script-line,.q-text,.book-card-title,.topic-body,.msg,.ai-msgs,.brand,.num-only';
-const ATTRS = ['placeholder', 'aria-label', 'title'];
+const ATTRS = ['placeholder', 'aria-label', 'title', 'data-label']; // data-label: the names of the columns of a table on a phone
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** Lines "English | Russian | Kazakh". {} stands for a number, a name or another word that stays as it is. */
@@ -49,7 +49,7 @@ function doAttrs(el: Element) {
 }
 function walk(root: Node) {
   if (root.nodeType === 3) { doText(root as Text); return; } if (root.nodeType !== 1) return;
-  const el = root as Element; doAttrs(el); el.querySelectorAll('[placeholder],[aria-label],[title]').forEach(doAttrs);
+  const el = root as Element; doAttrs(el); el.querySelectorAll(ATTRS.map(a => `[${a}]`).join()).forEach(doAttrs);
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), all: Text[] = []; while (w.nextNode()) all.push(w.currentNode as Text); all.forEach(doText);
 }
 function restore() {

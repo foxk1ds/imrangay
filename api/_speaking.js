@@ -17,10 +17,10 @@ export function flags(env = process.env) {
     pronunciation: pron === 'azure' && !!env.AZURE_SPEECH_KEY && (!!env.AZURE_SPEECH_REGION || !!env.AZURE_SPEECH_ENDPOINT) ? 'azure' : 'off',
     realtime: realtime === 'openai' && !!env.OPENAI_API_KEY ? 'openai' : 'off',
     realtimeModel: env.SPEAKING_REALTIME_MODEL || 'gpt-realtime-mini',
-    // the partner's voice: ElevenLabs (one fixed voice for every mode) or, when off, the browser's own voice
+    // the studio voices: ElevenLabs, one fixed voice for each role. When it is off the lines are shown as text
     voice: voice === 'elevenlabs' && !!env.ELEVENLABS_API_KEY ? 'elevenlabs' : 'off',
-    voiceId: /^[A-Za-z0-9]{10,40}$/.test(String(env.SPEAKING_VOICE_ID || '')) ? env.SPEAKING_VOICE_ID : VOICE.id,
-    voiceModel: VOICE_MODELS.includes(env.SPEAKING_VOICE_MODEL) ? env.SPEAKING_VOICE_MODEL : VOICE.model,
+    voices: voicesFor(env),
+    voiceModel: VOICE_MODELS.includes(env.SPEAKING_VOICE_MODEL) ? env.SPEAKING_VOICE_MODEL : VOICE_MODELS[0],
     voiceCharsPerHour: num(env.SPEAKING_VOICE_CHARS_PER_HOUR, 6000, 200, 200000),
     maxSessionSec: num(env.SPEAKING_MAX_SESSION_SECONDS, 600, 60, 3600),   // the browser stops a session after this
     maxTurns: num(env.SPEAKING_MAX_TURNS, 24, 4, 80),
@@ -31,10 +31,24 @@ export function flags(env = process.env) {
 }
 
 // ---------------------------------------------------------------- the partner's voice (ElevenLabs text to speech)
-/** One voice everywhere: "Alice" (ElevenLabs default voice library, British English, clear and calm, made for teaching).
- *  The browser can never choose another voice or model: both are fixed here or by the owner's server settings. */
-export const VOICE = { id: 'Xb7hH8MSUJpSbSDYk0k2', name: 'Alice (British English)', model: 'eleven_multilingual_v2' };
-export const VOICE_MODELS = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_turbo_v2_5', 'eleven_v3'];
+/** One constant voice for each AI role. They are ready-made voices from ElevenLabs' own list of replacements for its Default voices,
+ *  which stop working on 31 December 2026 (help-center/product/voices/my-voices/what-are-default-voices): these ones have no end date.
+ *  The browser sends only the name of a role; it can never choose a voice or a model. The owner can change a voice in the server settings. */
+export const VOICES = {
+  examiner: { id: 'fnYMz3F5gMEDGMWcH1ex', name: 'Finley' },      // IELTS Speaking: replaces Daniel
+  partner: { id: '6WwXjDDEMyNmFG95zycZ', name: 'Eldrin' },       // Conversation and Situations: "Crisp British Baritone", replaces George
+  pronunciation: { id: 'BFd5oBc2DDna33pSi4Gf', name: 'Alicia' }  // Pronunciation practice and "Listen" in reports: replaces Alice
+};
+export const voiceRole = r => (Object.hasOwn(VOICES, String(r)) ? String(r) : 'partner');
+function voicesFor(env) {
+  const good = v => /^[A-Za-z0-9]{10,40}$/.test(String(v || ''));
+  return Object.fromEntries(Object.entries(VOICES).map(([role, v]) => {
+    const own = [env['SPEAKING_VOICE_ID_' + role.toUpperCase()], env.SPEAKING_VOICE_ID].find(good); // a voice for this role, or one voice for all
+    return [role, own ? { id: String(own), name: (Object.values(VOICES).find(x => x.id === own) || { name: 'School voice' }).name } : v];
+  }));
+}
+/** The first one is the default. Flash costs half as much and answers faster, but sounds a little less natural. */
+export const VOICE_MODELS = ['eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_v3'];
 export const VOICE_MAX_CHARS = 420;
 /** The exact text the partner shows, made safe to send: no control characters, no markup, at most 420 characters. */
 export function speechText(t) {
@@ -46,9 +60,9 @@ export const voiceSeconds = text => Math.max(1, Math.ceil(String(text || '').len
 /** The learner's pace (CEFR_STYLE.rate 0.8–1.0) becomes the voice speed (ElevenLabs allows 0.7–1.2). */
 export const voiceSpeed = r => { const n = Number(r); return Number.isFinite(n) ? Math.round(Math.min(1.1, Math.max(0.8, n)) * 100) / 100 : 1; };
 /** The streaming request: MP3 44.1 kHz 64 kb/s starts playing while the rest is still being made. */
-export function ttsRequest(env, f, text, rate) {
+export function ttsRequest(env, f, text, rate, role) {
   return {
-    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(f.voiceId)}/stream?output_format=mp3_44100_64`,
+    url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(f.voices[voiceRole(role)].id)}/stream?output_format=mp3_44100_64`,
     headers: { 'xi-api-key': String(env.ELEVENLABS_API_KEY || ''), 'content-type': 'application/json', accept: 'audio/mpeg' },
     body: JSON.stringify({ text, model_id: f.voiceModel, apply_text_normalization: 'auto',
       voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true, speed: voiceSpeed(rate) } })

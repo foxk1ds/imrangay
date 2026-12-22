@@ -5,14 +5,14 @@
 //   turn       → the partner's next line from the text model (SPEAKING_AI=on)
 //   feedback   → one JSON feedback call at the end of a session (SPEAKING_AI=on)
 //   pronounce  → Azure pronunciation assessment of ≤30 s of the ORIGINAL audio (SPEAKING_PRONUNCIATION=azure + key)
-//   voice      → the partner's line as speech, streamed (SPEAKING_VOICE=elevenlabs + key); one fixed voice for every mode
+//   voice      → the partner's line as speech, streamed (SPEAKING_VOICE=elevenlabs + key); one fixed voice for each role (examiner, partner, pronunciation)
 //   realtime   → a short-lived client secret for an OpenAI Realtime voice session (SPEAKING_REALTIME=openai + key)
 // If something is not available the browser uses the built-in partner and the local analysis, and says so.
 import { verifyClerkClaims, AI_ROLES, db } from './assistant.js';
 import { chain, callProvider, PROVIDERS } from './_providers.js';
 import { scrub, needsPerson, HELP_TEXT, unsuitable } from './_student.js';
 import { leaksRules } from './_tutor.js';
-import { flags, mode, locale, cleanTurns, cleanContext, partnerPrompt, FEEDBACK_PROMPT, parseFeedback, finishTurn, wavInfo, azureRequest, normaliseAzure, realtimeSession, speechText, voiceSeconds, ttsRequest, VOICE } from './_speaking.js';
+import { flags, mode, locale, cleanTurns, cleanContext, partnerPrompt, FEEDBACK_PROMPT, parseFeedback, finishTurn, wavInfo, azureRequest, normaliseAzure, realtimeSession, speechText, voiceSeconds, ttsRequest } from './_speaking.js';
 
 const hits = new Map();
 function allow(key, limit, windowMs) {
@@ -65,7 +65,7 @@ export default async function handler(req, res) {
     if (!w.staff && (textOk || f.pronunciation !== 'off' || f.realtime !== 'off' || f.voice !== 'off')) { try { school = await schoolAllows(w); } catch { school = 'limits'; } }
     const yes = school === 'allowed';
     return res.status(200).json({ dialogue: textOk && yes, pronunciation: yes ? f.pronunciation : 'off', realtime: yes && (w.staff || process.env.AI_STUDENTS === 'on') ? f.realtime : 'off',
-      voice: yes ? f.voice : 'off', voiceName: yes && f.voice !== 'off' ? (f.voiceId === VOICE.id ? VOICE.name : 'School voice') : null,
+      voice: yes ? f.voice : 'off', voiceNames: yes && f.voice !== 'off' ? Object.fromEntries(Object.entries(f.voices).map(([k, v]) => [k, v.name])) : null,
       maxSessionSec: f.maxSessionSec, maxTurns: f.maxTurns, reason: yes ? null : (WHY[school] || school) });
   }
 
@@ -143,12 +143,14 @@ export default async function handler(req, res) {
       if (took === undefined) return res.status(503).json({ error: 'not_configured' }); // migration 18 is needed: never call a paid service uncounted
       if (took !== 'ok') return res.status(took === 'off' ? 503 : 429).json({ error: took === 'off' ? 'paused' : took });
     } catch (e) { console.warn('speaking: limits could not be checked', e && e.name); return res.status(502).json({ error: 'limits' }); }
-    const rq = ttsRequest(process.env, f, text, b.rate), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
+    const rq = ttsRequest(process.env, f, text, b.rate, b.role), ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 20000);
     req.on && req.on('close', () => ctl.abort()); // the learner interrupted: stop paying for the rest of the line
     try {
       const r = await fetch(rq.url, { method: 'POST', headers: rq.headers, body: rq.body, redirect: 'error', signal: ctl.signal });
       if (r.status === 429) return res.status(429).json({ error: 'quota' });
       if (r.status === 401 || r.status === 403) { console.warn('speaking: voice service refused the key', r.status); return res.status(502).json({ error: 'voice_key' }); }
+      // the voice was removed, the plan does not include it, or the settings are wrong: only the owner can repair this
+      if ([400, 402, 404, 422].includes(r.status)) { console.warn('speaking: voice settings refused', r.status); return res.status(502).json({ error: 'voice_setup' }); }
       if (!r.ok || !r.body) { console.warn('speaking: voice HTTP', r.status); return res.status(502).json({ error: 'upstream' }); }
       res.status(200); res.setHeader('Content-Type', 'audio/mpeg'); res.setHeader('X-Voice', 'elevenlabs');
       const reader = r.body.getReader();

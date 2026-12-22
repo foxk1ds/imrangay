@@ -16,6 +16,12 @@ Branch `feat/ai-speaking`, cut from `main` e5e9fbc. Not pushed, not merged, Prod
 
 ## 2. The new voice: ElevenLabs
 
+> **Changed on 2026-12-23.** All ElevenLabs Default voices, "Alice" among them, stop working on 31 December 2026. There are now three voices,
+> one fixed ID per role: examiner **Finley** `fnYMz3F5gMEDGMWcH1ex`, conversation partner **Eldrin** `6WwXjDDEMyNmFG95zycZ`,
+> pronunciation practice **Alicia** `BFd5oBc2DDna33pSi4Gf`. They need a paid ElevenLabs plan. The browser voice never starts by itself any more:
+> without ElevenLabs the lines are text, and the learner may switch the browser voice on with a named button.
+> The points "Voice", "One voice everywhere" and "Without ElevenLabs" below describe the version of 2026-12-20.
+
 - **Voice:** "Alice" (ElevenLabs voice library, British English, clear and calm, made for teaching), id `Xb7hH8MSUJpSbSDYk0k2`.
 - **Model:** `eleven_multilingual_v2`, the most natural. `eleven_flash_v2_5` is a flag for half the price.
 - **Settings:** stability 0.5, similarity 0.75, speaker boost, text normalisation on. Speed follows the learner's level: 0.8–1.0, A1 slowest.

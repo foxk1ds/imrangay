@@ -51,6 +51,12 @@ export async function createClass(sb: SupabaseClient, teacherId: string, name: s
 export async function setArchived(sb: SupabaseClient, classId: string, archived: boolean) {
   const r = await sb.from('classes').update({ archived }).eq('id', classId); if (r.error) fail(r.error);
 }
+/** New name and level of a class (only its teacher, by policy). */
+export async function updateClass(sb: SupabaseClient, classId: string, name: string, level: string | null) {
+  const clean = name.trim().slice(0, 80); if (!clean) throw new Error('Give the class a name.');
+  const r = await sb.from('classes').update({ name: clean, level: level || null }).eq('id', classId).select('id'); if (r.error) fail(r.error);
+  if (!(r.data || []).length) throw new Error('The class was not changed. Reload the page and try again.');
+}
 export async function joinClass(sb: SupabaseClient, code: string): Promise<{ class_id: string; class_name: string }> {
   const c = normCode(code); if (!isCodeShape(c)) throw new Error('A class code has 8 letters and digits, for example K7MP2QXA.');
   const r = await sb.rpc('join_class', { p_code: c }); if (r.error) fail(r.error);
@@ -90,15 +96,37 @@ export async function setDeadline(sb: SupabaseClient, id: string, due_at: string
   const r = await sb.from('assignments').update({ due_at }).eq('id', id).select('id'); if (r.error) fail(r.error);
   if (!(r.data || []).length) throw new Error('The deadline was not changed. Reload the page and try again.');
 }
+/** Title, instructions and minimum words of a homework. The class and the type stay: students may already have handed in. */
+export async function updateAssignment(sb: SupabaseClient, id: string, a: { title: string; instructions: string; min_words: number | null; due_at: string | null }) {
+  if (!a.title.trim()) throw new Error('Give the homework a title.');
+  const r = await sb.from('assignments').update({ title: a.title.trim().slice(0, 120), instructions: a.instructions.slice(0, 4000), min_words: a.min_words, due_at: a.due_at }).eq('id', id).select('id');
+  if (r.error) fail(r.error); if (!(r.data || []).length) throw new Error('The homework was not changed. Reload the page and try again.');
+}
 export async function deleteAssignment(sb: SupabaseClient, id: string) {
   const r = await sb.from('assignments').delete().eq('id', id); if (r.error) fail(r.error);
 }
 
 // ---------------------------------------------------------------- submissions
-export async function listSubmissions(sb: SupabaseClient, assignmentIds: string[]): Promise<Submission[]> {
-  if (!assignmentIds.length) return [];
-  const r = await sb.from('submissions').select('id, assignment_id, student_id, body, words, recording_bucket, recording_path, duration_seconds, status, score, feedback, graded_at, submitted_at').in('assignment_id', assignmentIds);
-  if (r.error) fail(r.error); return (r.data || []) as Submission[];
+const SUB_COLS = 'id, assignment_id, student_id, words, recording_bucket, recording_path, duration_seconds, status, score, feedback, graded_at, submitted_at';
+/** The database answers with at most 1,000 rows at a time, and a very long list of ids does not fit into one address:
+ *  read in parts, so that numbers on the teacher's pages are never quietly too small. */
+async function submissionRows(sb: SupabaseClient, ids: string[], cols: string): Promise<Submission[]> {
+  const out: Submission[] = [], PAGE = 1000;
+  for (let i = 0; i < ids.length; i += 80) {
+    for (let from = 0; ; from += PAGE) {
+      const r = await sb.from('submissions').select(cols).in('assignment_id', ids.slice(i, i + 80)).order('id').range(from, from + PAGE - 1);
+      if (r.error) fail(r.error); const rows = (r.data || []) as unknown as Submission[]; out.push(...rows); if (rows.length < PAGE) break;
+    }
+  }
+  return out;
+}
+export const listSubmissions = (sb: SupabaseClient, assignmentIds: string[]) => submissionRows(sb, assignmentIds, SUB_COLS + ', body');
+/** The same rows without the students' texts, for lists and numbers that are read again every few seconds. */
+export async function listWorks(sb: SupabaseClient, assignmentIds: string[]): Promise<Submission[]> { return (await submissionRows(sb, assignmentIds, SUB_COLS)).map(x => ({ ...x, body: null })); }
+/** One work with its text, read when the teacher opens it. */
+export async function getWork(sb: SupabaseClient, id: string): Promise<Submission> {
+  const r = await sb.from('submissions').select(SUB_COLS + ', body').eq('id', id).maybeSingle(); if (r.error) fail(r.error);
+  if (!r.data) throw new Error('This work is no longer here. The student may have withdrawn it.'); return r.data as unknown as Submission;
 }
 export async function submitWriting(sb: SupabaseClient, assignmentId: string, studentId: string, body: string, existing?: Submission | null) {
   const text = body.trim(); if (!text) throw new Error('Write your answer first.');
@@ -124,14 +152,18 @@ export async function submitSpeaking(sb: SupabaseClient, assignmentId: string, s
     : await sb.from('submissions').insert({ assignment_id: assignmentId, student_id: studentId, ...row });
   if (r.error) fail(r.error);
 }
-/** A short-lived link to listen to a recording (works only for the owner and the class teacher, by policy). */
-export async function recordingUrl(sb: SupabaseClient, path: string): Promise<string> {
-  const r = await sb.storage.from('recordings').createSignedUrl(path, 600); if (r.error) fail(r.error); return (r.data as any).signedUrl;
+/** The original recording as a file in the memory of this tab. The database lets only its owner and the class teacher read it. No link is
+ *  made, so there is nothing that could be copied, shared or left in the browser history. */
+export async function recordingFile(sb: SupabaseClient, path: string): Promise<Blob> {
+  const r = await sb.storage.from('recordings').download(path);
+  if (r.error || !r.data) { const m = String((r.error && r.error.message) || ''); if (/not.?found|\{\}|400|404/i.test(m)) throw new Error('The recording was not found, or you do not have permission to listen to it.'); fail(r.error); }
+  return r.data as Blob;
 }
 export async function gradeSubmission(sb: SupabaseClient, id: string, score: number | null, feedback: string) {
   if (score !== null && (!Number.isFinite(score) || score < 0 || score > 100)) throw new Error('The score must be between 0 and 100.');
-  const r = await sb.from('submissions').update({ score, feedback: feedback.trim().slice(0, 4000) || null }).eq('id', id);
-  if (r.error) fail(r.error);
+  if (feedback.trim().length > 4000) throw new Error('The feedback is too long (maximum 4,000 characters).');
+  const r = await sb.from('submissions').update({ score, feedback: feedback.trim() || null }).eq('id', id).select('id');
+  if (r.error) fail(r.error); if (!(r.data || []).length) throw new Error('The grade was not saved. Reload the page and try again.');
 }
 
 // ---------------------------------------------------------------- small pure helpers (tested in scripts/check-school.ts)

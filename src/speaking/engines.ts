@@ -21,8 +21,10 @@ export async function api<T = any>(op: string, payload: object, ms = 15000): Pro
     return r.ok && j && !j.error ? j : { error: (j && j.error) || (r.status === 404 ? 'no_server' : 'http_' + r.status) };
   } catch (e: any) { return { error: e && e.name === 'AbortError' ? 'timeout' : 'network' } as ApiAnswer<T>; } finally { clearTimeout(timer); }
 }
-export interface Availability { dialogue: boolean; pronunciation: 'azure' | 'off'; realtime: 'openai' | 'off'; voice: 'elevenlabs' | 'off'; voiceName: string | null; maxSessionSec: number; maxTurns: number; reason: string | null }
-export const OFFLINE: Availability = { dialogue: false, pronunciation: 'off', realtime: 'off', voice: 'off', voiceName: null, maxSessionSec: 600, maxTurns: 24, reason: null };
+/** Who is speaking. The server keeps one constant voice for each role. */
+export type VoiceRole = 'examiner' | 'partner' | 'pronunciation';
+export interface Availability { dialogue: boolean; pronunciation: 'azure' | 'off'; realtime: 'openai' | 'off'; voice: 'elevenlabs' | 'off'; voiceNames: Record<VoiceRole, string> | null; maxSessionSec: number; maxTurns: number; reason: string | null }
+export const OFFLINE: Availability = { dialogue: false, pronunciation: 'off', realtime: 'off', voice: 'off', voiceNames: null, maxSessionSec: 600, maxTurns: 24, reason: null };
 export async function availability(): Promise<Availability & { error?: string }> {
   const r = await api<Availability>('status', {}, 8000);
   return r.error ? { ...OFFLINE, error: r.error } : ({ ...OFFLINE, ...r } as Availability);
@@ -46,12 +48,13 @@ export const ERR: Record<string, string> = {
   consent: 'Please agree to send the recording first.', too_long: 'The recording is too long.', too_short: 'The recording is too short.', limits: 'The limits could not be checked. Try again later.',
   no_server: 'The Speaking server is not available here.',
   voice_key: 'The voice service did not accept the server key. The text is shown on the screen.', voice_play: 'This browser could not play the voice. The text is shown on the screen.',
+  voice_setup: 'The studio voice is not set up correctly yet. The text is shown on the screen.',
   voice_failed: 'The partner\'s voice did not load. Read the line on the screen; the session continues.'
 };
 export const why = (code: string) => ERR[code] || 'Something went wrong. Please try again.';
 
 // ---------------------------------------------------------------- the partner's voice: ElevenLabs through /api/speaking
-// One fixed voice for every mode (chosen on the server). The MP3 is streamed: playback starts with the first chunk. Lines already
+// One fixed voice for each role (chosen on the server). The MP3 is streamed: playback starts with the first chunk. Lines already
 // heard in this tab are kept in memory, so "Listen again" costs nothing. If a line fails, the text stays on the screen and the
 // browser voice is NOT used instead: the learner never hears a different voice by surprise.
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
@@ -68,16 +71,16 @@ export class CloudSpeaker {
     if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; }
     const d = this.done; this.done = null; if (d) d('interrupted');
   }
-  /** Speaks exactly this text. → 'ok' | 'interrupted' | an error code. */
-  async play(text: string, rate: number): Promise<string> {
+  /** Speaks exactly this text in the voice of this role. → 'ok' | 'interrupted' | an error code. */
+  async play(text: string, rate: number, role: VoiceRole): Promise<string> {
     this.stop(); this.lastText = text; this.lines++;
-    const key = rate.toFixed(2) + '|' + text, ctl = new AbortController(); this.ctl = ctl;
+    const key = role + '|' + rate.toFixed(2) + '|' + text, ctl = new AbortController(); this.ctl = ctl;
     let blob = heard.get(key) || null, res: Response | null = null;
     if (!blob) {
       const clerk = (window as any).Clerk, token = clerk && clerk.session ? await clerk.session.getToken().catch(() => null) : null;
       if (!token) return 'sign_in';
       try {
-        res = await fetch('/api/speaking', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ op: 'voice', text, rate }) });
+        res = await fetch('/api/speaking', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ op: 'voice', text, rate, role }) });
       } catch (e: any) { return ctl.signal.aborted ? 'interrupted' : 'network'; }
       if (!res.ok || !res.body) { const j = await res.json().catch(() => null); return (j && j.error) || 'voice_failed'; }
     }
@@ -114,15 +117,13 @@ export class CloudSpeaker {
     const r = await ended; if (this.url) { URL.revokeObjectURL(this.url); this.url = ''; } if (this.ctl === ctl) this.ctl = null; return r;
   }
 }
-/** The browser's own voice, only when the server has no voice service: the most natural English voice this device has. */
+/** The browser's own voice: used only when the learner turns it on by name. The most natural English voice this device has. */
 export function browserVoice(lang: string): SpeechSynthesisVoice | null {
   const s = typeof window !== 'undefined' ? window.speechSynthesis : null; if (!s) return null;
   const v = s.getVoices().filter(x => x.lang && x.lang.replace('_', '-').startsWith(lang));
   const rank = (x: SpeechSynthesisVoice) => (/premium|enhanced|neural|natural|siri/i.test(x.name) ? 4 : /google|microsoft .*online/i.test(x.name) ? 3 : /serena|libby|sonia|ryan|kate|martha|arthur/i.test(x.name) ? 2 : /compact|eloquence|albert|bad news|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph/i.test(x.name) ? -5 : 0);
   return v.sort((a, b) => rank(b) - rank(a))[0] || null;
 }
-/** Only a voice that calls itself natural is switched on without asking; an ordinary computer voice waits for the learner's choice. */
-export const naturalVoice = (lang: string) => { const v = browserVoice(lang); return !!v && /premium|enhanced|neural|natural|siri/i.test(v.name); };
 /** Speaks one line with the browser voice; a new line always replaces the old one, so two lines never sound together. */
 export function sayInBrowser(text: string, lang: string, rate: number): Promise<void> {
   return new Promise(resolve => {
@@ -175,7 +176,7 @@ export class BrowserVoice implements VoiceEngine {
   private mic = new Mic(); private vad: Vad; private rec: any = null; private talking = false; private live = false;
   private utt: Float32Array[] = []; private pre: Float32Array[] = []; private finals = ''; private interim = ''; private conf: number[] = []; private startedAt = 0;
   private pendingEnd: ReturnType<typeof setTimeout> | null = null; private frame: Float32Array = new Float32Array(0);
-  constructor(private ev: VoiceEvents, private o: { lang: string; hangMs: number; maxSec: number; speaker?: CloudSpeaker | null; /** the partner's lines are only shown as text */ silent?: () => boolean }) {
+  constructor(private ev: VoiceEvents, private o: { lang: string; hangMs: number; maxSec: number; speaker?: CloudSpeaker | null; role: VoiceRole; /** the partner's lines are only shown as text */ silent?: () => boolean }) {
     this.vad = new Vad({ frameMs: 20, hangMs: o.hangMs, startMs: 140 });
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition; this.recognises = !!SR;
   }
@@ -242,7 +243,7 @@ export class BrowserVoice implements VoiceEngine {
       let done = false;
       const end = () => { if (done) return; done = true; if (this.settle === end) this.settle = null; const was = this.talking; this.talking = false; if (was) { this.finals = ''; this.interim = ''; this.ev.onVoiceEnd(); } resolve(); };
       this.talking = true; this.settle = end;
-      sp.play(text, rate).then(r => { if (r !== 'ok' && r !== 'interrupted' && this.ev.onNote) this.ev.onNote(r); end(); });
+      sp.play(text, rate, this.o.role).then(r => { if (r !== 'ok' && r !== 'interrupted' && this.ev.onNote) this.ev.onNote(r); end(); });
     });
     if (this.o.silent && this.o.silent()) { this.ev.onVoiceEnd(); return Promise.resolve(); }
     return new Promise(resolve => {

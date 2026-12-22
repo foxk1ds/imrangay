@@ -10,7 +10,7 @@ import { audioStats, concat, encodeWav, resample, type AudioStats } from './audi
 import { currentLang } from '../i18n';
 import { conversationPartner, ieltsExaminer, situationPartner, type PartnerStep } from './partner';
 import { initial, LABEL, step, type Phase } from './turns';
-import { assessAudio, availability, browserVoice, BrowserVoice, naturalVoice, sayInBrowser, CloudSpeaker, OFFLINE, RealtimeVoice, serverFeedback, serverTurn, why, type Availability, type Utterance, type VoiceEngine } from './engines';
+import { assessAudio, availability, browserVoice, BrowserVoice, sayInBrowser, CloudSpeaker, OFFLINE, RealtimeVoice, serverFeedback, serverTurn, why, type Availability, type Utterance, type VoiceEngine, type VoiceRole } from './engines';
 import { addEntry, deleteCloud, saveCloud, stats, toEntry, type Entry } from './store';
 import './speaking.css';
 
@@ -22,23 +22,20 @@ const uid = () => 'sp' + Date.now().toString(36) + Math.random().toString(36).sl
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const levelOf = (me: any): Cefr => (CEFR.includes(me && me.level) ? me.level : 'A2');
 
-// ONE speaker for the whole Speaking studio: every mode, "Listen" button and report uses the same ElevenLabs voice (set on the server).
+// ONE speaker for the whole Speaking studio, so two lines never sound together. Each role keeps its own constant ElevenLabs voice (set on the server).
 const speaker = new CloudSpeaker();
 let voiceOn = false;
-/** "Listen" buttons: the studio voice when it is on; otherwise the best voice of this device. */
+const roleOf = (m: Mode): VoiceRole => (m === 'ielts' ? 'examiner' : m === 'pronunciation' ? 'pronunciation' : 'partner');
+/** "Listen" buttons: the studio voice when it is on. Without it the button itself says "browser voice" before it is pressed. */
 function speakLine(t: string, lang: string, rate = 0.85) {
-  if (voiceOn) { speaker.play(t, rate).then(r => { if (r !== 'ok' && r !== 'interrupted') window.alert(why(r)); }); return; }
+  if (voiceOn) { speaker.play(t, rate, 'pronunciation').then(r => { if (r !== 'ok' && r !== 'interrupted') window.alert(why(r)); }); return; }
   try { const s = window.speechSynthesis; s.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = lang; u.voice = browserVoice(lang); u.rate = rate; s.speak(u); } catch { /* no voice */ }
 }
-/** The partner's voice while the studio voice is not connected: off (text only) or the browser's voice, always named on the screen. */
+/** The partner's lines while the studio voice is not connected: text only. The browser's ordinary voice can sound robotic, so it never
+ *  starts by itself: only when the learner presses the button that names it. */
 const VOICE_KEY = 'levelup-speaking-browser-voice';
-function useBrowserVoice(lang: string): [boolean, (on: boolean) => void] {
-  const saved = () => { try { return localStorage.getItem(VOICE_KEY); } catch { return null; } };
-  const [on, setOn] = useState(() => (saved() ? saved() === '1' : naturalVoice(lang)));
-  useEffect(() => { // Chrome loads its list of voices a moment later
-    const s = window.speechSynthesis; if (!s || !s.addEventListener) return;
-    const f = () => { if (!saved()) setOn(naturalVoice(lang)); }; s.addEventListener('voiceschanged', f); return () => s.removeEventListener('voiceschanged', f);
-  }, [lang]);
+function useBrowserVoice(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(() => { try { return localStorage.getItem(VOICE_KEY) === '1'; } catch { return false; } });
   return [on, v => { try { localStorage.setItem(VOICE_KEY, v ? '1' : '0'); } catch { /* storage blocked */ } if (!v) window.speechSynthesis?.cancel(); setOn(v); }];
 }
 const quiet = () => { speaker.stop(); try { window.speechSynthesis.cancel(); } catch { /* no voice */ } };
@@ -118,7 +115,7 @@ function EngineStrip({ avail, checked, prefs }: { avail: Availability & { error?
   const items: [string, string, boolean][] = [
     ['Your answers', sr ? (prefs && prefs.typeOnly ? 'You type. You can turn on the microphone.' : 'Microphone or typing') : 'This browser cannot turn speech into text: type your answers', sr],
     ['Partner', avail.dialogue ? 'AI partner' : 'Guided partner with prepared questions (not AI)', true],
-    ['Partner’s voice', avail.voice === 'elevenlabs' ? `${avail.voiceName || 'Studio voice'}, the same in every mode` : 'The studio voice is not connected yet: you read the partner’s lines', avail.voice === 'elevenlabs'],
+    ['Partner’s voice', avail.voice === 'elevenlabs' && avail.voiceNames ? `Partner: ${avail.voiceNames.partner} · examiner: ${avail.voiceNames.examiner} · pronunciation: ${avail.voiceNames.pronunciation}` : 'The studio voice is not connected yet: you read the partner’s lines', avail.voice === 'elevenlabs'],
     ['Feedback', avail.dialogue ? 'Automatic check and AI feedback at the end' : 'Automatic check of common mistakes (not AI)', true]
   ];
   return (
@@ -169,7 +166,7 @@ function Session(p: SessionProps) {
   const pronJobs = useRef<Promise<PronResult[]>[]>([]), pronErr = useRef(''), startedAt = useRef(0), busy = useRef(false), again = useRef(false), heardOnly = useRef<Utterance[]>([]), ended = useRef(false), monoRef = useRef(false);
   const style = CEFR_STYLE[p.level];
   const [typing, setTyping] = useState(p.prefs.typeOnly), typingRef = useRef(p.prefs.typeOnly), [asking, setAsking] = useState(false);
-  const [bv, setBv] = useBrowserVoice(p.prefs.accent), bvRef = useRef(bv); bvRef.current = bv;
+  const [bv, setBv] = useBrowserVoice(), bvRef = useRef(bv); bvRef.current = bv;
   const add = (t: Turn) => { turnsRef.current = [...turnsRef.current, t]; setTurns(turnsRef.current); };
 
   async function partnerSays(s: PartnerStep) {
@@ -177,7 +174,7 @@ function Session(p: SessionProps) {
     if (s.card) { setCard(s.card); setPrep(s.prep || 60); setMono(s.speak || 120); }
     send({ type: 'reply' });
     if (eng.current && !(eng.current instanceof RealtimeVoice)) await eng.current.say(s.text, style.rate);
-    else if (!eng.current && voiceOn && !ended.current) { const r = await speaker.play(s.text, style.rate); if (r !== 'ok' && r !== 'interrupted') setNote(why(r)); send({ type: 'voiceEnd' }); }
+    else if (!eng.current && voiceOn && !ended.current) { const r = await speaker.play(s.text, style.rate, roleOf(p.mode)); if (r !== 'ok' && r !== 'interrupted') setNote(why(r)); send({ type: 'voiceEnd' }); }
     else if (!eng.current) { if (bvRef.current && !ended.current) await sayInBrowser(s.text, p.prefs.accent, style.rate); send({ type: 'voiceEnd' }); }
     if (s.done) finish();
   }
@@ -214,11 +211,11 @@ function Session(p: SessionProps) {
       setAsking(true); // the browser shows its own question about the microphone now
       const premium = p.premium && p.avail.realtime === 'openai';
       const e: VoiceEngine = premium ? new RealtimeVoice(events, { level: p.level, mode: p.mode, context: p.context, maxSec: p.avail.maxSessionSec })
-        : new BrowserVoice(events, { lang: p.prefs.accent, hangMs: p.monologue ? 4000 : style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, silent: () => !bvRef.current });
-      try { await e.start(); eng.current = e; } catch { eng.current = null; if (premium) { setNote('The premium voice could not start, so the browser voice is used.'); } else { setAsking(false); return; } }
+        : new BrowserVoice(events, { lang: p.prefs.accent, hangMs: p.monologue ? 4000 : style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, role: roleOf(p.mode), silent: () => !bvRef.current });
+      try { await e.start(); eng.current = e; } catch { eng.current = null; if (premium) { setNote('The live voice could not start. The session continues with text.'); } else { setAsking(false); return; } }
       setAsking(false);
       if (premium && !eng.current) {
-        const b = new BrowserVoice(events, { lang: p.prefs.accent, hangMs: style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, silent: () => !bvRef.current });
+        const b = new BrowserVoice(events, { lang: p.prefs.accent, hangMs: style.wait, maxSec: p.avail.maxSessionSec, speaker: voiceOn ? speaker : null, role: roleOf(p.mode), silent: () => !bvRef.current });
         try { await b.start(); eng.current = b; } catch { return; }
       }
       if (eng.current instanceof RealtimeVoice) { send({ type: 'start' }); return; }
@@ -279,7 +276,7 @@ function Session(p: SessionProps) {
         {live && !typing && <span className="sp-meter" aria-hidden="true"><i style={{ transform: `scaleX(${meter})` }} /></span>}
         <span className="tiny muted">{brain.current ? brain.current.label : p.avail.dialogue ? 'AI partner' : GUIDED}</span>
         {phase !== 'ready' && <span className="tiny muted">{typing ? 'You are typing' : 'Microphone is on'}</span>}
-        {voiceOn ? <span className="tiny muted">Voice: <span translate="no">{p.avail.voiceName || 'ElevenLabs'}</span></span>
+        {voiceOn ? <span className="tiny muted">Voice: <span translate="no">{p.avail.voiceNames ? p.avail.voiceNames[roleOf(p.mode)] : 'ElevenLabs'}</span></span>
           : <button type="button" className={'chip' + (bv ? ' on' : '')} aria-pressed={bv} title="The studio voice is not connected yet. This is the ordinary voice of your browser and it can sound robotic." onClick={() => setBv(!bv)}>{bv ? 'Browser voice: on' : 'Browser voice: off'}</button>}
       </div>
       {err && <div className="sp-alert" role="alert"><b>Problem:</b> <span>{err}</span></div>}
@@ -445,7 +442,7 @@ function PronunciationMode(p: { level: Cefr; avail: Availability; prefs: Prefs; 
   async function start() {
     setErr(''); utts.current = []; setSecs(0); t0.current = Date.now();
     const e = new BrowserVoice({ onSpeechStart: () => undefined, onUtterance: u => { utts.current.push(u); }, onInterim: () => undefined, onLevel: () => undefined, onVoiceEnd: () => undefined, onError: c => { if (c !== 'stt_off') setErr(why(c)); } },
-      { lang: p.prefs.accent, hangMs: 2500, maxSec: 40 });
+      { lang: p.prefs.accent, role: 'pronunciation', hangMs: 2500, maxSec: 40 });
     try { await e.start(); eng.current = e; setRec(true); } catch { /* message shown */ }
   }
   async function stop() {
@@ -529,7 +526,7 @@ function ReportView({ r, audioUrl, onAgain, onHome, onDeleteAudio }: { r: Report
       <div className="sp-cols">
         <Block title="What you did well" items={r.didWell} />
         <div className="card"><h3 className="h3">Mistakes to improve</h3>{r.mistakes.length ? <ul className="sp-list">{r.mistakes.map((m, i) => <li key={i}><span className="sp-said">“{m.said}”</span>{m.better && <> → <b>“{m.better}”</b></>}<br /><span className="tiny muted">{m.why}</span></li>)}</ul> : <p className="small muted">No common mistakes were found. The check is automatic; a teacher can find more.</p>}</div>
-        <div className="card"><h3 className="h3">Pronunciation practice</h3>{r.practice.length ? <ul className="sp-list">{r.practice.map(x => <li key={x.word}><b>{x.word}</b> <span className="tiny muted">— {x.issue}</span><br /><span className="small">{x.tip}</span><br /><Btn className="btn-sm" icon="play" onClick={() => say(x.example)}>{`Listen: ${x.example}`}</Btn></li>)}</ul>
+        <div className="card"><h3 className="h3">Pronunciation practice</h3>{r.practice.length ? <ul className="sp-list">{r.practice.map(x => <li key={x.word}><b>{x.word}</b> <span className="tiny muted">— {x.issue}</span><br /><span className="small">{x.tip}</span><br /><Btn className="btn-sm" icon="play" onClick={() => say(x.example)}>{voiceOn ? `Listen: ${x.example}` : `Listen (browser voice): ${x.example}`}</Btn></li>)}</ul>
           : <p className="small muted">{r.scores.pronunciation.source === 'none' ? 'Sounds are not scored yet. Common sounds for Russian and Kazakh speakers to check: /θ/ and /ð/, /w/ and /v/, /ɪ/ and /iː/ — practise them in Pronunciation & Fluency.' : 'No word fell below the practice threshold. Well done!'}</p>}</div>
         <div className="card"><h3 className="h3">Better way to say it</h3>{r.betterWays.length ? <ul className="sp-list">{r.betterWays.map((b, i) => <li key={i}><span className="sp-said">“{b.said}”</span> → <b>“{b.better}”</b></li>)}</ul> : <p className="small muted">Nothing to rephrase this time.</p>}</div>
         <Block title="New vocabulary" items={r.vocabulary} />

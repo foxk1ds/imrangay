@@ -21,13 +21,14 @@ await ctx.addInitScript(([s]) => {
 const texts = []; let statusCalls = 0;
 await ctx.route('**/api/speaking', async route => {
   const b = JSON.parse(route.request().postData() || '{}');
-  if (b.op === 'status') { statusCalls++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ dialogue: false, pronunciation: 'off', realtime: 'off', voice: 'elevenlabs', voiceName: 'Alice (British English)', maxSessionSec: 600, maxTurns: 24, reason: null }) }); }
-  if (b.op === 'voice') { texts.push({ text: b.text, keys: Object.keys(b).sort().join(',') }); return route.fulfill({ status: 200, contentType: 'audio/mpeg', body: MP3 }); }
+  if (b.op === 'status') { statusCalls++; return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ dialogue: false, pronunciation: 'off', realtime: 'off', voice: 'elevenlabs', voiceNames: { examiner: 'Finley', partner: 'Eldrin', pronunciation: 'Alicia' }, maxSessionSec: 600, maxTurns: 24, reason: null }) }); }
+  if (b.op === 'voice') { texts.push({ text: b.text, role: b.role, keys: Object.keys(b).sort().join(',') }); return route.fulfill({ status: 200, contentType: 'audio/mpeg', body: MP3 }); }
   return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not_configured"}' });
 });
 const pg = await ctx.newPage(); const errors = []; pg.on('pageerror', e => errors.push(String(e)));
 await pg.goto(BASE + '#speaking'); await pg.getByText('Speak, get feedback, improve').waitFor({ timeout: 20000 });
-ok('the studio says which voice is used: ElevenLabs Alice, the same in every mode', /ElevenLabs voice: Alice \(British English\) \(the same in every mode\)/.test(await pg.locator('.sp-engines').innerText()), await pg.locator('.sp-engines').innerText());
+await pg.waitForFunction(() => /Eldrin/.test(document.querySelector('.sp-engines')?.textContent || ''), null, { timeout: 15000 }).catch(() => undefined);
+ok('the studio names the voice of each role', /Partner: Eldrin · examiner: Finley · pronunciation: Alicia/.test(await pg.locator('.sp-engines').innerText()), await pg.locator('.sp-engines').innerText());
 const v = () => pg.evaluate(() => ({ plays: window.__plays, robot: window.__robot, ended: window.__ended, err: window.__err || null, note: document.querySelector('.sp-note')?.textContent || null }));
 const lines = () => pg.locator('.sp-line.ai p').allInnerTexts();
 
@@ -36,7 +37,7 @@ await pg.getByRole('button', { name: /^Conversation/ }).click(); await pg.getByR
 await pg.locator('.sp-line.ai').first().waitFor();
 await pg.waitForFunction(() => window.__ended >= 1, null, { timeout: 15000 }).catch(() => undefined);
 let s = await v(); ok('1. Conversation: the opener is played by the studio voice to the end (streamed MP3)', s.plays >= 1 && s.ended >= 1, s);
-ok('   the text sent to the voice is EXACTLY the line on the screen, and only the text and pace are sent (no voice or model choice)', texts[0] && texts[0].text === (await lines())[0] && texts[0].keys === 'op,rate,text', [texts[0], (await lines())[0]]);
+ok('   the text sent to the voice is EXACTLY the line on the screen, and only the text, pace and role are sent (no voice or model choice)', texts[0] && texts[0].text === (await lines())[0] && texts[0].keys === 'op,rate,role,text' && texts[0].role === 'partner', [texts[0], (await lines())[0]]);
 await pg.waitForFunction(() => /Listening/.test(document.querySelector('.sp-state')?.textContent || ''), null, { timeout: 15000 }).catch(() => undefined); const st1 = await pg.locator('.sp-state').first().innerText(); ok('   the status returns to Listening after the line', /Listening/.test(st1), [st1, await v()]);
 for (const a of ['I like watching films in English because it helps me.', 'Yesterday I watched a documentary about space.', 'I think I will study more next year.']) {
   const n = texts.length; await pg.fill('#sp-typed', a); await pg.getByRole('button', { name: 'Send' }).click();
@@ -69,7 +70,7 @@ const t0 = texts.length; await pg.getByRole('button', { name: /IELTS Speaking/ }
 await pg.locator('.sp-line.ai').first().waitFor(); await pg.waitForTimeout(500);
 await pg.fill('#sp-typed', 'I live in a flat with my family.'); await pg.getByRole('button', { name: 'Send' }).click();
 await pg.waitForFunction(() => document.querySelectorAll('.sp-line.ai').length > 1, null, { timeout: 15000 }).catch(() => undefined); await pg.waitForTimeout(300);
-const il = await lines(); ok('2. IELTS: the examiner speaks with the same studio voice, exact text', texts.length - t0 === il.length && il.every((t, i) => texts[t0 + i].text === t), { sent: texts.slice(t0).map(t => t.text), il });
+const il = await lines(); ok('2. IELTS: the examiner speaks with the examiner’s voice, exact text', texts.slice(t0).every(t => t.role === 'examiner') && texts.length - t0 === il.length && il.every((t, i) => texts[t0 + i].text === t), { sent: texts.slice(t0).map(t => t.text), il });
 pg.once('dialog', d => d.accept()); await pg.getByRole('button', { name: 'End', exact: true }).click(); await pg.getByText('Session report').waitFor({ timeout: 30000 }); await pg.getByRole('button', { name: 'Speaking home' }).click();
 
 // 3. Real-Life Situations
@@ -77,16 +78,26 @@ const t1 = texts.length; await pg.getByRole('button', { name: /Real-Life Situati
 await pg.getByRole('button', { name: 'Play this situation' }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click();
 await pg.locator('.sp-line.ai').first().waitFor(); await pg.fill('#sp-typed', 'Here is my passport.'); await pg.getByRole('button', { name: 'Send' }).click();
 await pg.waitForFunction(() => document.querySelectorAll('.sp-line.ai').length > 1, null, { timeout: 15000 }).catch(() => undefined); await pg.waitForTimeout(300);
-const sl = await lines(); ok('3. Situations: the check-in agent speaks with the same studio voice, exact text', texts.length - t1 === sl.length && sl.every((t, i) => texts[t1 + i].text === t), { sent: texts.slice(t1).map(t => t.text), sl });
+const sl = await lines(); ok('3. Situations: the check-in agent speaks with the partner’s voice, exact text', texts.slice(t1).every(t => t.role === 'partner') && texts.length - t1 === sl.length && sl.every((t, i) => texts[t1 + i].text === t), { sent: texts.slice(t1).map(t => t.text), sl });
 // switching pages while it talks
 await pg.fill('#sp-typed', 'Which gate is it?'); await pg.getByRole('button', { name: 'Send' }).click(); await pg.waitForTimeout(200);
 pg.once('dialog', d => d.accept()); await pg.getByRole('button', { name: 'End', exact: true }).click(); await pg.getByText('Session report').waitFor({ timeout: 30000 });
 await pg.getByRole('button', { name: 'Speaking home' }).click(); await pg.getByRole('button', { name: /Pronunciation & Fluency/ }).click();
 const lt = texts.length; await pg.getByRole('button', { name: /Test phrase/ }).click().catch(() => undefined);
 const listenBtn = pg.getByRole('button', { name: /Listen to the model/ }); if (await listenBtn.count()) { await listenBtn.first().click(); await pg.waitForTimeout(800); }
-ok('   Pronunciation "Listen to the model" uses the same studio voice', texts.length > lt && texts[texts.length - 1].text.length > 0, texts.slice(lt));
+ok('   Pronunciation "Listen to the model" uses the pronunciation voice', texts.length > lt && texts[texts.length - 1].role === 'pronunciation' && texts[texts.length - 1].text.length > 0, texts.slice(lt));
 const again = texts.length; if (await listenBtn.count()) { await listenBtn.first().click(); await pg.waitForTimeout(800); }
 ok('   listening again to the same line costs nothing (kept in this tab)', texts.length === again, texts.length - again);
+// ElevenLabs does not answer: the line stays on the screen, a clear message appears and the browser voice does not start instead
+for (const [code, error, said] of [[502, 'voice_failed', /did not load/], [503, 'voice_setup', /not set up correctly/]]) {
+  await ctx.unroute('**/api/speaking'); await ctx.route('**/api/speaking', r => { const b = JSON.parse(r.request().postData() || '{}'); return b.op === 'voice' ? r.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify({ error }) }) : r.fallback(); });
+  await ctx.route('**/api/speaking', r => { const b = JSON.parse(r.request().postData() || '{}'); if (b.op === 'voice') return r.fallback(); return b.op === 'status' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ dialogue: false, pronunciation: 'off', realtime: 'off', voice: 'elevenlabs', voiceNames: { examiner: 'Finley', partner: 'Eldrin', pronunciation: 'Alicia' } }) }) : r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"not_configured"}' }); });
+  await pg.goto(BASE + '#speaking'); await pg.reload(); await pg.waitForFunction(() => /Eldrin/.test(document.querySelector('.sp-engines')?.textContent || ''), null, { timeout: 15000 }).catch(() => undefined);
+  await pg.getByRole('button', { name: /^Conversation/ }).click(); await pg.getByRole('button', { name: 'Start speaking' }).click(); await pg.locator('.sp-line.ai').first().waitFor(); await pg.waitForTimeout(1500);
+  const w = await v(), t = (await lines())[0]; ok(`no answer from ElevenLabs (${error}): the text is on the screen, the message is clear, no robotic voice`, !!t && said.test(w.note || '') && w.robot === 0, [w, t]);
+  await pg.fill('#sp-typed', 'I can still answer.'); await pg.getByRole('button', { name: 'Send' }).click(); await pg.waitForFunction(() => document.querySelectorAll('.sp-line.ai').length > 1, null, { timeout: 15000 }).catch(() => undefined);
+  ok('   …and the session goes on with text', (await lines()).length > 1);
+}
 s = await v(); ok('in all modes the browser\'s robotic voice was never used', s.robot === 0, s);
 ok('no script errors', errors.length === 0, errors);
 await browser.close();
