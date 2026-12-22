@@ -81,7 +81,7 @@ export function WorkRow({ w, onOpen, on, compact }: { w: Work; onOpen: () => voi
       <Face id={w.sub.student_id} name={w.student} size={32} />
       <span className="tc-work-main"><span className="tc-work-who"><b className="small">{w.member ? <Name>{w.student}</Name> : w.student}</b>{w.level && <LvChip l={w.level as any} />}</span>
         <span className="tiny muted tc-cut"><Name>{w.task.title}</Name></span>
-        <span className="tiny muted tc-cut">{!short && <><Name>{w.cls.name}</Name> · </>}<Name>{f.time(w.sub.submitted_at)}</Name></span></span>
+        <span className="tiny muted tc-when">{!short && <><Name>{w.cls.name}</Name> · </>}<Name>{f.time(w.sub.submitted_at)}</Name></span></span>
       <span className="tc-work-side"><WorkPill w={w} />
         <span className="tiny muted">{!compact && <span>{w.task.kind === 'speaking' ? 'Speaking' : 'Writing'}</span>}{secs > 0 && <span className="num-only" translate="no"> {clock(secs)}</span>}{w.late && <span className="tc-late"> late</span>}</span></span>
     </button>

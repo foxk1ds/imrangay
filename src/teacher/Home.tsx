@@ -62,7 +62,7 @@ function Body({ d }: { d: SchoolRows }) {
       <section className="card"><div className="card-head"><h2 className="h2">Recent activity</h2></div>
         <ul className="tc-lines">{acts.map(a => <li key={a.id}><button type="button" className="tc-act" onClick={() => go(a.go.tab, a.go.param)}>
           <span className="empty-ico tc-ico"><Ic n={a.what === 'joined' ? 'user' : a.what === 'set' ? 'send' : 'check'} s={14} /></span>
-          <span className="min-w-0 grow small"><b><Name>{a.a}</Name></b> <span className="muted">{said[a.what]}</span> <Name>{a.b}</Name></span><span className="tiny muted">{timeAgo(Date.parse(a.at))}</span></button></li>)}</ul>
+          <span className="min-w-0 grow small"><b><Name>{a.a}</Name></b> <span className="muted">{said[a.what]}</span> <Name>{a.b}</Name></span><span className="tiny muted tc-ago">{timeAgo(Date.parse(a.at))}</span></button></li>)}</ul>
       </section>
     </div></div>
     <p className="small muted"><span>Lessons and tests of the course are reviewed separately.</span> <button type="button" className="link" onClick={() => go('materials')}>Material review</button></p>

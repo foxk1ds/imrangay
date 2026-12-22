@@ -38,6 +38,8 @@
 .tc-ico { width: 30px; height: 30px; flex: none; }
 .tc-lines { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
 .tc-lines > li + li { border-top: 1px solid var(--line); }
+.tc-when > [translate] { white-space: nowrap; } /* the date goes to the next line instead of being cut */
+.tc-ago { white-space: nowrap; flex: none; }
 .tc-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 2px; }
 .tc-right { text-align: right; flex: 0 1 45%; }
 .tc-act { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 2px; text-align: left; color: var(--ink); cursor: pointer; border-radius: var(--rb); }
