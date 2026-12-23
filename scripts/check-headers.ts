@@ -18,4 +18,9 @@ ok(part('connect-src').includes(SUPABASE_URL) && part('media-src').includes(SUPA
 ok(part('object-src').includes("'none'") && part('base-uri').includes("'self'") && part('frame-ancestors').includes("'none'"), 'plugins, base address and framing closed');
 ok(!get('Content-Security-Policy-Report-Only') && /max-age=\d{8}/.test(get('Strict-Transport-Security')), 'the policy is enforced and HTTPS is remembered');
 ok(get('X-Frame-Options') === 'DENY' && get('X-Content-Type-Options') === 'nosniff', 'older headers kept');
+// Google: one main address everywhere, and nothing that hides the site from the search.
+const page = readFileSync('index.html', 'utf8'), robots = readFileSync('public/robots.txt', 'utf8'), map = readFileSync('public/sitemap.xml', 'utf8');
+const home = (page.match(/<link rel="canonical" href="([^"]+)">/) || [])[1] || '';
+ok(/^https:\/\/[^/]+\/$/.test(home) && page.includes(`<meta property="og:url" content="${home}">`) && map.includes(`<loc>${home}</loc>`) && robots.includes(`Sitemap: ${home}sitemap.xml`), 'the main address is the same in the page, the sitemap and robots.txt');
+ok(!/noindex/i.test(page) && !/^Disallow: \/\s*$/m.test(robots) && /^Disallow: \/api\/$/m.test(robots), 'search engines may read the page, but not the API');
 console.log(`headers: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);

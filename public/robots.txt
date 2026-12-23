@@ -1,0 +1,5 @@
+# Search engines may read the public pages of LEVEL UP. Classes, homework and grades are behind the sign-in.
+User-agent: *
+Disallow: /api/
+
+Sitemap: https://lvlup-catalyst.vercel.app/sitemap.xml
