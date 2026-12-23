@@ -27,7 +27,7 @@ import { READER_BOOKS } from './readers';
 import { chaptersOf, isScrap, paginate, splitParas, type Para } from './reading';
 import type { ReaderBook } from './readers';
 import { STORY_QUIZ } from './stories';
-import { LANGS, currentLang, savedLang, setLang, type Lang } from './i18n';
+import { LANGS, currentLang, kkDate, localParts, savedLang, setLang, type Lang } from './i18n';
 import { FinishSignIn, WaitCard, isCallback, providerOf, useProviderSignIn } from './oauth';
 import { AdminNumbers, AdminPanels, ClassAnalytics, Materials, PrivacyPanel, SchoolReport, SendSupport } from './panels';
 import { AI_POLICY, aiPolicies, setAiPolicy, aiStatements, sayAi } from './schoolExtra';
@@ -1245,9 +1245,9 @@ export function Modal({ onClose, children, label, wide = false }: { onClose: () 
     </div>
   );
 }
-const dateLoc = () => ({ en: 'en-GB', ru: 'ru-RU', kk: 'kk-KZ' } as const)[currentLang()];
-function fmtDate(t: number) { return t ? new Date(t).toLocaleDateString(dateLoc(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
-function fmtTime(t: number) { return new Date(t).toLocaleString(dateLoc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+const dateLoc = () => currentLang() === 'ru' ? 'ru-RU' : 'en-GB', inKk = () => currentLang() === 'kk';
+function fmtDate(t: number) { return !t ? '—' : inKk() ? kkDate(localParts(t), false, true, false) : new Date(t).toLocaleDateString(dateLoc(), { day: 'numeric', month: 'short', year: 'numeric' }); }
+function fmtTime(t: number) { return inKk() ? kkDate(localParts(t), false, false, true) : new Date(t).toLocaleString(dateLoc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function pct(c: number, n: number) { return n > 0 ? Math.round((c / n) * 100) : 0; }
 function correctOf(r: TestResult) { return LEVELS.reduce((a, l) => a + r.byLevel[l][0], 0); }
 function askedOf(r: TestResult) { return LEVELS.reduce((a, l) => a + r.byLevel[l][1], 0); }
@@ -4319,7 +4319,7 @@ function MyWords() {
       {words.length === 0
         ? <Empty icon="book" title="No saved words yet" text="Open a topic in Learn and press + Save next to new words. They come back here after 1, 3, 7, 16 and 35 days." action={<Btn onClick={() => go('learn')}>Go to topics</Btn>} />
         : <div className="card flex flex-col gap-2">
-          <p className="small">{due.length ? `Words to check now: ${due.length}` : nx ? `Nothing to check now. Next check: ${new Date(nx).toLocaleDateString(dateLoc())}` : 'Nothing to check now.'}</p>
+          <p className="small">{due.length ? `Words to check now: ${due.length}` : nx ? `Nothing to check now. Next check: ${fmtDate(nx)}` : 'Nothing to check now.'}</p>
           <p className="muted tiny">{`Gaps: ${GAPS_DAYS.slice(1).join(', ')} days. "Not yet" brings a word back today.`}</p>
           <div className="row flex-wrap">
             <Btn kind="p" disabled={!due.length} onClick={() => { setRun(dueWords(words, Date.now())); setI(0); setOpen(false); }}>{due.length ? `Check words: ${Math.min(due.length, 10)}` : 'Check words'}</Btn>
@@ -6421,7 +6421,7 @@ function Classes() {
   return <ClassesLive staff={staff} />;
 }
 // Deadlines are written and shown in Kazakhstan time (UTC+5 in the whole country since 1 March 2024), whatever the device is set to.
-const fmtDue = (iso: string | null) => iso ? kzDeadline(iso, dateLoc()) + (new Date(iso).getTimezoneOffset() === -300 ? '' : ' (Kazakhstan time)') : 'No deadline';
+const fmtDue = (iso: string | null) => iso ? (inKk() ? kkDate(new Date(Date.parse(iso) + 5 * 3600e3), true, false, true) : kzDeadline(iso, dateLoc())) + (new Date(iso).getTimezoneOffset() === -300 ? '' : { en: ' (Kazakhstan time)', ru: ' (время Казахстана)', kk: ' (Қазақстан уақыты)' }[currentLang()]) : 'No deadline';
 /** `done`: the work is handed in, so the date is only a fact and not a warning. */
 function DuePill({ due, done = false }: { due: string | null; done?: boolean }) {
   const st = done ? 'open' : dueState(due);

@@ -57,6 +57,11 @@ function restore() {
   attrs.forEach((r, el) => { for (const a of Object.keys(r)) if (el.getAttribute(a) === r[a].out) el.setAttribute(a, r[a].en); }); attrs.clear();
 }
 export const currentLang = (): Lang => lang;
+// Many browsers have no Kazakh month names ("M12 23"), so the Kazakh dates are put together here. It reads the UTC parts of the date.
+const KK_M = ['қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел'], KK_D = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'];
+export const kkDate = (t: Date, week: boolean, year: boolean, time: boolean) => `${week ? KK_D[t.getUTCDay()] + ', ' : ''}${t.getUTCDate()} ${KK_M[t.getUTCMonth()]}${year ? ' ' + t.getUTCFullYear() : ''}${time ? ', ' + t.toISOString().slice(11, 16) : ''}`;
+/** The device's own time as UTC parts, for kkDate. */
+export const localParts = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60e3);
 export function savedLang(): Lang { try { const l = localStorage.getItem(LANG_KEY); if (l === 'ru' || l === 'kk') return l; } catch (e) { /* storage blocked */ } return 'en'; }
 export async function setLang(l: Lang): Promise<void> {
   try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* storage blocked */ }

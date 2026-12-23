@@ -1,7 +1,7 @@
 // Interface translations: every line has three parts, the same placeholders, no duplicates, the right alphabet.
 // Run: npm run test:i18n
 import { TEXTS } from '../src/i18n/texts';
-import { parse, translate } from '../src/i18n/index';
+import { kkDate, parse, translate } from '../src/i18n/index';
 
 let ok = 0, bad = 0;
 const t = (name: string, c: boolean, x = '') => { if (c) ok++; else { bad++; console.log('FAIL', name, x); } };
@@ -20,4 +20,5 @@ t('exact', translate(ru, 'Home') === 'Главная'); t('kazakh', translate(kk
 t('keeps outer spaces', translate(ru, ' Back ') === ' Назад '); t('pattern', translate(ru, 'Mistakes (12)') === 'Ошибки (12)', String(translate(ru, 'Mistakes (12)')));
 t('learning text stays English', translate(ru, 'This film is better than the book.') === null); t('translated text is not translated again', translate(ru, 'Главная') === null);
 t('№32 name', translate(ru, 'Books by English Level') === 'Книги по уровням английского');
+t('Kazakh dates have a month name', kkDate(new Date('2026-12-23T23:59:00Z'), true, false, true) === 'ср, 23 жел, 23:59' && kkDate(new Date('2026-12-21T10:00:00Z'), false, true, false) === '21 жел 2026');
 console.log(`i18n: ${lines.length} texts, ${ok} passed, ${bad} failed`); process.exit(bad ? 1 : 0);

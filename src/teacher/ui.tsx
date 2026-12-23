@@ -1,7 +1,7 @@
 // LEVEL UP · small parts shared by the pages of the teacher's cabinet.
 import React, { useEffect, useState } from 'react';
 import { Avatar, Btn, Empty, Ic, LvChip, Page } from '../app';
-import { currentLang } from '../i18n';
+import { currentLang, kkDate } from '../i18n';
 import { useSchool } from './ctx';
 import { clock, NO_FILTER, type Filter, type SchoolRows, type TaskState, type Work } from './data';
 
@@ -9,9 +9,6 @@ import { clock, NO_FILTER, type Filter, type SchoolRows, type TaskState, type Wo
 export function useLang() { const [l, setL] = useState(currentLang()); useEffect(() => { const f = () => setL(currentLang()); window.addEventListener('levelup-lang', f); return () => window.removeEventListener('levelup-lang', f); }, []); return l; }
 const LOC = { en: 'en-GB', ru: 'ru-RU', kk: 'en-GB' } as const;
 const kz = (iso: string) => new Date(Date.parse(iso) + 5 * 3600e3);
-// Many browsers have no Kazakh month names ("M12 23"), so the Kazakh dates are put together here
-const KK_M = ['қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел'], KK_D = ['жс', 'дс', 'сс', 'ср', 'бс', 'жм', 'сб'];
-const kkDate = (t: Date, week: boolean, year: boolean, time: boolean) => `${week ? KK_D[t.getUTCDay()] + ', ' : ''}${t.getUTCDate()} ${KK_M[t.getUTCMonth()]}${year ? ' ' + t.getUTCFullYear() : ''}${time ? ', ' + t.toISOString().slice(11, 16) : ''}`;
 export function useDates() {
   const k = useLang(), l = LOC[k];
   const say = (iso: string, week: boolean, year: boolean, time: boolean) => k === 'kk' ? kkDate(kz(iso), week, year, time)

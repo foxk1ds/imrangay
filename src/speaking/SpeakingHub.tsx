@@ -7,7 +7,7 @@ import { CLERK_ON } from '../clerk';
 import { CATEGORIES, CEFR, CEFR_STYLE, DRILLS, IELTS_CRITERIA, SCENARIOS, TEST_PHRASE, type Cefr, type Drill, type Scenario } from './data';
 import { buildReport, mergePron, type PronResult, type Report, type Turn } from './analysis';
 import { audioStats, concat, encodeWav, resample, type AudioStats } from './audio';
-import { currentLang } from '../i18n';
+import { currentLang, kkDate, localParts } from '../i18n';
 import { conversationPartner, ieltsExaminer, situationPartner, type PartnerStep } from './partner';
 import { initial, LABEL, step, type Phase } from './turns';
 import { assessAudio, availability, browserVoice, BrowserVoice, sayInBrowser, CloudSpeaker, OFFLINE, RealtimeVoice, serverFeedback, serverTurn, why, type Availability, type Utterance, type VoiceEngine, type VoiceRole } from './engines';
@@ -542,7 +542,7 @@ function Block({ title, items }: { title: string; items: string[] }) {
   return <div className="card"><h3 className="h3">{title}</h3>{items.length ? <ul className="sp-list">{items.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="small muted">—</p>}</div>;
 }
 
-const day = (t: number) => new Date(t).toLocaleDateString(({ en: 'en-GB', ru: 'ru-RU', kk: 'kk-KZ' } as const)[currentLang()], { day: 'numeric', month: 'short' });
+const day = (t: number) => currentLang() === 'kk' ? kkDate(localParts(t), false, false, false) : new Date(t).toLocaleDateString(currentLang() === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' });
 // ---------------------------------------------------------------- Speaking Progress
 function Progress({ onBack }: { onBack: () => void }) {
   const { me, d } = useApp(); const cloud = useCloud();
