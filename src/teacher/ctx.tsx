@@ -22,10 +22,9 @@ async function rowsOf(sb: any, classes: SchoolClass[]): Promise<SchoolRows> {
 }
 const LIVE_PAGES = ['home', 'homework', 'reviews', 'speaking', 'database'];
 
+/** Always the same component, also while `on` is false. After every reload a teacher is a "Student" until Clerk confirms the role; if
+ *  the wrapper changed its type at that moment, React would build the whole page again and everything inside would be closed once. */
 export function SchoolProvider({ on, children }: { on: boolean; children: React.ReactNode }) {
-  return on ? <Live>{children}</Live> : <Ctx.Provider value={NONE}>{children}</Ctx.Provider>;
-}
-function Live({ children }: { children: React.ReactNode }) {
   const { me, d: send, tab } = useApp(), { session } = useSessionIfClerk();
   const [link, setLink] = useState<{ sb: any; pid: string } | null>(null);
   const [d, setD] = useState<SchoolRows | null>(null), [old, setOld] = useState<SchoolRows | null>(null), [err, setErr] = useState('');
@@ -44,20 +43,21 @@ function Live({ children }: { children: React.ReactNode }) {
   }, [send]);
 
   const connect = useCallback(async () => {
-    if (!session) return;
+    if (!session || !on) return;
     const sb = await cloudClient(async () => await session.getToken()); if (!sb) return;
     await ensureProfile(sb, { id: me.id, clerkId: me.clerkId, name: me.name, level: me.level, placed: me.placed });
     try { await syncRole(sb); } catch { /* the role set by the administrator stays */ }
     const pid = await myProfileId(sb, me.clerkId || ''); if (!live.current) return;
     setLink({ sb, pid }); await read(sb, pid, true);
-  }, [session && session.id, me.clerkId, read]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, session && session.id, me.clerkId, read]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!on) { turn.current++; seen.current = null; setLink(null); setD(null); setOld(null); setErr(''); } }, [on]); // no longer a teacher: nothing of the classes stays
   useEffect(() => { connect().catch(e => { if (live.current) setErr(friendly(e)); }); }, [connect]);
 
   const reload = useCallback(async () => { try { if (link) await read(link.sb, link.pid, true); else await connect(); } catch (e) { if (live.current) setErr(friendly(e)); } }, [link, read, connect]);
   useEffect(() => { const f = () => { void reload(); }; window.addEventListener('levelup-school', f); return () => window.removeEventListener('levelup-school', f); }, [reload]);
   // often on the teacher's own pages, seldom elsewhere: there the number in the menu is enough
-  useAutoRefresh(async () => { if (link) await read(link.sb, link.pid, false); }, !!link && !!d, LIVE_PAGES.includes(tab) ? 8000 : 30000);
+  useAutoRefresh(async () => { if (link) await read(link.sb, link.pid, false); }, on && !!link && !!d, LIVE_PAGES.includes(tab) ? 8000 : 30000);
 
-  const value = useMemo<School>(() => ({ sb: link ? link.sb : null, pid: link ? link.pid : '', d, old, rows: d ? taskRows(d) : [], list: d ? works(d) : [], sum: d ? totals(d) : null, err, reload }), [link, d, old, err, reload]);
+  const value = useMemo<School>(() => !on ? NONE : ({ sb: link ? link.sb : null, pid: link ? link.pid : '', d, old, rows: d ? taskRows(d) : [], list: d ? works(d) : [], sum: d ? totals(d) : null, err, reload }), [on, link, d, old, err, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

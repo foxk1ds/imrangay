@@ -1601,11 +1601,13 @@ button.lb-row:hover { background: var(--surface2); }
 /* interface language */
 .lang-select { width: auto; min-height: 44px; padding: 6px 28px 6px 10px; font-size: 14px; }
 .auth-lang { display: flex; justify-content: flex-end; margin-bottom: 12px; }
-@media (max-width: 480px) { .top .lang-select { padding-left: 8px; padding-right: 22px; } }
+@media (max-width: 480px) { .top .lang-select { padding-left: 8px; padding-right: 26px; background-position: right 6px center; } }
+.top .lang-select, .sidebar .lang-select, nav .lang-select { background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23DCEAF1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; }
+.recent-book { flex-wrap: nowrap; } .recent-book > svg, .recent-book > img { flex: none; }
 
 .hintbox .linkbtn { color: color-mix(in srgb, var(--accent-t) 78%, var(--ink)); }
 /* sidebar (desktop): light text on navy */
-.sidebar .lang-select, nav .lang-select { margin: 6px 0 0 12px; background: transparent; color: #f4efe2; border-color: rgba(244, 239, 226, .35); }
+.sidebar .lang-select, nav .lang-select { margin: 6px 0 0 12px; background-color: transparent; color: #f4efe2; border-color: rgba(244, 239, 226, .35); }
 nav .lang-select option { color: #0C2A38; }
 
 /* Google and Apple: waiting card on the sign-in page */

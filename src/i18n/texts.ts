@@ -549,6 +549,23 @@ You have not answered any of the {} questions yet. Answer the questions before s
 This is a LEVEL UP practice exam. It does not change your CEFR level ( | Это пробный экзамен LEVEL UP. Он не меняет ваш уровень CEFR ( | Бұл LEVEL UP сынақ емтиханы. Ол CEFR деңгейіңізді өзгертпейді (
 `;
 const LIBRARY = `
+A1 Level | Уровень A1 | A1 деңгейі
+A2 Level | Уровень A2 | A2 деңгейі
+B1 Level | Уровень B1 | B1 деңгейі
+B2 Level | Уровень B2 | B2 деңгейі
+C1 Level | Уровень C1 | C1 деңгейі
+C2 Level | Уровень C2 | C2 деңгейі
+To A2 | До A2 | A2 деңгейіне дейін
+To B1 | До B1 | B1 деңгейіне дейін
+To B2 | До B2 | B2 деңгейіне дейін
+To C1 | До C1 | C1 деңгейіне дейін
+To C2 | До C2 | C2 деңгейіне дейін
+Works graded: {} | Проверено работ: {} | Тексерілген жұмыс: {}
+In review: {} | На проверке: {} | Тексеруде: {}
+Continue reading | Продолжить чтение | Оқуды жалғастыру
+{}% read | Прочитано {}% | {}% оқылды
+Students ({}) | Ученики ({}) | Оқушылар ({})
+The list could not be loaded. Reload the page. | Не удалось загрузить список. Обновите страницу. | Тізімді жүктеу мүмкін болмады. Бетті жаңартыңыз.
 Books by English Level | Книги по уровням английского | Ағылшын тілі деңгейлері бойынша кітаптар
 Read free books online, and follow a weekly plan for your paper textbooks in 2026–27. Everything is sorted by level. | Читайте бесплатные книги онлайн и занимайтесь по недельному плану с бумажными учебниками в 2026–27 году. Всё разложено по уровням. | Тегін кітаптарды онлайн оқып, 2026–27 жылы қағаз оқулықтармен апталық жоспар бойынша жұмыс істеңіз. Бәрі деңгей бойынша реттелген.
 Search books | Поиск книг | Кітап іздеу
@@ -629,6 +646,25 @@ March | Март | Наурыз
 April | Апрель | Сәуір
 `;
 const CLASSES = `
+Friends are almost ready | Раздел «Друзья» почти готов | «Достар» бөлімі дайын болуға жақын
+They switch on as soon as the school database is updated. | Он включится, как только обновят школьную базу данных. | Мектеп дерекқоры жаңартылған соң бірден қосылады.
+Friends could not load | Не удалось загрузить друзей | Достарды жүктеу мүмкін болмады
+Check your internet connection and open this page again. | Проверьте интернет и откройте страницу ещё раз. | Интернетті тексеріп, бетті қайта ашыңыз.
+Friend requests ({}) | Заявки в друзья ({}) | Достыққа өтінімдер ({})
+My friends ({}) | Мои друзья ({}) | Менің достарым ({})
+No friends yet. Add a classmate below. | Друзей пока нет. Добавьте одноклассника ниже. | Әзірге достар жоқ. Төменнен сыныптасты қосыңыз.
+Classmates | Одноклассники | Сыныптастар
+Search classmates | Поиск одноклассников | Сыныптастарды іздеу
+Search by first name | Поиск по имени | Аты бойынша іздеу
+Nobody with that name in your classes. | В ваших классах нет никого с таким именем. | Сыныптарыңызда мұндай есімді оқушы жоқ.
+No classmates in your classes yet. | В ваших классах пока нет одноклассников. | Сыныптарыңызда әзірге сыныптастар жоқ.
+Answer the friend requests above. | Ответьте на заявки выше. | Жоғарыдағы өтінімдерге жауап беріңіз.
+All your classmates are already your friends. | Все одноклассники уже у вас в друзьях. | Барлық сыныптастарыңыз достарыңыздың қатарында.
+Add friend | Добавить | Қосу
+Request sent | Заявка отправлена | Өтінім жіберілді
+Accept | Принять | Қабылдау
+Decline | Отклонить | Қабылдамау
+Remove {} from your friends? | Удалить {} из друзей? | {} достарыңыздан жойылсын ба?
 Join your teacher's class with a code, do your homework and read the feedback. | Вступите в класс по коду учителя, делайте домашние задания и читайте отзывы. | Мұғалім кодымен сыныпқа қосылып, үй тапсырмасын орындап, пікірлерді оқыңыз.
 Create a class, share its code, set homework with deadlines and review the work of your students. | Создайте класс, дайте ученикам код, задавайте домашние задания и проверяйте работы. | Сынып ашып, кодын беріңіз, үй тапсырмасын қойып, оқушы жұмыстарын тексеріңіз.
 Join a class | Вступить в класс | Сыныпқа қосылу

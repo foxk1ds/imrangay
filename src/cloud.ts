@@ -82,11 +82,12 @@ export async function pullState(sb: SupabaseClient, profileId: string): Promise<
 }
 
 const iso = (t: number) => new Date(t || Date.now()).toISOString();
-/** Save the snapshot and the structured records (reading, bookmarks, test history). Returns the server time. */
-export async function pushState(sb: SupabaseClient, profileId: string, u: CloudUser): Promise<number> {
+/** Save the snapshot and the structured records (reading, bookmarks, test history). Returns the server time. `onSaved` is called as soon as
+ *  the snapshot itself is in the database: a page closed during the smaller records must not take its own copy for a newer one from another device. */
+export async function pushState(sb: SupabaseClient, profileId: string, u: CloudUser, onSaved?: (t: number) => void): Promise<number> {
   const now = new Date().toISOString();
   const snap = await sb.from('user_state').upsert({ profile_id: profileId, data: u, client_version: 5, updated_at: now }, { onConflict: 'profile_id' });
-  if (snap.error) throw snap.error;
+  if (snap.error) throw snap.error; if (onSaved) onSaved(Date.parse(now));
   await sb.from('profiles').update({ display_name: (u.name || 'Student').slice(0, 80), cefr_level: u.level, placed: !!u.placed }).eq('id', profileId);
   const reading = Object.entries(u.reading || {}).map(([book_id, r]) => ({ profile_id: profileId, book_id, position: r.para, percent: r.pct, updated_at: iso(r.t) }));
   // LEVEL UP Stories (migration 9) and the books of migration 12 are sent apart: until those migrations add them to the books

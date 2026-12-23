@@ -1,6 +1,7 @@
 // Teacher's cabinet: numbers, filters, the review queue, feedback, drafts and what a cell of the export may contain.
 // Run: npm run test:teacher
 import { activity, cleanDrafts, clock, CRITERIA, filterTasks, filterWorks, FORMER, newWorks, nextWork, NO_FILTER, packFeedback, packText, readScore, students, taskRows, teacherPrefs, totals, unpackFeedback, unpackText, works, type SchoolRows } from '../src/teacher/data';
+import { readFileSync } from 'node:fs';
 import { SPEAKING_CRITERIA } from '../src/mockExams';
 import { canOpen, type AccessRole } from '../src/access';
 let pass = 0, fail = 0;
@@ -64,5 +65,13 @@ const act = activity(d); ok('recent activity: newest first, real times only', ac
 const st = students(d), dana = st.find(x => x.member.student_id === 's2')!; ok('student card: works, missing homework, average', st.length === 4 && dana.missing.map(x => x.id).join() === 'late,free' && dana.average === null && st.find(x => x.key === 'B|s1')!.average === 90 && st.find(x => x.key === 'A|s1')!.average === 80, dana.missing);
 ok('time of a recording', clock(14.4) === '0:14' && clock(75) === '1:15' && clock(NaN) === '0:00');
 for (const page of ['homework', 'reviews', 'settings', 'database']) ok(`only staff open ${page}`, canOpen('Teacher', page) && !canOpen('Student', page) && (['Moderator', 'Director'] as AccessRole[]).every(r => !canOpen(r, page)));
+
+// A teacher is a "Student" for a moment after every reload. If anything around CloudSync changed its type then, React would close it, and
+// closing it means a sign-out: this browser is cleared and a name, photo or setting saved a moment ago is lost (it happened on 23.12.2026).
+const root = readFileSync('src/app.tsx', 'utf8'), from = root.indexOf('<AppCtx.Provider value={val}>'), tree = root.slice(from, root.indexOf('</AppCtx.Provider>', from)), wrap = tree.indexOf('<SchoolProvider');
+ok('CloudSync, the sign-in bridge and the idle guard stay outside the wrapper of the teacher pages', from > 0 && wrap > 0 && ['{bridge}', '<CloudSync', '<IdleGuard'].every(x => tree.indexOf(x) > 0 && tree.indexOf(x) < wrap));
+const ctx = readFileSync('src/teacher/ctx.tsx', 'utf8'), body = ctx.slice(ctx.indexOf('export function SchoolProvider')); ok('the wrapper is one component for every role', (body.match(/<Ctx\.Provider/g) || []).length === 1 && !/return on \?/.test(body));
+ok('an unread class list is never shown as "no students"', /useState<Member\[\] \| null>\(null\)/.test(root) && /!members \? <p className="muted" role="status">/.test(root));
+ok('the name in the sign-in account wins over the saved copy', /name: a\.named \? me\.name/.test(root));
 
 console.log(`teacher: ${pass} passed, ${fail} failed`); if (fail) process.exit(1);

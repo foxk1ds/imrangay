@@ -577,7 +577,7 @@ function reducer(s: State, a: Action): State {
       for (const [k, v] of Object.entries(me.topics || {})) { const seen = new Set((topics[k] || []).map(x => x.t)); topics[k] = [...(topics[k] || []), ...v.filter(x => !seen.has(x.t))].sort((x, y) => x.t - y.t).slice(-10); }
       const lmSeen = new Set((r.levelMocks || []).map((x: LevelMockAttempt) => x.id));
       const levelMocks = [...(r.levelMocks || []), ...(me.levelMocks || []).filter(x => !lmSeen.has(x.id))].sort((x, y) => x.t - y.t).slice(-30);
-      return ev(setU(s, { ...me, ...r, topics, levelMocks, words: cleanWords(r.words !== undefined ? r.words : me.words), id: me.id, clerkId: me.clerkId, role: me.role, email: me.email, level: lvl, purged: false } as User), 'Progress restored from your account', 'good');
+      return ev(setU(s, { ...me, ...r, topics, levelMocks, words: cleanWords(r.words !== undefined ? r.words : me.words), id: me.id, clerkId: me.clerkId, name: a.named ? me.name : r.name || me.name, role: me.role, email: me.email, level: lvl, purged: false } as User), 'Progress restored from your account', 'good');
     }
     case 'clerkLogin': {
       // Clerk has already verified the email (or the Google/Apple account).
@@ -1135,7 +1135,8 @@ export function Avatar({ u, size = 36, ring = false }: { u?: User; size?: number
     return <span className="ava" style={style} title={dname(u)}><img src={av.data} alt="" className="ava-img" />{dot}</span>;
   }
   let h = 0; for (const c of u.id + u.name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  const ini = dname(u).split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  // letters of the real name for the person and for staff, of the public name for everybody else
+  const ini = (viewer && (viewer.id === u.id || isStaff(viewer)) ? u.name || dname(u) : dname(u)).split(/[\s_.-]+/).filter(Boolean).map(x => x[0]).slice(0, 2).join('').toUpperCase();
   return <span className="ava" style={{ ...style, background: `hsl(197 ${62 + (h % 16)}% ${20 + (h % 12)}%)`, color: '#FFFFFF', fontSize: size * 0.37 }} title={dname(u)}>{ini}{dot}</span>;
 }
 export function LvChip({ l }: { l: Level }) { return <span className="lv" data-l={l}>{l}</span>; }
@@ -1244,8 +1245,9 @@ export function Modal({ onClose, children, label, wide = false }: { onClose: () 
     </div>
   );
 }
-function fmtDate(t: number) { return t ? new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
-function fmtTime(t: number) { return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+const dateLoc = () => ({ en: 'en-GB', ru: 'ru-RU', kk: 'kk-KZ' } as const)[currentLang()];
+function fmtDate(t: number) { return t ? new Date(t).toLocaleDateString(dateLoc(), { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
+function fmtTime(t: number) { return new Date(t).toLocaleString(dateLoc(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function pct(c: number, n: number) { return n > 0 ? Math.round((c / n) * 100) : 0; }
 function correctOf(r: TestResult) { return LEVELS.reduce((a, l) => a + r.byLevel[l][0], 0); }
 function askedOf(r: TestResult) { return LEVELS.reduce((a, l) => a + r.byLevel[l][1], 0); }
@@ -1919,7 +1921,7 @@ function SpeakingMeter({ id }: { id: string }) {
     <div>
       <div className="flex items-baseline justify-between gap-2 flex-wrap">
         <b className="num" style={{ font: '800 2rem/1 var(--font-display)' }}>{sp.score}<span className="muted small" style={{ fontWeight: 500 }}> / 100</span></b>
-        <span className={'pill ' + sp.status}>{sp.status === 'graded' ? `${sp.graded} graded` : sp.status === 'pending' ? 'awaiting teacher' : 'not submitted'}</span>
+        <span className={'pill ' + sp.status}>{sp.status === 'graded' ? `Works graded: ${sp.graded}` : sp.status === 'pending' ? 'awaiting teacher' : 'not submitted'}</span>
       </div>
       <div className="mt-2"><Bar v={sp.score} max={100} h={10} tone={tone} /></div>
       <div className="meter-ticks"><span>0</span><span>50</span><span>100</span></div>
@@ -1977,7 +1979,7 @@ function Dashboard() {
         </div>
         <div className="card home-continue">
           <div className="min-w-0 grow">
-            {me.placed && <span className="lv-pill">{me.level} Level</span>}
+            {me.placed && <span className="lv-pill">{`${me.level} Level`}</span>}
             <h2 className="h2 mt-2">Continue learning</h2>
             <p className="muted small">{nextLesson ? (me.placed ? `${me.level} · ${nextLesson.title}` : nextLesson.title) : 'Choose your next lesson in Learn'}</p>
             <div className="home-progress"><Bar v={lessonsDone} max={lessons.length || 1} h={8} /><span className="num">{lessonsDone} / {lessons.length} lessons</span></div>
@@ -3300,7 +3302,7 @@ function Learn({ initialSkill }: { initialSkill?: string }) {
     <div className="flex flex-col gap-5 min-w-0">
       <header className="learn-head">
         <div className="min-w-0">
-          {me.placed && <span className="lv-pill">{me.level} Level</span>}
+          {me.placed && <span className="lv-pill">{`${me.level} Level`}</span>}
           <h1 className="h1 mt-2">Your learning journey</h1>
           <p className="muted">Build your skills. Reach your goals.</p>
           {!me.placed && <LevelPrompt />}
@@ -4317,7 +4319,7 @@ function MyWords() {
       {words.length === 0
         ? <Empty icon="book" title="No saved words yet" text="Open a topic in Learn and press + Save next to new words. They come back here after 1, 3, 7, 16 and 35 days." action={<Btn onClick={() => go('learn')}>Go to topics</Btn>} />
         : <div className="card flex flex-col gap-2">
-          <p className="small">{due.length ? `Words to check now: ${due.length}` : nx ? `Nothing to check now. Next check: ${new Date(nx).toLocaleDateString('en-GB')}` : 'Nothing to check now.'}</p>
+          <p className="small">{due.length ? `Words to check now: ${due.length}` : nx ? `Nothing to check now. Next check: ${new Date(nx).toLocaleDateString(dateLoc())}` : 'Nothing to check now.'}</p>
           <p className="muted tiny">{`Gaps: ${GAPS_DAYS.slice(1).join(', ')} days. "Not yet" brings a word back today.`}</p>
           <div className="row flex-wrap">
             <Btn kind="p" disabled={!due.length} onClick={() => { setRun(dueWords(words, Date.now())); setI(0); setOpen(false); }}>{due.length ? `Check words: ${Math.min(due.length, 10)}` : 'Check words'}</Btn>
@@ -4427,7 +4429,7 @@ function StudentSpeaking({ embedded = false }: { embedded?: boolean } = {}) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_330px] items-start">
         <div className="flex flex-col gap-4 min-w-0">
           <div className="card flex flex-col gap-3">
-            <div className="card-head"><h2 className="h2">New submission</h2><span className={'pill ' + sp.status}>{sp.status === 'graded' ? `${sp.graded} graded` : sp.status === 'pending' ? `${sp.pending} in review` : 'not submitted'}</span></div>
+            <div className="card-head"><h2 className="h2">New submission</h2><span className={'pill ' + sp.status}>{sp.status === 'graded' ? `Works graded: ${sp.graded}` : sp.status === 'pending' ? `In review: ${sp.pending}` : 'not submitted'}</span></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="fld">Task level
                 <select id="sp-level" className="inp" value={lvl} onChange={e => setLvl(e.target.value as Level)}>
@@ -5185,7 +5187,7 @@ function Profile() {
             <h3 className="h3">Level progress</h3>
             {u.placed ? <div className="row"><span className="lv big" data-l={u.level}>{u.level}</span><div><b>{LEVEL_TITLE[u.level]}</b><div className="muted small">Placement confirmed</div></div></div>
               : <p className="muted small">English level not assessed yet.</p>}
-            {u.placed && need(u.level) && <div><div className="flex justify-between small mb-1"><span className="muted">To {LEVELS[LI(u.level) + 1]}</span><span className="num">{u.progress} / {need(u.level)}</span></div><Bar v={u.progress} max={need(u.level) || 1} h={8} /></div>}
+            {u.placed && need(u.level) && <div><div className="flex justify-between small mb-1"><span className="muted">{`To ${LEVELS[LI(u.level) + 1]}`}</span><span className="num">{u.progress} / {need(u.level)}</span></div><Bar v={u.progress} max={need(u.level) || 1} h={8} /></div>}
             <p className="muted tiny">{SOCIAL_ON ? `Weekly rank: #${weekRank(s, u.id)} · ` : ''}Tasks this week: {u.tasksWeek}</p>
           </div>
         </div>
@@ -6365,7 +6367,7 @@ function CloudSync({ me, d, onChecked }: { me: User; d: (a: Action) => void; onC
       const remote = await pullState(sb, id);
       const last = Number(localStorage.getItem(key) || 0);
       if (!live) return;
-      if (remote && remote.updatedAt > last) { pushed.current = JSON.stringify(remote.data); d({ type: 'cloudLoad', data: remote.data }); localStorage.setItem(key, String(remote.updatedAt)); }
+      if (remote && remote.updatedAt > last) { pushed.current = JSON.stringify(remote.data); d({ type: 'cloudLoad', data: remote.data, named: !!(session.user && (session.user.firstName || session.user.lastName)) }); localStorage.setItem(key, String(remote.updatedAt)); }
       if (onChecked) onChecked(me.id); // the saved account has been read: prompts that depend on it may now be shown
       // a device copy that was cleared at sign-out must never overwrite the saved account
       if ((me as any).purged && !remote) { console.warn('LEVEL UP: the saved copy of this account was not found; nothing was overwritten.'); return; }
@@ -6382,7 +6384,7 @@ function CloudSync({ me, d, onChecked }: { me: User; d: (a: Action) => void; onC
     const json = JSON.stringify(l.copy); if (json === pushed.current) return;
     firstWait.current = 0;
     (async () => {
-      try { const sb = await cloudClient(l.token); if (!sb) return; await flushAnswers(sb); const t = await pushState(sb, l.pid as string, l.copy); pushed.current = json; localStorage.setItem(l.key, String(t)); }
+      try { const sb = await cloudClient(l.token); if (!sb) return; await flushAnswers(sb); await pushState(sb, l.pid as string, l.copy, t => localStorage.setItem(l.key, String(t))); pushed.current = json; }
       catch (e: any) { console.warn('LEVEL UP cloud save failed, will retry on the next change:', e && e.message ? e.message : e); }
     })();
   };
@@ -6419,9 +6421,10 @@ function Classes() {
   return <ClassesLive staff={staff} />;
 }
 // Deadlines are written and shown in Kazakhstan time (UTC+5 in the whole country since 1 March 2024), whatever the device is set to.
-const fmtDue = (iso: string | null) => iso ? kzDeadline(iso) + (new Date(iso).getTimezoneOffset() === -300 ? '' : ' (Kazakhstan time)') : 'No deadline';
-function DuePill({ due }: { due: string | null }) {
-  const st = dueState(due);
+const fmtDue = (iso: string | null) => iso ? kzDeadline(iso, dateLoc()) + (new Date(iso).getTimezoneOffset() === -300 ? '' : ' (Kazakhstan time)') : 'No deadline';
+/** `done`: the work is handed in, so the date is only a fact and not a warning. */
+function DuePill({ due, done = false }: { due: string | null; done?: boolean }) {
+  const st = done ? 'open' : dueState(due);
   return <span className={'pill ' + (st === 'late' ? 'bad' : st === 'soon' ? 'pending' : '')}>{!due ? 'No deadline' : <>{st === 'late' ? 'Deadline passed · ' : st === 'soon' ? 'Due soon · ' : 'Due '}{fmtDue(due)}</>}</span>;
 }
 function NeedsDatabase({ title }: { title: string }) {
@@ -6493,21 +6496,27 @@ type Run = (f: () => Promise<any>, ok?: string) => Promise<void>;
 function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, policies }: { sb: any; pid: string; classes: SchoolClass[]; tasks: Assignment[]; subs: Submission[]; sel: string; setSel: (id: string) => void; run: Run; policies: Record<string, AiPolicy> | null }) {
   const [name, setName] = useState('');
   const [lvl, setLvl] = useState('');
-  const [members, setMembers] = useState<Member[]>([]);
+  const [members, setMembers] = useState<Member[] | null>(null), [lost, setLost] = useState(false); // null: not read yet, so the page never says "no students" too early
   const { me, go } = useApp(), teacher = me.role === 'Teacher', school = useSchool();
   const [edit, setEdit] = useState<{ id: string; name: string; level: string } | null>(null), [copied, setCopied] = useState(false);
   const mine = classes.filter(c => c.teacher_id === pid);
   const work = (id: string) => { const r = school.rows.filter(x => x.cls.id === id); return { n: r.length, wait: r.reduce((a, x) => a + x.waiting, 0) }; };
   // the chosen class, or the teacher's first class when none is chosen yet (for example after a reload)
   const cls = mine.find(c => c.id === sel) || mine[0] || null;
-  useEffect(() => { if (cls) listMembers(sb, cls.id).then(setMembers).catch(() => setMembers([])); else setMembers([]); }, [cls && cls.id, classes]); // `classes` is read again after every action, so a removed student disappears at once
+  const shown = useRef('');
+  useEffect(() => {
+    if (!cls) { setMembers(null); return; }
+    let on = true; if (shown.current !== cls.id) { shown.current = cls.id; setMembers(null); } setLost(false);
+    listMembers(sb, cls.id).then(m => { if (on) setMembers(m); }).catch(() => { if (on) setLost(true); });
+    return () => { on = false; };
+  }, [cls && cls.id, classes]); // `classes` is read again after every action, so a removed student disappears at once
   return (
     <>
       <div className="card flex flex-col gap-3">
         <h2 className="h2">Create a class</h2>
         <div className="row flex-wrap">
           <input className="inp" style={{ maxWidth: 280 }} value={name} onChange={e => setName(e.target.value)} placeholder="Class name, e.g. 7A English" aria-label="Class name" maxLength={80} />
-          <select className="inp" style={{ maxWidth: 140 }} value={lvl} onChange={e => setLvl(e.target.value)} aria-label="Class level">
+          <select className="inp" style={{ maxWidth: 176 }} value={lvl} onChange={e => setLvl(e.target.value)} aria-label="Class level">
             <option value="">Mixed level</option>{(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as Level[]).map(l => <option key={l} value={l}>{l}</option>)}
           </select>
           <Btn kind="p" icon="plus" disabled={!name.trim()} onClick={() => run(async () => { const c = await createClass(sb, pid, name, lvl || null); setName(''); setSel(c.id); }, 'Class created. Share its code with your students.')}>Create class</Btn>
@@ -6527,7 +6536,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
               </div>
               {edit && edit.id === cls.id && <form className="row flex-wrap" onSubmit={e => { e.preventDefault(); void run(async () => { await updateClass(sb, cls.id, edit.name, edit.level || null); setEdit(null); }, 'Class changed.'); }}>
                 <input className="inp" style={{ maxWidth: 280 }} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} aria-label="New class name" maxLength={80} />
-                <select className="inp" style={{ maxWidth: 140 }} value={edit.level} onChange={e => setEdit({ ...edit, level: e.target.value })} aria-label="Class level"><option value="">Mixed level</option>{LEVELS.map(l => <option key={l} value={l}>{l}</option>)}</select>
+                <select className="inp" style={{ maxWidth: 176 }} value={edit.level} onChange={e => setEdit({ ...edit, level: e.target.value })} aria-label="Class level"><option value="">Mixed level</option>{LEVELS.map(l => <option key={l} value={l}>{l}</option>)}</select>
                 <Btn kind="p" type="submit" className="btn-sm" disabled={!edit.name.trim() || (edit.name.trim() === cls.name && edit.level === (cls.level || ''))}>Save changes</Btn><Btn type="button" className="btn-sm" onClick={() => setEdit(null)}>Cancel</Btn></form>}
               <div className="row flex-wrap">
                 <span className="muted">Invitation code:</span>
@@ -6535,8 +6544,8 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
                 <Btn className="btn-sm" onClick={() => { navigator.clipboard.writeText(cls.code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }).catch(() => window.prompt('Copy the class code:', cls.code)); }}>{copied ? 'Copied' : 'Copy'}</Btn>
               </div>
               <p className="muted tiny">Students open Classes → Join a class and type this code. Archive the class to stop new students joining.</p>
-              <h3 className="h3 mt-2">Students ({members.length})</h3>
-              {!members.length ? <p className="muted">No students have joined yet.</p> : (
+              <h3 className="h3 mt-2">{members ? `Students (${members.length})` : 'Students'}</h3>
+              {!members ? <p className="muted" role="status">{lost ? 'The list could not be loaded. Reload the page.' : 'Loading…'}</p> : !members.length ? <p className="muted">No students have joined yet.</p> : (
                 <ul className="flex flex-col gap-1">{members.map(m => (
                   <li key={m.student_id} className="row justify-between"><span>{m.name} <span className="pill">{m.level || 'not tested'}</span></span>
                     <Btn className="btn-sm" onClick={() => { if (window.confirm(`Remove ${m.name} from ${cls.name}?`)) run(() => leaveClass(sb, cls.id, m.student_id), 'Student removed.'); }}>Remove</Btn></li>))}
@@ -6549,7 +6558,7 @@ function TeacherClasses({ sb, pid, classes, tasks, subs, sel, setSel, run, polic
             <div className="flex flex-col gap-3">
               <h2 className="h2">Homework</h2>
               {!tasks.filter(t => t.class_id === cls.id).length && <div className="card"><Empty icon="file" title="No homework yet" text="Set a Writing or Speaking task above." /></div>}
-              {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members} run={run} ai={policies ? policies[t.id] : undefined} />)}
+              {tasks.filter(t => t.class_id === cls.id).map(t => <TeacherTask key={t.id} sb={sb} task={t} subs={subs.filter(x => x.assignment_id === t.id)} members={members || []} run={run} ai={policies ? policies[t.id] : undefined} />)}
             </div></>}
           </>}
         </div>
@@ -6594,7 +6603,7 @@ function TeacherTask({ sb, task, subs, members, run, ai }: { ai?: AiPolicy;  sb:
   return (
     <div className="card flex flex-col gap-2">
       <div className="row flex-wrap justify-between">
-        <div className="min-w-0"><b>{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> <DuePill due={task.due_at} /></div>
+        <div className="min-w-0"><b translate="no">{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> <DuePill due={task.due_at} /></div>
         <div className="row flex-wrap">
           <span className="muted tiny">{subs.length} of {members.length} handed in{waiting ? ` · ${waiting} to review` : ''}</span>
           <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Hide work' : 'Review work'}</Btn>
@@ -6624,7 +6633,7 @@ function ReviewItem({ sb, sub, who, late, run }: { sb: any; sub: Submission; who
     <div className="card flex flex-col gap-2" style={{ background: 'var(--surface-2, transparent)' }}>
       <div className="row flex-wrap justify-between"><b>{who}</b>
         <span className="row">{late && <span className="pill bad">late</span>}<span className={'pill ' + (sub.status === 'graded' ? 'graded' : 'pending')}>{sub.status === 'graded' ? `graded ${sub.score ?? ''}` : 'to review'}</span>
-          <span className="muted tiny">{new Date(sub.submitted_at).toLocaleString('en-GB')}</span></span></div>
+          <span className="muted tiny">{fmtTime(+new Date(sub.submitted_at))}</span></span></div>
       {sub.body && <p className="small" style={{ whiteSpace: 'pre-line' }}>{sub.body}</p>}
       {sub.body && <span className="muted tiny">{sub.words ?? wordCount(sub.body)} words</span>}
       {sub.recording_path && <Recording sb={sb} path={sub.recording_path} />}
@@ -6684,13 +6693,13 @@ function StudentTask({ sb, pid, task, cls, sub, run, ai, canSay }: { canSay: boo
   return (
     <div className="card flex flex-col gap-2">
       <div className="row flex-wrap justify-between">
-        <div className="min-w-0"><b>{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> {cls && <span className="muted tiny">{cls.name}</span>}</div>
-        <div className="row"><DuePill due={task.due_at} />
+        <div className="min-w-0"><b translate="no">{task.title}</b> <span className="pill">{task.kind === 'writing' ? 'Writing' : 'Speaking'}</span> {cls && <span className="muted tiny">{cls.name}</span>}</div>
+        <div className="row"><DuePill due={task.due_at} done={!!sub} />
           <span className={'pill ' + (graded ? 'graded' : sub ? 'accent' : 'pending')}>{graded ? `graded${sub!.score !== null ? ' · ' + sub!.score + '/100' : ''}` : sub ? 'handed in' : 'to do'}</span>
           <Btn className="btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Close' : graded ? 'See feedback' : sub ? 'View or change' : 'Start'}</Btn></div>
       </div>
       {open && <>
-        {task.instructions && <p className="small" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
+        {task.instructions && <p className="small" translate="no" style={{ whiteSpace: 'pre-line' }}>{task.instructions}</p>}
         {ai && <p className="small"><span className="pill">{AI_POLICY[ai].label}</span> {AI_POLICY[ai].text} {!graded && (ai === 'limited' || ai === 'allowed') && <button className="link" onClick={() => openTutor({ id: task.id, title: task.title, policy: ai })}>Ask the tutor about this homework</button>}</p>}
         {graded && <FeedbackView score={sub!.score} feedback={sub!.feedback} />}
         {task.kind === 'writing' ? <>
@@ -6892,7 +6901,7 @@ function Library() {
       {!plans && recent.length > 0 && !q && (
         <Section title="Continue reading">
           <div className="flex flex-col gap-2">{recent.map(b => { const r = (me.reading || {})[b.id]; return (
-            <button key={b.id} className="card row text-left" onClick={() => setReading(b.id)}><img className="book-thumb" src={b.cover} alt="" /><span className="grow min-w-0"><b className="small truncate block">{b.title}</b><span className="muted tiny">{b.author} · {Math.round(r.pct * 100)}% read · {fmtDate(r.t)}</span></span><Ic n="arrowR" s={16} /></button>); })}</div>
+            <button key={b.id} className="card row recent-book text-left" onClick={() => setReading(b.id)}><img className="book-thumb" src={b.cover} alt="" /><span className="grow min-w-0"><b className="small truncate block">{b.title}</b><span className="muted tiny"><span translate="no">{b.author}</span> · <span>{`${Math.round(r.pct * 100)}% read`}</span> · {fmtDate(r.t)}</span></span><Ic n="arrowR" s={16} /></button>); })}</div>
         </Section>
       )}
       <div className="flex items-center gap-2 flex-wrap">
@@ -7027,7 +7036,8 @@ function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, []);
   const [ctx, setCtx] = useState<AiCtx>({ item: null, answered: false, inTest: false });
-  const pf = usePrefs();
+  const pf = usePrefs(), [, relang] = useState(0);
+  useEffect(() => { const f = () => relang(n => n + 1); window.addEventListener('levelup-lang', f); return () => window.removeEventListener('levelup-lang', f); }, []); // dates are written in the language of the interface
   const me: User | undefined = s.users[s.meId];
   useEffect(() => { saveState(s); }, [s]);
   // after registration (and on each new visit until it is done): offer the placement test — now or later
@@ -7083,10 +7093,12 @@ function App() {
       : tab === 'feed' ? <Feed /> : tab === 'profile' ? <Profile /> : tab === 'moderation' ? <Moderation /> : tab === 'admin' ? <Admin />
         : tab === 'database' ? <StudentDb /> : tab === 'help' ? <Help /> : tab === 'classes' ? <Classes /> : <Dashboard />);
   return (
-    <AppCtx.Provider value={val}><SchoolProvider on={schoolTeacher(me)}>
+    <AppCtx.Provider value={val}>
+      {/* These three stay outside every wrapper: when CloudSync is closed, it treats that as a sign-out and clears this browser. */}
       {bridge}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <CloudSync me={me} d={d} onChecked={setCloudChecked} /> : null}
       {CLERK_ON && CLOUD_ON && me.clerkId ? <IdleGuard d={d} /> : null}
+      <SchoolProvider on={schoolTeacher(me)}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <Header />
       <div className="shell" data-nav={pf.prefs.navPos} data-icons={pf.prefs.navIcons ? 1 : 0}>
